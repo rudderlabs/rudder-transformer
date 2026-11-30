@@ -3,7 +3,7 @@ const Handlebars = require('handlebars');
 const { InstrumentationError, ConfigurationError } = require('@rudderstack/integrations-lib');
 const { EventType } = require('../../../constants');
 const {
-  stringifyJSON,
+  toTemplateText,
   getName,
   getWhiteListedTraits,
   buildDefaultTraitTemplate,
@@ -62,28 +62,20 @@ const processIdentify = (message, destination) => {
   logger.debug('defaulTraitsList:: ', traitsList);
   const uName = getName(message);
 
-  const rawTemplate =
-    (identifyTemplateConfig
-      ? identifyTemplateConfig.trim()?.length === 0
-        ? undefined
-        : identifyTemplateConfig
-      : undefined) ||
-    buildDefaultTraitTemplate(
-      traitsList,
-      getFieldValueFromMessage(message, 'traits'),
-      defaultIdentifyTemplate || {},
-    );
-  const template = Handlebars.compile(rawTemplate);
-  logger.debug('identifyTemplateConfig: ', rawTemplate);
-
   // provide a fat input with flattened traits as well as traits object
   // helps the user to build additional handlebar expressions
   const identityTraits = getFieldValueFromMessage(message, 'traits') || {};
 
+  const rawTemplate = identifyTemplateConfig?.trim()
+    ? identifyTemplateConfig
+    : buildDefaultTraitTemplate(traitsList, identityTraits, defaultIdentifyTemplate);
+  const template = Handlebars.compile(rawTemplate);
+  logger.debug('identifyTemplateConfig: ', rawTemplate);
+
   const templateInput = {
     name: uName,
     ...identityTraits,
-    traits: new Handlebars.SafeString(stringifyJSON(identityTraits, traitsList, true)),
+    traits: toTemplateText(identityTraits, traitsList),
     traitsList: identityTraits,
   };
 
@@ -229,10 +221,8 @@ const processTrack = (message, destination) => {
     event: eventName,
     ...message.properties,
     properties: message.properties,
-    propertiesList: new Handlebars.SafeString(
-      stringifyJSON(message.properties || {}, undefined, true),
-    ),
-    traits: new Handlebars.SafeString(stringifyJSON(identityTraits, traitsList, true)),
+    propertiesList: toTemplateText(message.properties || {}),
+    traits: toTemplateText(identityTraits, traitsList),
     traitsList: identityTraits,
   };
 

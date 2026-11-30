@@ -9,7 +9,7 @@ const formatValue = (value) => {
   }
   try {
     return JSON.stringify(value);
-  } catch (error) {
+  } catch {
     throw new InstrumentationError('Unable to serialize object-valued trait or property');
   }
 };
@@ -78,21 +78,27 @@ const getWhiteListedTraits = (destination) => {
  * Formats selected traits and properties as key/value text.
  * Filters keys before serializing object values.
  * @param {*} json input json to be stringified
- * @param {*} whiteListedTraits
- * @param {boolean} escapeForTemplate escape markup for safe insertion into a Slack template
+ * @param {string[]} [whiteListedTraits]
  * @returns Stringified Json
  */
-const stringifyJSON = (json, whiteListedTraits, escapeForTemplate = false) => {
+const stringifyJSON = (json, whiteListedTraits) => {
   let output = '';
   Object.keys(json).forEach((key) => {
     if (whiteListedTraits?.length > 0 && !whiteListedTraits.includes(key)) {
       return;
     }
-    const text = formatValue(json[key]);
-    output += `${key}: ${escapeForTemplate ? escapeTemplateValue(text) : text} `;
+    output += `${key}: ${formatValue(json[key])} `;
   });
   return output;
 };
+
+/**
+ * stringifyJSON output with markup escaped, for insertion into a Slack template unescaped
+ * @param {*} json
+ * @param {string[]} [whiteListedTraits]
+ */
+const toTemplateText = (json, whiteListedTraits) =>
+  new Handlebars.SafeString(escapeTemplateValue(stringifyJSON(json, whiteListedTraits)));
 
 /* build default identify template
  * if whitelisted traits are present build on it
@@ -100,7 +106,7 @@ const stringifyJSON = (json, whiteListedTraits, escapeForTemplate = false) => {
  */
 const buildDefaultTraitTemplate = (traitsList, traits, template) => {
   let generatedStringFromTemplate = template;
-  const keys = traitsList.length > 0 ? traitsList : traits ? Object.keys(traits) : [];
+  const keys = traitsList.length > 0 ? traitsList : Object.keys(traits || {});
   keys.forEach((trait) => {
     generatedStringFromTemplate += `${trait}: {{formatTraitValue (lookup this "${trait}")}} `;
   });
@@ -109,6 +115,7 @@ const buildDefaultTraitTemplate = (traitsList, traits, template) => {
 
 module.exports = {
   stringifyJSON,
+  toTemplateText,
   getName,
   getWhiteListedTraits,
   buildDefaultTraitTemplate,

@@ -1,7 +1,7 @@
-const { InstrumentationError } = require('@rudderstack/integrations-lib');
-const { process: processSlack } = require('./transform');
-const { process: processDiscord } = require('../discord/transform');
-const { stringifyJSON } = require('./util');
+import { InstrumentationError } from '@rudderstack/integrations-lib';
+import { process as processSlack } from './transform';
+import { process as processDiscord } from '../discord/transform';
+import { stringifyJSON, toTemplateText } from './util';
 
 describe('stringifyJSON', () => {
   const nullPrototypeValue = Object.assign(Object.create(null), { x: 1 });
@@ -31,7 +31,7 @@ describe('stringifyJSON', () => {
   });
 
   it('preserves JSON quotes but escapes markup when used in a Slack template', () => {
-    expect(stringifyJSON({ product: { name: '<lamp & shade>' } }, undefined, true)).toBe(
+    expect(toTemplateText({ product: { name: '<lamp & shade>' } }).toString()).toBe(
       'product: {"name":"&lt;lamp &amp; shade&gt;"} ',
     );
   });

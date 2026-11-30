@@ -294,7 +294,7 @@ export const data: ProcessorTestData[] = [
                 XML: {},
                 FORM: {
                   payload: JSON.stringify({
-                    text: 'Test User did is with product: {&quot;name&quot;:&quot;lamp&quot;} quantity: 2 gift: null  and hiji: {&quot;tier&quot;:&quot;gold&quot;} ',
+                    text: 'Test User did is with product: {"name":"lamp"} quantity: 2 gift: null  and hiji: {"tier":"gold"} ',
                     username: 'RudderStack',
                     icon_url: 'https://cdn.rudderlabs.com/rudderstack.png',
                   }),
@@ -359,7 +359,7 @@ export const data: ProcessorTestData[] = [
                 XML: {},
                 FORM: {
                   payload: JSON.stringify({
-                    text: 'Identified Test Userhiji: {&quot;tier&quot;:&quot;gold&quot;} ',
+                    text: 'Identified Test Userhiji: {"tier":"gold"} ',
                     username: 'RudderStack',
                     icon_url: 'https://cdn.rudderlabs.com/rudderstack.png',
                   }),

@@ -5,6 +5,7 @@ const { EventType } = require('../../../constants');
 const {
   stringifyJSON,
   stringifyObjectValues,
+  toTemplateText,
   getName,
   getWhiteListedTraits,
   buildDefaultTraitTemplate,
@@ -77,7 +78,7 @@ const processIdentify = (message, destination) => {
   const templateInput = {
     name: uName,
     ...identityTraits,
-    traits: stringifyJSON(identityTraits, traitsList),
+    traits: toTemplateText(stringifyJSON(identityTraits, traitsList)),
     traitsList: identityTraits,
   };
 
@@ -226,8 +227,8 @@ const processTrack = (message, destination) => {
     event: eventName,
     ...message.properties,
     properties: message.properties,
-    propertiesList: stringifyJSON(message.properties || {}),
-    traits: stringifyJSON(identityTraits, traitsList),
+    propertiesList: toTemplateText(stringifyJSON(message.properties || {})),
+    traits: toTemplateText(stringifyJSON(identityTraits, traitsList)),
     traitsList: identityTraits,
   };
 

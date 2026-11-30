@@ -1,4 +1,5 @@
 /* eslint-disable no-nested-ternary */
+const Handlebars = require('handlebars');
 const { getFieldValueFromMessage } = require('../../util');
 
 // Objects are JSON-stringified because string coercion throws for objects without a usable
@@ -6,6 +7,14 @@ const { getFieldValueFromMessage } = require('../../util');
 const isObject = (value) => value !== null && typeof value === 'object';
 
 const formatValue = (value) => (isObject(value) ? JSON.stringify(value) : String(value));
+
+/**
+ * Escapes text the way Handlebars would, but leaves double quotes as they are: Slack and Discord
+ * display &quot; literally. & < > stay escaped so values can't inject Slack mentions or links.
+ * @param {string} text
+ */
+const toTemplateText = (text) =>
+  new Handlebars.SafeString(Handlebars.escapeExpression(text).replace(/&quot;/g, '"'));
 
 /**
  * Copy of json with object values JSON-stringified; other values are left for Handlebars to render.
@@ -16,7 +25,7 @@ const stringifyObjectValues = (json) =>
   Object.fromEntries(
     Object.entries(json).map(([key, value]) => [
       key,
-      isObject(value) ? JSON.stringify(value) : value,
+      isObject(value) ? toTemplateText(JSON.stringify(value)) : value,
     ]),
   );
 
@@ -110,6 +119,7 @@ const buildDefaultTraitTemplate = (traitsList, traits, template) => {
 module.exports = {
   stringifyJSON,
   stringifyObjectValues,
+  toTemplateText,
   getName,
   getWhiteListedTraits,
   buildDefaultTraitTemplate,

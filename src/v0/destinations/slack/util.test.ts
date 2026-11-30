@@ -1,6 +1,6 @@
 import { process as processSlack } from './transform';
 import { process as processDiscord } from '../discord/transform';
-import { stringifyJSON } from './util';
+import { stringifyJSON, toTemplateText } from './util';
 
 describe('stringifyJSON', () => {
   const nullPrototypeValue = Object.assign(Object.create(null), { x: 1 });
@@ -27,6 +27,12 @@ describe('stringifyJSON', () => {
     },
   ])('formats $name', ({ allowlist, expected }) => {
     expect(stringifyJSON(values, allowlist)).toBe(expected);
+  });
+
+  it('keeps double quotes but escapes Slack control characters for templates', () => {
+    expect(toTemplateText('product: {"name":"<!channel> & co"} ').toString()).toBe(
+      'product: {"name":"&lt;!channel&gt; &amp; co"} ',
+    );
   });
 
   it('does not access excluded values', () => {
@@ -64,6 +70,6 @@ describe('default Identify template', () => {
   ])('formats null-prototype trait in $name', ({ process, extractText }) => {
     const result = process({ message, destination: { Config: config } });
     expect(extractText(result)).toContain('Identified Test User');
-    expect(extractText(result)).toContain('tier: {&quot;tier&quot;:&quot;gold&quot;}');
+    expect(extractText(result)).toContain('tier: {"tier":"gold"}');
   });
 });

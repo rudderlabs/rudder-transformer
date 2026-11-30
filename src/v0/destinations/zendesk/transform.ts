@@ -1,6 +1,13 @@
-import { NetworkError, NetworkInstrumentationError } from '@rudderstack/integrations-lib';
-import { handleHttpRequest } from '../../../adapters/network';
+import {
+  ConfigurationError,
+  NetworkError,
+  NetworkInstrumentationError,
+} from '@rudderstack/integrations-lib';
+import { getDestinationVersion } from '../../../util/utils';
+import { getBaseEndpoint } from './config';
+import { JSON_MIME_TYPE } from '../../util/constant';
 import { isHttpStatusSuccess } from '../../util';
+import { REFRESH_TOKEN } from '../../../adapters/networkhandler/authConstants';
 
 const get = require('get-value');
 const set = require('set-value');
@@ -11,14 +18,7 @@ const {
 } = require('@rudderstack/integrations-lib');
 
 const { EventType } = require('../../../constants');
-const {
-  ConfigCategory,
-  mappingConfig,
-  defaultFields,
-  NAME,
-  getBaseEndpoint,
-  DEFAULT_HEADERS,
-} = require('./config');
+const { ConfigCategory, mappingConfig, defaultFields, NAME, DEFAULT_HEADERS } = require('./config');
 const {
   removeUndefinedValues,
   defaultPostRequestConfig,
@@ -34,6 +34,7 @@ const {
 } = require('../../util');
 const {
   getSourceName,
+  handleHttpRequest,
   createOrUpdateUser,
   getUserIdentities,
   deleteEmailFromUser,
@@ -44,10 +45,10 @@ const {
 const logger = require('../../../logger');
 const { getDynamicErrorType } = require('../../../adapters/utils/networkUtils');
 const tags = require('../../util/tags');
-const { JSON_MIME_TYPE } = require('../../util/constant');
 
 const CONTEXT_TRAITS_KEY_PATH = 'context.traits';
 const endpointPath = '/users/search.json';
+const isRefreshError = (error) => error?.authErrorCategory === REFRESH_TOKEN;
 const responseBuilder = (message, headers, payload, endpoint) => {
   const response = defaultRequestConfig();
 
@@ -173,6 +174,7 @@ const payloadBuilderforUpdatingEmail = async (
       );
     }
   } catch (error: unknown) {
+    if (isRefreshError(error)) throw error;
     if (error instanceof NetworkError) {
       logger.debug(`${NAME}:: Error :`, error.message);
     } else {
@@ -615,6 +617,7 @@ async function processIdentify(message, destinationConfig, headers, baseEndpoint
           returnList.push(deleteResponse);
         }
       } catch (error: unknown) {
+        if (isRefreshError(error)) throw error;
         logger.debug(`${NAME}:: ${error}`);
       }
     }
@@ -770,15 +773,48 @@ async function processGroup(message, destinationConfig, headers, baseEndpoint, m
 }
 
 async function processSingleMessage(event) {
-  const destinationConfig = event.destination.Config;
-  const unencodedBase64Str = `${destinationConfig.email}/token:${destinationConfig.apiToken}`;
-  const baseEndpoint = getBaseEndpoint(destinationConfig.domain);
-  const headers = {
-    Authorization: `Basic ${Buffer.from(unencodedBase64Str).toString('base64')}`,
-    'Content-Type': JSON_MIME_TYPE,
-  };
+  const { destination, message, metadata } = event;
+  const destinationConfig = destination.Config;
+  const isV2 = getDestinationVersion(destination.version) >= 2;
+  let baseEndpoint;
+  let authorization;
 
-  const { message, metadata } = event;
+  if (isV2) {
+    const subdomain = destination.deliveryAccount?.options?.subdomain;
+    if (
+      !destinationConfig.rudderAccountId ||
+      destination.deliveryAccount?.id !== destinationConfig.rudderAccountId ||
+      destination.deliveryAccount?.accountDefinitionName !== 'DESTINATION_ZENDESK_OAUTH' ||
+      typeof subdomain !== 'string' ||
+      !/^[\dA-Za-z](?:[\dA-Za-z-]{0,61}[\dA-Za-z])?$/.test(subdomain)
+    ) {
+      throw new ConfigurationError(
+        'Zendesk v2 requires a linked DESTINATION_ZENDESK_OAUTH account with a valid subdomain.',
+      );
+    }
+    const accessToken = metadata?.secret?.accessToken;
+    if (typeof accessToken !== 'string' || !accessToken.trim() || /[\n\r]/.test(accessToken)) {
+      throw new NetworkError(
+        'Zendesk OAuth access token is unavailable in event metadata.',
+        401,
+        { [tags.TAG_NAMES.ERROR_TYPE]: getDynamicErrorType(401) },
+        undefined,
+        REFRESH_TOKEN,
+      );
+    }
+    baseEndpoint = getBaseEndpoint(subdomain);
+    authorization = `Bearer ${accessToken}`;
+  } else {
+    const unencodedBase64Str = `${destinationConfig.email}/token:${destinationConfig.apiToken}`;
+    baseEndpoint = getBaseEndpoint(destinationConfig.domain);
+    authorization = `Basic ${Buffer.from(unencodedBase64Str).toString('base64')}`;
+  }
+
+  const headers = {
+    Authorization: authorization,
+    'Content-Type': JSON_MIME_TYPE,
+    ...(isV2 ? DEFAULT_HEADERS : {}),
+  };
   const evType = getEventType(message);
   switch (evType) {
     case EventType.IDENTIFY:
@@ -793,8 +829,11 @@ async function processSingleMessage(event) {
 }
 
 async function processEvent(event) {
-  const resp = await processSingleMessage(event);
-  return resp;
+  // Processor transformation cannot receive the refreshed OAuth token injected on router requests.
+  if (getDestinationVersion(event.destination.version) >= 2) {
+    throw new ConfigurationError('Zendesk v2 requires router transformation for OAuth delivery.');
+  }
+  return processSingleMessage(event);
 }
 
 const processRouterDest = async (inputs, reqMetadata) => {
@@ -805,7 +844,7 @@ const processRouterDest = async (inputs, reqMetadata) => {
         let resp = input.message;
         // transform if not already done
         if (!input.message.statusCode) {
-          resp = await processEvent(input);
+          resp = await processSingleMessage(input);
         }
 
         return getSuccessRespEvents(

@@ -9,6 +9,7 @@ import {
   authHeader6,
   secret2,
 } from '../maskedSecrets';
+import { v2Destination, oauthMetadata, v2Identify } from '../common';
 export const data = [
   {
     name: 'zendesk',
@@ -3011,6 +3012,46 @@ export const data = [
               userId: '297b0750-934b-4411-b66c-9b418cdbc0c9',
             },
             statusCode: 200,
+          },
+        ],
+      },
+    },
+  },
+  {
+    id: 'v2-processor-rejected',
+    name: 'zendesk',
+    description: 'OAuth v2 cannot use processor without router token injection',
+    feature: 'processor',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        method: 'POST',
+        body: [
+          {
+            destination: v2Destination,
+            metadata: oauthMetadata,
+            message: v2Identify,
+          },
+        ],
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: [
+          {
+            error: 'Zendesk v2 requires router transformation for OAuth delivery.',
+            statTags: {
+              destType: 'ZENDESK',
+              errorCategory: 'dataValidation',
+              errorType: 'configuration',
+              feature: 'processor',
+              implementation: 'native',
+              module: 'destination',
+            },
+            statusCode: 400,
+            metadata: oauthMetadata,
           },
         ],
       },

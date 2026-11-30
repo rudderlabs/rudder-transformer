@@ -1,4 +1,13 @@
 import { authHeader1, secret1, secret2 } from '../maskedSecrets';
+import {
+  v1Destination,
+  v2Destination,
+  oauthMetadata,
+  v2Identify,
+  v2Group,
+  v2Track,
+  v2Headers,
+} from '../common';
 export const data = [
   {
     name: 'zendesk',
@@ -373,6 +382,247 @@ export const data = [
                 Name: 'zendesk',
                 Transformations: [],
               },
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
+    id: 'v2-identify',
+    name: 'zendesk',
+    description: 'Zendesk OAuth identify',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        method: 'POST',
+        body: {
+          destType: 'zendesk',
+          input: [
+            {
+              destination: v2Destination,
+              metadata: oauthMetadata,
+              message: v2Identify,
+            },
+          ],
+        },
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              batchedRequest: [
+                {
+                  version: '1',
+                  type: 'REST',
+                  method: 'POST',
+                  endpoint: 'https://rudderlabshelp.zendesk.com/api/v2/users/create_or_update.json',
+                  headers: v2Headers,
+                  params: {},
+                  body: {
+                    JSON: {
+                      user: {
+                        email: 'example124@email.com',
+                        name: 'abcd124',
+                        external_id: 'abcd-124',
+                        user_fields: { id: 'abcd-124' },
+                        verified: true,
+                      },
+                    },
+                    XML: {},
+                    JSON_ARRAY: {},
+                    FORM: {},
+                  },
+                  files: {},
+                  userId: 'zendesk-v2-anonymous',
+                },
+              ],
+              metadata: [oauthMetadata],
+              batched: false,
+              statusCode: 299,
+              destination: v2Destination,
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
+    id: 'v2-group',
+    name: 'zendesk',
+    description: 'Zendesk OAuth group membership',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        method: 'POST',
+        body: {
+          destType: 'zendesk',
+          input: [{ destination: v2Destination, metadata: oauthMetadata, message: v2Group }],
+        },
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              batchedRequest: {
+                version: '1',
+                type: 'REST',
+                method: 'POST',
+                endpoint: 'https://rudderlabshelp.zendesk.com/api/v2/organization_memberships.json',
+                headers: v2Headers,
+                params: {},
+                body: {
+                  JSON: {
+                    organization_membership: {
+                      user_id: 900113780483,
+                      organization_id: 900001329943,
+                    },
+                  },
+                  XML: {},
+                  JSON_ARRAY: {},
+                  FORM: {},
+                },
+                files: {},
+                userId: 'zendesk-v2-anonymous',
+              },
+              metadata: [oauthMetadata],
+              batched: false,
+              statusCode: 200,
+              destination: v2Destination,
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
+    id: 'v2-track',
+    name: 'zendesk',
+    description: 'Zendesk OAuth track event',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        method: 'POST',
+        body: {
+          destType: 'zendesk',
+          input: [{ destination: v2Destination, metadata: oauthMetadata, message: v2Track }],
+        },
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              batchedRequest: {
+                version: '1',
+                type: 'REST',
+                method: 'POST',
+                endpoint: 'https://rudderlabshelp.zendesk.com/api/v2/users/900113780483/events',
+                headers: v2Headers,
+                params: {},
+                body: {
+                  JSON: {
+                    event: {
+                      description: 'Signed Up',
+                      type: 'Signed Up',
+                      source: 'Rudder',
+                      properties: { plan: 'pro' },
+                    },
+                    profile: {
+                      type: 'Signed Up',
+                      source: 'Rudder',
+                      identifiers: [{ type: 'email', value: 'example124@email.com' }],
+                    },
+                  },
+                  XML: {},
+                  JSON_ARRAY: {},
+                  FORM: {},
+                },
+                files: {},
+                userId: 'zendesk-v2-anonymous',
+              },
+              metadata: [oauthMetadata],
+              batched: false,
+              statusCode: 200,
+              destination: v2Destination,
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
+    id: 'v1-explicit',
+    name: 'zendesk',
+    description: 'Explicit v1 continues using Basic auth',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        method: 'POST',
+        body: {
+          destType: 'zendesk',
+          input: [
+            {
+              destination: v1Destination,
+              metadata: { jobId: 20, userId: 'u20' },
+              message: v2Identify,
+            },
+          ],
+        },
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              batchedRequest: [
+                {
+                  version: '1',
+                  type: 'REST',
+                  method: 'POST',
+                  endpoint: 'https://rudderlabshelp.zendesk.com/api/v2/users/create_or_update.json',
+                  headers: { ...v2Headers, Authorization: authHeader1 },
+                  params: {},
+                  body: {
+                    JSON: {
+                      user: {
+                        email: 'example124@email.com',
+                        name: 'abcd124',
+                        external_id: 'abcd-124',
+                        user_fields: { id: 'abcd-124' },
+                        verified: true,
+                      },
+                    },
+                    XML: {},
+                    JSON_ARRAY: {},
+                    FORM: {},
+                  },
+                  files: {},
+                  userId: 'zendesk-v2-anonymous',
+                },
+              ],
+              metadata: [{ jobId: 20, userId: 'u20' }],
+              batched: false,
+              statusCode: 299,
+              destination: v1Destination,
             },
           ],
         },

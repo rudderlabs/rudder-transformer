@@ -1,3 +1,4 @@
+import { oauthToken } from './maskedSecrets';
 import {
   authHeader1,
   authHeader2,
@@ -6,7 +7,7 @@ import {
   authHeader5,
   authHeader6,
 } from './maskedSecrets';
-export const networkCallsData = [
+const basicNetworkCallsData = [
   {
     httpReq: {
       headers: {
@@ -2331,3 +2332,40 @@ export const networkCallsData = [
     },
   },
 ];
+
+// The same Zendesk endpoints return the captured response bodies under OAuth.
+// Keep request headers separate so mocks verify each auth scheme during intermediate calls.
+const oauthHeaders = {
+  Authorization: `Bearer ${oauthToken}`,
+  'Content-Type': 'application/json',
+  'X-Zendesk-Marketplace-Name': 'RudderStack',
+  'X-Zendesk-Marketplace-Organization-Id': '3339',
+  'X-Zendesk-Marketplace-App-Id': '263241',
+};
+const oauthRequests = [
+  ['GET', 'user_fields.json'],
+  ['GET', 'organization_fields.json'],
+  ['POST', 'organizations/create_or_update.json'],
+  ['GET', 'users/search.json?query=example124@email.com'],
+  ['GET', 'users/900113780483/organization_memberships.json'],
+  ['POST', 'users/create_or_update.json'],
+];
+const oauthNetworkCallsData = oauthRequests.map(([method, path]) => {
+  const url = `https://rudderlabshelp.zendesk.com/api/v2/${path}`;
+  const captured = basicNetworkCallsData.find(
+    ({ httpReq }) =>
+      httpReq.method === method &&
+      httpReq.url === url &&
+      (method !== 'POST' ||
+        (path.startsWith('organizations/')
+          ? httpReq.data?.organization?.external_id === 'group-124'
+          : httpReq.data?.user?.external_id === 'abcd-124' &&
+            httpReq.data?.user?.email === 'example124@email.com')),
+  );
+  if (!captured) throw new Error(`Missing captured Zendesk response for ${method} ${url}`);
+  return {
+    httpReq: { ...captured.httpReq, headers: oauthHeaders },
+    httpRes: captured.httpRes,
+  };
+});
+export const networkCallsData = [...basicNetworkCallsData, ...oauthNetworkCallsData];

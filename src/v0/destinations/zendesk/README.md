@@ -12,11 +12,7 @@ Source: `rudder-integrations-config/src/configurations/destinations/zendesk/` (`
 
 ### Required Settings
 
-| Config key | UI label          | Used in code | Notes                                                                                         |
-| ---------- | ----------------- | ------------ | --------------------------------------------------------------------------------------------- |
-| `email`    | Email             | Yes          | Zendesk agent/admin email. Used to build the Basic auth credential `{email}/token:{apiToken}` |
-| `apiToken` | API Token         | Yes          | Zendesk API token (secret, listed in `secretKeys`). See [Authentication](#authentication)     |
-| `domain`   | Zendesk Subdomain | Yes          | Subdomain only. Base URL is `https://{domain}.zendesk.com/api/v2/`                            |
+Version 1 retains `email`, `apiToken` (secret) and `domain` (Zendesk subdomain) for Basic authentication. Version 2 instead requires `rudderAccountId` linking a `DESTINATION_ZENDESK_OAUTH` delivery account; that account's `options.subdomain` provides the hostname. Version 2 must not include `email`, `apiToken`, or `domain` in destination Config. The v1 API token stays in the destination definition's `secretKeys` until v1 retires.
 
 ### Optional Settings
 
@@ -32,22 +28,12 @@ Consent keys (`oneTrustCookieCategories`, `ketchConsentPurposes`, `consentManage
 
 ## Authentication
 
-### What the code uses today
+### Integration-major authentication contract
 
-Every request (intermediate calls and the final delivered request) uses **HTTP Basic auth with a customer API token**, built in `processSingleMessage` (`transform.ts`):
-
-```js
-const unencodedBase64Str = `${destinationConfig.email}/token:${destinationConfig.apiToken}`;
-headers = {
-  Authorization: `Basic ${Buffer.from(unencodedBase64Str).toString('base64')}`,
-  'Content-Type': 'application/json',
-};
-```
-
-- Config fields: `email`, `apiToken`, `domain`. There is no OAuth field or account.
-- `db-config.json` has no `auth` block, so the destination is **not** an OAuth destination in RudderStack.
-- `rudder-auth` has a `zendesk` OAuth strategy (`src/controllers/oauthImplementations/zendesk.ts`, scope `read`). It is not wired to this destination: no `auth` config, no account, and the transformer never reads an access token. It appears to serve the Zendesk source. NEEDS REVIEW: confirm which product uses that role.
-- The final delivered requests also carry Zendesk Marketplace headers from `config.js` (`X-Zendesk-Marketplace-Name: RudderStack`, `X-Zendesk-Marketplace-Organization-Id: 3339`, `X-Zendesk-Marketplace-App-Id: 263241`). Intermediate calls made through `handleHttpRequest` do **not** send these headers.
+- **v1 (`destination.version` absent, 0, or 1):** `Config.email`, `Config.apiToken`, and `Config.domain` produce `https://{domain}.zendesk.com/api/v2/` and `Authorization: Basic base64({email}/token:{apiToken})`. This path is unchanged for existing customers.
+- **v2 (`destination.version >= 2`):** `Config.rudderAccountId` selects the `DESTINATION_ZENDESK_OAUTH` delivery account. The transformer reads `destination.deliveryAccount.options.subdomain` (one DNS label, never a full URL) and the refreshed `metadata.secret.accessToken` injected into router events, then sends `Authorization: Bearer {accessToken}` to `https://{subdomain}.zendesk.com/api/v2/`. Missing/invalid accounts and subdomains fail configuration validation; missing tokens signal `REFRESH_TOKEN` without a Basic fallback. V2 HTTP 401 responses from intermediate and final requests likewise signal a token refresh; v1 errors retain their original handling.
+- v2 requires router delivery. `/routerTransform` spreads the OAuth secret into event metadata; the processor route does **not** inject it. This transformer rejects v2 processor calls even if a caller supplies a token. Before release, confirm the control plane routes v2 only through router and verify linked-account/token propagation and refresh with a real Zendesk account.
+- Final requests carry Zendesk Marketplace headers from `config.js` (`X-Zendesk-Marketplace-Name: RudderStack`, `X-Zendesk-Marketplace-Organization-Id: 3339`, `X-Zendesk-Marketplace-App-Id: 263241`). V2 intermediate calls also send them; v1 intermediate calls remain unchanged.
 
 ### What Zendesk now says
 
@@ -67,9 +53,9 @@ Zendesk's [Security and authentication](https://developer.zendesk.com/api-refere
 
 ### Impact
 
-- This destination already breaks the Aug 12, 2025 third-party policy: it uses customer API tokens while identifying itself as a Marketplace app.
-- New Zendesk accounts (created on or after Jul 28, 2026) cannot use this destination at all. From Oct 27, 2026 customers cannot create a new token to set it up. All connections stop authenticating on **Apr 30, 2027**.
-- A migration needs a global OAuth client with refresh tokens, an `auth` block and account definition in `rudder-integrations-config`, and transformer changes to send `Bearer` tokens and handle token refresh/expiry. NEEDS REVIEW: track the migration owner and ticket.
+- The v1 API-token path conflicts with the Aug 12, 2025 third-party policy: it uses customer API tokens while identifying itself as a Marketplace app.
+- New Zendesk accounts (created on or after Jul 28, 2026) cannot use the v1 API-token path. From Oct 27, 2026 customers cannot create a new token to set up v1. All remaining v1 API-token connections stop authenticating on **Apr 30, 2027**.
+- The v2 account definition uses OAuth refresh tokens; token refresh belongs to the platform, not this transformer. Deploy this transformer before merging the draft INT-7750 integrations-config change at the INT-7759 v2 release, and only after INT-7751's v1→v2 migration map is live in config-backend production. Verify token refresh, router propagation, and v1 compatibility with a real linked account before release.
 
 ## Integration Functionalities
 
@@ -120,7 +106,7 @@ A 429 from an intermediate call becomes a `NetworkError` with a retryable error 
 
 ### Intermediate Calls
 
-All intermediate calls go to `https://{domain}.zendesk.com/api/v2/` with the Basic auth header.
+All intermediate calls use the same version-specific endpoint and authorization header as the final request (v1 Basic or v2 Bearer).
 
 #### Identify
 
@@ -157,7 +143,7 @@ Why: Zendesk only stores custom user data in pre-defined user fields, and identi
 
 ### Proxy Delivery
 
-- **Supported**: No. There is no `networkHandler.js`.
+- **Supported**: Yes. `networkHandler.js` delegates ordinary responses to generic delivery and signals `REFRESH_TOKEN` for v2 401 responses; v1 401 responses keep generic behavior.
 
 ### User Deletion
 
@@ -165,7 +151,7 @@ Why: Zendesk only stores custom user data in pre-defined user fields, and identi
 
 ### OAuth Support
 
-- **Supported**: No. See [Authentication](#authentication). This is the main open risk for the integration.
+- **Supported**: v2 router only, provided the refreshed token is present in event metadata. See [Authentication](#authentication).
 
 ### Additional Functionalities
 
@@ -239,7 +225,7 @@ Track uses the Events API (`/api/v2/users/{user_id}/events`), which is also unde
 
 Zendesk does not publish versioned REST APIs or version sunset dates. Changes follow the change policy: 3 months' notice for breaking changes to Business Critical endpoints, 1 month for Standard, 1 week for Beta.
 
-**Auth deprecation is the live risk, not the API version.** API token authentication, which this destination relies on, is deactivated for good on 2027-04-30 ([announcement](https://support.zendesk.com/hc/en-us/articles/10851263566234-Announcing-the-removal-of-API-tokens-as-an-authentication-method-for-API-requests)). See [Authentication](#authentication).
+**Auth deprecation is the live risk, not the API version.** Version 1 API token authentication is deactivated for good on 2027-04-30 ([announcement](https://support.zendesk.com/hc/en-us/articles/10851263566234-Announcing-the-removal-of-API-tokens-as-an-authentication-method-for-API-requests)). See [Authentication](#authentication).
 
 No deprecation was found for the endpoints used (users, user identities, user fields, organizations, organization fields, organization memberships, events).
 

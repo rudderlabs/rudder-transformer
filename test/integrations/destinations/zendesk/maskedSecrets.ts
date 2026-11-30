@@ -5,6 +5,7 @@ export const secret1 = path.basename(__dirname) + 1;
 export const secret2 = path.basename(__dirname) + 2;
 export const secret3 = path.basename(__dirname) + 3;
 export const secret4 = path.basename(__dirname) + 4;
+export const oauthToken = `${path.basename(__dirname)}-private-oauth-token`;
 export const authHeader1 = `Basic ${base64Convertor('myDummyUserName1/token' + ':' + secret1)}`;
 export const authHeader2 = `Basic ${base64Convertor('rudderlabtest2@email.com/token' + ':' + secret2)}`;
 export const authHeader3 = `Basic ${base64Convertor('test@rudder.com/token' + ':' + secret1)}`;

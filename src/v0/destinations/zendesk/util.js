@@ -1,10 +1,27 @@
 const { ConfigurationError, NetworkError } = require('@rudderstack/integrations-lib');
-const { handleHttpRequest } = require('../../../adapters/network');
+const { handleHttpRequest: networkRequest } = require('../../../adapters/network');
+const { REFRESH_TOKEN } = require('../../../adapters/networkhandler/authConstants');
 const { isHttpStatusSuccess, getEventType } = require('../../util');
 const tags = require('../../util/tags');
 const { getDynamicErrorType } = require('../../../adapters/utils/networkUtils');
 const { HTTP_STATUS_CODES } = require('../../util/constant');
 const { EventType } = require('../../../constants');
+
+// A v2 401 must interrupt even best-effort intermediate calls so router can refresh the token.
+const handleHttpRequest = async (method, endpoint, ...args) => {
+  const result = await networkRequest(method, endpoint, ...args);
+  const headers = args.find((arg) => arg?.headers)?.headers;
+  if (result.processedResponse?.status === 401 && headers?.Authorization?.startsWith('Bearer ')) {
+    throw new NetworkError(
+      '[Zendesk]: OAuth access token was rejected',
+      401,
+      { [tags.TAG_NAMES.ERROR_TYPE]: getDynamicErrorType(401) },
+      result.processedResponse.response,
+      REFRESH_TOKEN,
+    );
+  }
+  return result;
+};
 
 /**
  * Get source name from config or return 'Rudder' as default source name
@@ -189,6 +206,7 @@ const removeUserFromOrganizationMembership = async (endpoint, headers, metadata)
 module.exports = {
   getSourceName,
   getStatusCode,
+  handleHttpRequest,
   getUserIdentities,
   deleteEmailFromUser,
   updatePrimaryEmailOfUser,

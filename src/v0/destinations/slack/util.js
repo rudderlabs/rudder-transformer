@@ -1,14 +1,24 @@
 /* eslint-disable no-nested-ternary */
-const Handlebars = require('handlebars');
 const { getFieldValueFromMessage } = require('../../util');
 
-// JSON.stringify objects: template coercion throws on objects without a usable toString/valueOf
-const formatValue = (value) =>
-  value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value);
+// Objects are JSON-stringified because string coercion throws for objects without a usable
+// toString/valueOf (e.g. a payload value like { "toString": "x" })
+const isObject = (value) => value !== null && typeof value === 'object';
 
-Handlebars.registerHelper('formatTraitValue', (value) =>
-  value !== null && typeof value === 'object' ? JSON.stringify(value) : value,
-);
+const formatValue = (value) => (isObject(value) ? JSON.stringify(value) : String(value));
+
+/**
+ * Copy of json with object values JSON-stringified; other values are left for Handlebars to render.
+ * Used as input to the default identify template, which renders each trait directly.
+ * @param {*} json
+ */
+const stringifyObjectValues = (json) =>
+  Object.fromEntries(
+    Object.entries(json).map(([key, value]) => [
+      key,
+      isObject(value) ? JSON.stringify(value) : value,
+    ]),
+  );
 
 /**
  * get the name value from following heirarchy
@@ -84,15 +94,22 @@ const stringifyJSON = (json, whiteListedTraits) => {
  */
 const buildDefaultTraitTemplate = (traitsList, traits, template) => {
   let generatedStringFromTemplate = template;
-  const keys = traitsList.length > 0 ? traitsList : Object.keys(traits || {});
-  keys.forEach((trait) => {
-    generatedStringFromTemplate += `${trait}: {{formatTraitValue (lookup this "${trait}")}} `;
+  // build template with whitelisted traits
+  traitsList.forEach((trait) => {
+    generatedStringFromTemplate += `${trait}: {{"${trait}"}} `;
   });
+  // else with all traits
+  if (traitsList.length === 0 && !!traits) {
+    Object.keys(traits).forEach((traitKey) => {
+      generatedStringFromTemplate += `${traitKey}: {{"${traitKey}"}} `;
+    });
+  }
   return generatedStringFromTemplate;
 };
 
 module.exports = {
   stringifyJSON,
+  stringifyObjectValues,
   getName,
   getWhiteListedTraits,
   buildDefaultTraitTemplate,

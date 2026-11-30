@@ -13,6 +13,7 @@ const {
 } = require('../../util');
 const {
   stringifyJSON,
+  stringifyObjectValues,
   getName,
   getWhiteListedTraits,
   buildDefaultTraitTemplate,
@@ -90,7 +91,7 @@ const processIdentify = (message, destination) => {
     ? compileAndRenderUserTemplate(identifyTemplateConfig, templateInput, 'identifyTemplate')
     : Handlebars.compile(
         buildDefaultTraitTemplate(whiteTraitsList, identityTraits, defaultIdentifyTemplate),
-      )(templateInput);
+      )(stringifyObjectValues(templateInput));
   //  constructing embed message
   if (destination?.Config?.embedFlag) {
     const embedMessage = getEmbed(templateInput, destination, 'Identify');

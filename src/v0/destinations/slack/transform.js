@@ -4,6 +4,7 @@ const { InstrumentationError, ConfigurationError } = require('@rudderstack/integ
 const { EventType } = require('../../../constants');
 const {
   stringifyJSON,
+  stringifyObjectValues,
   getName,
   getWhiteListedTraits,
   buildDefaultTraitTemplate,
@@ -66,9 +67,10 @@ const processIdentify = (message, destination) => {
   // helps the user to build additional handlebar expressions
   const identityTraits = getFieldValueFromMessage(message, 'traits') || {};
 
-  const rawTemplate = identifyTemplateConfig?.trim()
-    ? identifyTemplateConfig
-    : buildDefaultTraitTemplate(traitsList, identityTraits, defaultIdentifyTemplate);
+  const isDefaultTemplate = !identifyTemplateConfig?.trim();
+  const rawTemplate = isDefaultTemplate
+    ? buildDefaultTraitTemplate(traitsList, identityTraits, defaultIdentifyTemplate)
+    : identifyTemplateConfig;
   const template = Handlebars.compile(rawTemplate);
   logger.debug('identifyTemplateConfig: ', rawTemplate);
 
@@ -79,7 +81,10 @@ const processIdentify = (message, destination) => {
     traitsList: identityTraits,
   };
 
-  const resultText = template(templateInput);
+  // custom templates keep raw objects so they can reach nested fields
+  const resultText = template(
+    isDefaultTemplate ? stringifyObjectValues(templateInput) : templateInput,
+  );
   return buildResponse({ text: resultText }, message, destination);
 };
 

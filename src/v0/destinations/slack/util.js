@@ -1,12 +1,7 @@
 /* eslint-disable no-nested-ternary */
 const Handlebars = require('handlebars');
+const { isObjectLike, mapValues } = require('lodash');
 const { getFieldValueFromMessage } = require('../../util');
-
-// Objects are JSON-stringified because string coercion throws for objects without a usable
-// toString/valueOf (e.g. a payload value like { "toString": "x" })
-const isObject = (value) => value !== null && typeof value === 'object';
-
-const formatValue = (value) => (isObject(value) ? JSON.stringify(value) : String(value));
 
 /**
  * Escapes text the way Handlebars would, but leaves double quotes as they are: Slack and Discord
@@ -15,19 +10,6 @@ const formatValue = (value) => (isObject(value) ? JSON.stringify(value) : String
  */
 const toTemplateText = (text) =>
   new Handlebars.SafeString(Handlebars.escapeExpression(text).replace(/&quot;/g, '"'));
-
-/**
- * Copy of json with object values JSON-stringified; other values are left for Handlebars to render.
- * Used as input to the default identify template, which renders each trait directly.
- * @param {*} json
- */
-const stringifyObjectValues = (json) =>
-  Object.fromEntries(
-    Object.entries(json).map(([key, value]) => [
-      key,
-      isObject(value) ? toTemplateText(JSON.stringify(value)) : value,
-    ]),
-  );
 
 /**
  * get the name value from following heirarchy
@@ -80,11 +62,12 @@ const getWhiteListedTraits = (destination) => {
 };
 
 /**
- * Formats selected traits and properties as key/value text.
- * Filters keys before serializing object values.
+ * Formats selected traits and properties as key/value text, ready to render in a template.
+ * Objects are JSON-stringified: string coercion throws for objects without a usable
+ * toString/valueOf (e.g. a payload value like { "toString": "x" }).
  * @param {*} json input json to be stringified
  * @param {string[]} [whiteListedTraits]
- * @returns Stringified Json
+ * @returns {Handlebars.SafeString} escaped key/value text
  */
 const stringifyJSON = (json, whiteListedTraits) => {
   let output = '';
@@ -92,9 +75,10 @@ const stringifyJSON = (json, whiteListedTraits) => {
     if (whiteListedTraits?.length > 0 && !whiteListedTraits.includes(key)) {
       return;
     }
-    output += `${key}: ${formatValue(json[key])} `;
+    const value = json[key];
+    output += `${key}: ${isObjectLike(value) ? JSON.stringify(value) : String(value)} `;
   });
-  return output;
+  return toTemplateText(output);
 };
 
 /* build default identify template
@@ -116,11 +100,25 @@ const buildDefaultTraitTemplate = (traitsList, traits, template) => {
   return generatedStringFromTemplate;
 };
 
+/**
+ * Renders the default identify text. The template renders each trait directly, so object values
+ * are JSON-stringified first (Handlebars' own coercion throws on some objects).
+ * @param {string} prefix
+ * @param {string[]} traitsList
+ * @param {*} traits
+ * @param {*} name
+ */
+const renderDefaultIdentify = (prefix, traitsList, traits, name) =>
+  Handlebars.compile(buildDefaultTraitTemplate(traitsList, traits, prefix))({
+    name,
+    ...mapValues(traits, (value) =>
+      isObjectLike(value) ? toTemplateText(JSON.stringify(value)) : value,
+    ),
+  });
+
 module.exports = {
   stringifyJSON,
-  stringifyObjectValues,
-  toTemplateText,
+  renderDefaultIdentify,
   getName,
   getWhiteListedTraits,
-  buildDefaultTraitTemplate,
 };

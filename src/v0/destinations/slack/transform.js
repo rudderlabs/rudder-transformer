@@ -2,14 +2,7 @@
 const Handlebars = require('handlebars');
 const { InstrumentationError, ConfigurationError } = require('@rudderstack/integrations-lib');
 const { EventType } = require('../../../constants');
-const {
-  stringifyJSON,
-  stringifyObjectValues,
-  toTemplateText,
-  getName,
-  getWhiteListedTraits,
-  buildDefaultTraitTemplate,
-} = require('./util');
+const { stringifyJSON, renderDefaultIdentify, getName, getWhiteListedTraits } = require('./util');
 const logger = require('../../../logger');
 
 const { SLACK_RUDDER_IMAGE_URL, SLACK_USER_NAME } = require('./config');
@@ -68,24 +61,18 @@ const processIdentify = (message, destination) => {
   // helps the user to build additional handlebar expressions
   const identityTraits = getFieldValueFromMessage(message, 'traits') || {};
 
-  const isDefaultTemplate = !identifyTemplateConfig?.trim();
-  const rawTemplate = isDefaultTemplate
-    ? buildDefaultTraitTemplate(traitsList, identityTraits, defaultIdentifyTemplate)
-    : identifyTemplateConfig;
-  const template = Handlebars.compile(rawTemplate);
-  logger.debug('identifyTemplateConfig: ', rawTemplate);
+  logger.debug('identifyTemplateConfig: ', identifyTemplateConfig);
 
   const templateInput = {
     name: uName,
     ...identityTraits,
-    traits: toTemplateText(stringifyJSON(identityTraits, traitsList)),
+    traits: stringifyJSON(identityTraits, traitsList),
     traitsList: identityTraits,
   };
 
-  // custom templates keep raw objects so they can reach nested fields
-  const resultText = template(
-    isDefaultTemplate ? stringifyObjectValues(templateInput) : templateInput,
-  );
+  const resultText = identifyTemplateConfig?.trim()
+    ? Handlebars.compile(identifyTemplateConfig)(templateInput)
+    : renderDefaultIdentify(defaultIdentifyTemplate, traitsList, identityTraits, uName);
   return buildResponse({ text: resultText }, message, destination);
 };
 
@@ -227,8 +214,8 @@ const processTrack = (message, destination) => {
     event: eventName,
     ...message.properties,
     properties: message.properties,
-    propertiesList: toTemplateText(stringifyJSON(message.properties || {})),
-    traits: toTemplateText(stringifyJSON(identityTraits, traitsList)),
+    propertiesList: stringifyJSON(message.properties || {}),
+    traits: stringifyJSON(identityTraits, traitsList),
     traitsList: identityTraits,
   };
 

@@ -1,6 +1,6 @@
 import { process as processSlack } from './transform';
 import { process as processDiscord } from '../discord/transform';
-import { stringifyJSON, toTemplateText } from './util';
+import { stringifyJSON } from './util';
 
 describe('stringifyJSON', () => {
   const nullPrototypeValue = Object.assign(Object.create(null), { x: 1 });
@@ -26,11 +26,11 @@ describe('stringifyJSON', () => {
       expected: 'nested: {"detail":{"count":2}} count: 5 empty: null ',
     },
   ])('formats $name', ({ allowlist, expected }) => {
-    expect(stringifyJSON(values, allowlist)).toBe(expected);
+    expect(stringifyJSON(values, allowlist).toString()).toBe(expected);
   });
 
-  it('keeps double quotes but escapes Slack control characters for templates', () => {
-    expect(toTemplateText('product: {"name":"<!channel> & co"} ').toString()).toBe(
+  it('keeps double quotes but escapes Slack control characters', () => {
+    expect(stringifyJSON({ product: { name: '<!channel> & co' } }).toString()).toBe(
       'product: {"name":"&lt;!channel&gt; &amp; co"} ',
     );
   });
@@ -44,7 +44,7 @@ describe('stringifyJSON', () => {
       },
     });
 
-    expect(stringifyJSON(traits, ['included'])).toBe('included: yes ');
+    expect(stringifyJSON(traits, ['included']).toString()).toBe('included: yes ');
   });
 });
 

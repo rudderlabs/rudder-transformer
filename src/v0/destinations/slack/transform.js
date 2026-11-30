@@ -3,7 +3,7 @@ const Handlebars = require('handlebars');
 const { InstrumentationError, ConfigurationError } = require('@rudderstack/integrations-lib');
 const { EventType } = require('../../../constants');
 const {
-  toTemplateText,
+  stringifyJSON,
   getName,
   getWhiteListedTraits,
   buildDefaultTraitTemplate,
@@ -75,7 +75,7 @@ const processIdentify = (message, destination) => {
   const templateInput = {
     name: uName,
     ...identityTraits,
-    traits: toTemplateText(identityTraits, traitsList),
+    traits: stringifyJSON(identityTraits, traitsList),
     traitsList: identityTraits,
   };
 
@@ -221,8 +221,8 @@ const processTrack = (message, destination) => {
     event: eventName,
     ...message.properties,
     properties: message.properties,
-    propertiesList: toTemplateText(message.properties || {}),
-    traits: toTemplateText(identityTraits, traitsList),
+    propertiesList: stringifyJSON(message.properties || {}),
+    traits: stringifyJSON(identityTraits, traitsList),
     traitsList: identityTraits,
   };
 

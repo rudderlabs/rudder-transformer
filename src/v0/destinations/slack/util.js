@@ -1,28 +1,14 @@
 /* eslint-disable no-nested-ternary */
 const Handlebars = require('handlebars');
-const { InstrumentationError } = require('@rudderstack/integrations-lib');
 const { getFieldValueFromMessage } = require('../../util');
 
-const formatValue = (value) => {
-  if (value === null || typeof value !== 'object') {
-    return String(value);
-  }
-  try {
-    return JSON.stringify(value);
-  } catch {
-    throw new InstrumentationError('Unable to serialize object-valued trait or property');
-  }
-};
+// JSON.stringify objects: template coercion throws on objects without a usable toString/valueOf
+const formatValue = (value) =>
+  value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value);
 
-// Preserve JSON quotes in message text, but escape characters that can form markup.
-const escapeTemplateValue = (value) => Handlebars.escapeExpression(value).replace(/&quot;/g, '"');
-
-Handlebars.registerHelper('formatTraitValue', (value) => {
-  if (value === null || typeof value !== 'object') {
-    return value;
-  }
-  return new Handlebars.SafeString(escapeTemplateValue(formatValue(value)));
-});
+Handlebars.registerHelper('formatTraitValue', (value) =>
+  value !== null && typeof value === 'object' ? JSON.stringify(value) : value,
+);
 
 /**
  * get the name value from following heirarchy
@@ -92,14 +78,6 @@ const stringifyJSON = (json, whiteListedTraits) => {
   return output;
 };
 
-/**
- * stringifyJSON output with markup escaped, for insertion into a Slack template unescaped
- * @param {*} json
- * @param {string[]} [whiteListedTraits]
- */
-const toTemplateText = (json, whiteListedTraits) =>
-  new Handlebars.SafeString(escapeTemplateValue(stringifyJSON(json, whiteListedTraits)));
-
 /* build default identify template
  * if whitelisted traits are present build on it
  * else build the entire traits object
@@ -115,7 +93,6 @@ const buildDefaultTraitTemplate = (traitsList, traits, template) => {
 
 module.exports = {
   stringifyJSON,
-  toTemplateText,
   getName,
   getWhiteListedTraits,
   buildDefaultTraitTemplate,

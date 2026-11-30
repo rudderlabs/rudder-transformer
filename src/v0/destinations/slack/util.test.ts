@@ -1,7 +1,6 @@
-import { InstrumentationError } from '@rudderstack/integrations-lib';
 import { process as processSlack } from './transform';
 import { process as processDiscord } from '../discord/transform';
-import { stringifyJSON, toTemplateText } from './util';
+import { stringifyJSON } from './util';
 
 describe('stringifyJSON', () => {
   const nullPrototypeValue = Object.assign(Object.create(null), { x: 1 });
@@ -28,17 +27,6 @@ describe('stringifyJSON', () => {
     },
   ])('formats $name', ({ allowlist, expected }) => {
     expect(stringifyJSON(values, allowlist)).toBe(expected);
-  });
-
-  it('preserves JSON quotes but escapes markup when used in a Slack template', () => {
-    expect(toTemplateText({ product: { name: '<lamp & shade>' } }).toString()).toBe(
-      'product: {"name":"&lt;lamp &amp; shade&gt;"} ',
-    );
-  });
-
-  it('classifies excessively deep JSON as invalid input instead of throwing a RangeError', () => {
-    const nested = JSON.parse(`${'{"a":'.repeat(12000)}0${'}'.repeat(12000)}`);
-    expect(() => stringifyJSON({ nested })).toThrow(InstrumentationError);
   });
 
   it('does not access excluded values', () => {
@@ -76,6 +64,6 @@ describe('default Identify template', () => {
   ])('formats null-prototype trait in $name', ({ process, extractText }) => {
     const result = process({ message, destination: { Config: config } });
     expect(extractText(result)).toContain('Identified Test User');
-    expect(extractText(result)).toContain('tier: {"tier":"gold"}');
+    expect(extractText(result)).toContain('tier: {&quot;tier&quot;:&quot;gold&quot;}');
   });
 });

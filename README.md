@@ -67,7 +67,7 @@ When writing tests for destinations that require authentication, you'll need to 
 
 #### Understanding the maskedSecrets.ts Pattern
 
-Each destination that requires authentication has a `maskedSecrets.ts` file in its test directory (e.g., `test/integrations/destinations/accoil_analytics/maskedSecrets.ts`). This file contains dynamically derived placeholder values that are used by default in tests.
+Each destination that requires authentication has a `maskedSecrets.ts` file in its test directory (e.g., `test/integrations/destinations/af/maskedSecrets.ts`). This file contains dynamically derived placeholder values that are used by default in tests.
 
 **Important**: `maskedSecrets.ts` files should NEVER contain hardcoded actual secrets. They should only contain derived values that are not real credentials.
 

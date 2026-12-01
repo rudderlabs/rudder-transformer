@@ -221,6 +221,50 @@ describe('Topsort event id platform prefix', () => {
   });
 });
 
+describe('Topsort placement', () => {
+  const withPath = (input: RouterTransformationRequestData): RouterTransformationRequestData => ({
+    ...input,
+    message: { ...input.message, context: { page: { path: '/category/123' } } },
+  });
+
+  it('sends the placement when the page path is known', async () => {
+    const results = await run([
+      withPath(makeInput(1, 'Product Clicked', { position: 1 })),
+      withPath(makeInput(2, 'Checkout Started', { products: productsOf(2) })),
+    ]);
+
+    expect(requestBodies(results)).toEqual([
+      {
+        clicks: [
+          expect.objectContaining({
+            placement: { path: '/category/123', position: 1, productId: 'p-1' },
+          }),
+        ],
+        impressions: [
+          expect.objectContaining({ placement: { path: '/category/123', productId: 'p-0' } }),
+          expect.objectContaining({ placement: { path: '/category/123', productId: 'p-1' } }),
+        ],
+      },
+    ]);
+  });
+
+  // Topsort rejects a placement without a path, so the event is sent without the placement.
+  it.each([
+    { name: 'a single-product click', input: makeInput(1, 'Product Clicked', { position: 1 }) },
+    {
+      name: 'fanned-out impressions',
+      input: makeInput(1, 'Checkout Started', { products: productsOf(2), query: 'kale' }),
+    },
+  ])('omits the placement on $name without a page path', async ({ input }) => {
+    const results = await run([input]);
+    const events = requestBodies(results).flatMap((body) => Object.values(body).flat());
+
+    expect(events).not.toHaveLength(0);
+    events.forEach((event) => expect(event).not.toHaveProperty('placement'));
+    expect(failedJobIds(results)).toEqual([]);
+  });
+});
+
 describe('Topsort validation', () => {
   const failureCases: { name: string; input: RouterTransformationRequestData }[] = [
     { name: 'an unmapped event', input: makeInput(2, 'Totally Unmapped Event') },

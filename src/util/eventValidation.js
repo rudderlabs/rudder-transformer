@@ -160,9 +160,14 @@ async function validate(event) {
     // Current json schema is injected with version for non-track events in config-be, need to remove ot parse it succesfully
     delete eventSchema.version;
 
+    // The plan may have served its latest version for a version that does not exist, so key the
+    // compiled schema on the version it actually came from.
+    const servedVersion = (
+      await trackingPlan.getTrackingPlan(trackingPlanId, trackingPlanVersion, workspaceId)
+    ).version;
     const schemaHash = eventSchemaHash(
       trackingPlanId,
-      trackingPlanVersion,
+      servedVersion ?? trackingPlanVersion,
       event.message.type,
       event.message.event,
       isDraft4,

@@ -1,7 +1,7 @@
 jest.mock('../../src/util/fetch', () => ({ fetchWithProxy: jest.fn() }));
 
 const { fetchWithProxy } = require('../../src/util/fetch');
-const { getTrackingPlan } = require('../../src/util/trackingPlan');
+const { getTrackingPlan, getEventSchemaWithVersion } = require('../../src/util/trackingPlan');
 const { validate } = require('../../src/util/eventValidation');
 const { RespStatusError } = require('../../src/util/utils');
 
@@ -58,6 +58,33 @@ describe('tracking plan: version that does not exist', () => {
       constructor: RespStatusError,
       statusCode: 404,
     });
+    // The versioned fetch and the latest fetch, so the fallback did run.
+    expect(fetchWithProxy).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ['a server error', 503, 809],
+    ['an auth failure', 401, 503],
+  ])('keeps the type of %s from the latest fetch, so the batch is retried', async (_, status, want) => {
+    fetchWithProxy.mockImplementation(async (url) =>
+      url.endsWith('?version=275') ? respond(404) : respond(status),
+    );
+
+    await expect(getTrackingPlan(`tp-latest-${status}`, 275, 'ws1')).rejects.toMatchObject({
+      statusCode: want,
+    });
+  });
+
+  it('keeps the missing-version cache apart per workspace', async () => {
+    fetchWithProxy.mockImplementation(async (url) =>
+      url.endsWith('?version=275') ? respond(404) : respond(200, { version: 246 }),
+    );
+    await getTrackingPlan('tp-shared', 275, 'ws-a');
+    fetchWithProxy.mockClear();
+
+    await getTrackingPlan('tp-shared', 275, 'ws-b');
+
+    expect(fetchWithProxy).toHaveBeenCalledTimes(2);
   });
 
   it('does not fall back on a server error, which must be retried', async () => {
@@ -65,6 +92,22 @@ describe('tracking plan: version that does not exist', () => {
 
     await expect(getTrackingPlan('tp-down', 275, 'ws1')).rejects.toMatchObject({ statusCode: 809 });
     expect(fetchWithProxy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('event schema: version that does not exist', () => {
+  beforeEach(() => fetchWithProxy.mockReset());
+
+  it('returns the rules with the version they came from', async () => {
+    fetchWithProxy.mockImplementation(async (url) =>
+      url.endsWith('?version=275')
+        ? respond(404)
+        : respond(200, latestPlan(246, { type: 'object' })),
+    );
+
+    const got = await getEventSchemaWithVersion('tp-schema', 275, 'track', 'Page Viewed', 'ws1');
+
+    expect(got).toEqual({ eventSchema: { type: 'object' }, version: 246 });
   });
 });
 

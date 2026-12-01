@@ -34,7 +34,7 @@ async function fetchTrackingPlan(tpId, version, workspaceId) {
 }
 
 async function getLatestTrackingPlan(tpId, workspaceId) {
-  const key = `${tpId}::latest`;
+  const key = `${workspaceId}::${tpId}::latest`;
   const cached = latestTpCache.get(key);
   if (cached) return cached;
   const latest = await fetchTrackingPlan(tpId, undefined, workspaceId);
@@ -58,31 +58,85 @@ async function getLatestTrackingPlan(tpId, workspaceId) {
  * The caller can read the version it got from the returned object's `version`.
  */
 async function getTrackingPlan(tpId, version, workspaceId) {
-  const key = `${tpId}::${version}`;
-  const trackingPlan = tpCache.get(key);
+  const trackingPlan = tpCache.get(`${tpId}::${version}`);
   if (trackingPlan) return trackingPlan;
+  const missingKey = `${workspaceId}::${tpId}::${version}`;
+  if (missingVersionCache.has(missingKey)) {
+    return getLatestTrackingPlan(tpId, workspaceId);
+  }
   try {
-    if (missingVersionCache.has(key)) {
-      return await getLatestTrackingPlan(tpId, workspaceId);
-    }
     const myJson = await fetchTrackingPlan(tpId, version, workspaceId);
-    tpCache.set(key, myJson);
+    tpCache.set(`${tpId}::${version}`, myJson);
     return myJson;
   } catch (error) {
-    if (error instanceof RespStatusError && error.statusCode === 404) {
-      // Throws the original 404 when the plan itself is missing.
-      const latest = await getLatestTrackingPlan(tpId, workspaceId).catch(() => {
-        throw error;
-      });
-      missingVersionCache.set(key, true);
-      logger.warn(
-        `Tracking plan version ${version} not found for ${tpId} in workspace ${workspaceId}, validating against latest version ${latest.version}`,
-      );
-      stats.increment('get_tracking_plan_version_fallback');
-      return latest;
+    if (!(error instanceof RespStatusError && error.statusCode === 404)) {
+      logger.error(`Failed during trackingPlan fetch : ${error}`);
+      stats.increment('get_tracking_plan_error');
+      throw error;
     }
-    logger.error(`Failed during trackingPlan fetch : ${error}`);
-    stats.increment('get_tracking_plan_error');
+    let latest;
+    try {
+      latest = await getLatestTrackingPlan(tpId, workspaceId);
+    } catch (latestError) {
+      // Throw the original 404 only when the plan itself is missing. A retryable or auth error
+      // from the latest fetch keeps its own type, so the batch is retried and not dropped.
+      logger.error(`Failed during latest trackingPlan fetch : ${latestError}`);
+      stats.increment('get_tracking_plan_error');
+      throw latestError instanceof RespStatusError && latestError.statusCode === 404
+        ? error
+        : latestError;
+    }
+    missingVersionCache.set(missingKey, true);
+    logger.warn(
+      `Tracking plan version ${version} not found for ${tpId} in workspace ${workspaceId}, validating against latest version ${latest.version}`,
+    );
+    stats.increment('get_tracking_plan_version_fallback');
+    return latest;
+  }
+}
+
+function findEventSchema(tp, eventType, eventName) {
+  if (Object.hasOwn(tp, 'events')) {
+    const ev = tp.events.find((e) => e.name === eventName && e.eventType === eventType);
+    return ev?.rules;
+  }
+
+  let eventSchema;
+  if (eventType !== 'track') {
+    if (Object.prototype.hasOwnProperty.call(tp.rules, eventType)) {
+      eventSchema = tp.rules[eventType];
+    }
+  } else if (Object.prototype.hasOwnProperty.call(tp.rules, 'events')) {
+    const { events } = tp.rules;
+    for (const event of events) {
+      // eventName will be unique
+      if (event.name === eventName) {
+        eventSchema = event.rules;
+        break;
+      }
+    }
+  }
+  return eventSchema;
+}
+
+/**
+ * @param {*} tpId
+ * @param {*} tpVersion
+ * @param {*} eventType
+ * @param {*} eventName
+ * @param {*} workspaceId
+ * @returns {{eventSchema: Object, version: *}}
+ *
+ * Gets the event schema together with the version of the plan it came from. The version differs
+ * from tpVersion when the plan did not have that version and its latest version was served.
+ */
+async function getEventSchemaWithVersion(tpId, tpVersion, eventType, eventName, workspaceId) {
+  try {
+    const tp = await getTrackingPlan(tpId, tpVersion, workspaceId);
+    return { eventSchema: findEventSchema(tp, eventType, eventName), version: tp.version };
+  } catch (error) {
+    logger.info(`Failed during eventSchema fetch : ${error.message}`);
+    stats.increment('get_eventSchema_error');
     throw error;
   }
 }
@@ -98,38 +152,18 @@ async function getTrackingPlan(tpId, version, workspaceId) {
  * Gets the event schema.
  */
 async function getEventSchema(tpId, tpVersion, eventType, eventName, workspaceId) {
-  try {
-    let eventSchema;
-    const tp = await getTrackingPlan(tpId, tpVersion, workspaceId);
-
-    if (Object.hasOwn(tp, 'events')) {
-      const ev = tp.events.find((e) => e.name === eventName && e.eventType === eventType);
-      return ev?.rules;
-    }
-
-    if (eventType !== 'track') {
-      if (Object.prototype.hasOwnProperty.call(tp.rules, eventType)) {
-        eventSchema = tp.rules[eventType];
-      }
-    } else if (Object.prototype.hasOwnProperty.call(tp.rules, 'events')) {
-      const { events } = tp.rules;
-      for (const event of events) {
-        // eventName will be unique
-        if (event.name === eventName) {
-          eventSchema = event.rules;
-          break;
-        }
-      }
-    }
-    return eventSchema;
-  } catch (error) {
-    logger.info(`Failed during eventSchema fetch : ${error.message}`);
-    stats.increment('get_eventSchema_error');
-    throw error;
-  }
+  const { eventSchema } = await getEventSchemaWithVersion(
+    tpId,
+    tpVersion,
+    eventType,
+    eventName,
+    workspaceId,
+  );
+  return eventSchema;
 }
 
 module.exports = {
   getEventSchema,
+  getEventSchemaWithVersion,
   getTrackingPlan,
 };

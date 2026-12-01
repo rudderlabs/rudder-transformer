@@ -1,3 +1,5 @@
+import { RetryableError } from '@rudderstack/integrations-lib';
+import { IvmScriptRunner } from '../ivm/scriptRunner';
 import { sandboxedApplyCustomMappings } from './sandboxClient';
 
 const WS = 'ws-test-1';
@@ -5,6 +7,7 @@ const WS = 'ws-test-1';
 describe('sandboxedApplyCustomMappings', () => {
   afterEach(() => {
     delete process.env.RS_SANDBOX_SECRET;
+    jest.restoreAllMocks();
   });
 
   it('resolves valid $-path mappings', async () => {
@@ -112,5 +115,23 @@ describe('sandboxedApplyCustomMappings', () => {
     await expect(
       sandboxedApplyCustomMappings({ userId: 'u1' }, [{ from: '$.userId', to: 'id' }], ''),
     ).rejects.toThrow(/workspaceId is required/);
+  });
+
+  it('surfaces an isolate failure (e.g. OOM) as a retryable 500, not a PlatformError', async () => {
+    jest
+      .spyOn(IvmScriptRunner.prototype, 'execute')
+      .mockRejectedValueOnce(
+        new Error('Isolate was disposed during execution due to memory limit'),
+      );
+    const result = sandboxedApplyCustomMappings(
+      { userId: 'u1' },
+      [{ from: '$.userId', to: 'id' }],
+      WS,
+    );
+    await expect(result).rejects.toBeInstanceOf(RetryableError);
+    await expect(result).rejects.toMatchObject({
+      status: 500,
+      message: 'Custom mappings evaluation is temporarily unavailable',
+    });
   });
 });

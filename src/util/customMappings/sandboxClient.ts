@@ -3,7 +3,7 @@
  * dedicated, low-resource, per-workspaceId isolate pool (custom_mappings_ivm),
  * independent from custom_audience. Fails closed when workspaceId is absent.
  */
-import { ConfigurationError, PlatformError } from '@rudderstack/integrations-lib';
+import { ConfigurationError, PlatformError, RetryableError } from '@rudderstack/integrations-lib';
 import logger from '../../logger';
 import { IvmScriptRunner, resolveBundlePath } from '../ivm/scriptRunner';
 import type { MappingsResult } from './mappingsSandbox';
@@ -65,7 +65,9 @@ export async function sandboxedApplyCustomMappings(
     // surface a generic message — never leak sandbox/infra internals to the caller.
     const reason = err instanceof Error ? err.message : String(err);
     logger.error('Custom mappings sandbox unavailable', { workspaceId, error: reason });
-    throw new PlatformError('Custom mappings evaluation is temporarily unavailable', 500);
+    // Transient (the dead isolate is evicted and rebuilt), so retryable rather than a
+    // PlatformError; isolate health is alerted on via transformer_ivm_platform_error.
+    throw new RetryableError('Custom mappings evaluation is temporarily unavailable', 500);
   }
   if (!result.ok) {
     // Raw engine error — callers (HTTP getCustomMappings, GA4 handleCustomMappings)

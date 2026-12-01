@@ -19,6 +19,7 @@ const {
   InstrumentationError,
   ConfigurationError,
   PlatformError,
+  RetryableError,
 } = require('@rudderstack/integrations-lib');
 const {
   removeUndefinedAndNullRecurse,
@@ -133,7 +134,7 @@ const handleCustomMappings = async (message, Config, workspaceId) => {
       } catch (e) {
         // Preserve transient/platform failures (e.g. sandbox unavailable, fail-closed) so they
         // stay retryable; only genuine mapping/eval errors become ConfigurationError.
-        if (e instanceof PlatformError) {
+        if (e instanceof PlatformError || e instanceof RetryableError) {
           throw e;
         }
         throw new ConfigurationError(`[GA4]:: Error in custom mappings: ${e.message}`);

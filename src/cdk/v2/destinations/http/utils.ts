@@ -5,6 +5,7 @@ import {
   ConfigurationError,
   InstrumentationError,
   PlatformError,
+  RetryableError,
   isDefined,
 } from '@rudderstack/integrations-lib';
 import { BatchUtils } from '@rudderstack/workflow-engine';
@@ -83,7 +84,7 @@ const getCustomMappings = async (
   } catch (e: any) {
     // Preserve transient/platform failures (e.g. sandbox unavailable, fail-closed) so they
     // stay retryable; only genuine mapping/eval errors become ConfigurationError.
-    if (e instanceof PlatformError) {
+    if (e instanceof PlatformError || e instanceof RetryableError) {
       throw e;
     }
     throw new ConfigurationError(`Error in custom mappings: ${e.message}`);

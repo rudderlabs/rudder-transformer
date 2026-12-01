@@ -10,7 +10,9 @@ import {
   ConfigurationError,
   InstrumentationError,
   PlatformError,
+  RetryableError,
 } from '@rudderstack/integrations-lib';
+import { IvmScriptRunner } from '../../../../util/ivm/scriptRunner';
 
 describe('Utils Functions', () => {
   describe('getCustomMappings', () => {
@@ -20,6 +22,19 @@ describe('Utils Functions', () => {
       await expect(
         getCustomMappings({ userId: 'u1' }, [{ from: '$.userId', to: 'id' }], ''),
       ).rejects.toBeInstanceOf(PlatformError);
+    });
+
+    it('propagates a sandbox RetryableError instead of collapsing it into ConfigurationError', async () => {
+      // An isolate OOM/timeout must stay a retryable 500; a ConfigurationError (400) would drop it.
+      const spy = jest
+        .spyOn(IvmScriptRunner.prototype, 'execute')
+        .mockRejectedValueOnce(
+          new Error('Isolate was disposed during execution due to memory limit'),
+        );
+      await expect(
+        getCustomMappings({ userId: 'u1' }, [{ from: '$.userId', to: 'id' }], 'ws-http-utils'),
+      ).rejects.toBeInstanceOf(RetryableError);
+      spy.mockRestore();
     });
   });
 

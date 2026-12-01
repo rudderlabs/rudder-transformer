@@ -65,7 +65,7 @@ export async function sandboxedApplyCustomMappings(
     // surface a generic message — never leak sandbox/infra internals to the caller.
     const reason = err instanceof Error ? err.message : String(err);
     logger.error('Custom mappings sandbox unavailable', { workspaceId, error: reason });
-    // Transient: the dead isolate is evicted and rebuilt on next use.
+    // Retryable (500): a disposed (OOM) isolate is rebuilt on the next call; a timed-out one is reused.
     throw new RetryableError('Custom mappings evaluation is temporarily unavailable', 500);
   }
   if (!result.ok) {

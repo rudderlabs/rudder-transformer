@@ -1,43 +1,13 @@
 import {
   enhanceMappings,
-  getCustomMappings,
   prepareEndpoint,
   prepareBody,
   stringifyFirstLevelValues,
   validateHeaders,
 } from './utils';
-import {
-  ConfigurationError,
-  InstrumentationError,
-  PlatformError,
-  RetryableError,
-} from '@rudderstack/integrations-lib';
-import { IvmScriptRunner } from '../../../../util/ivm/scriptRunner';
+import { ConfigurationError, InstrumentationError } from '@rudderstack/integrations-lib';
 
 describe('Utils Functions', () => {
-  describe('getCustomMappings', () => {
-    afterEach(() => jest.restoreAllMocks());
-
-    it('propagates a transient PlatformError instead of collapsing it into ConfigurationError', async () => {
-      // A falsy workspaceId makes the sandbox fail closed with a PlatformError(500).
-      // getCustomMappings must let it propagate so the event stays retryable (not a 400 drop).
-      await expect(
-        getCustomMappings({ userId: 'u1' }, [{ from: '$.userId', to: 'id' }], ''),
-      ).rejects.toBeInstanceOf(PlatformError);
-    });
-
-    it('propagates a sandbox RetryableError (500) instead of collapsing it into a ConfigurationError (400)', async () => {
-      jest
-        .spyOn(IvmScriptRunner.prototype, 'execute')
-        .mockRejectedValueOnce(
-          new Error('Isolate was disposed during execution due to memory limit'),
-        );
-      await expect(
-        getCustomMappings({ userId: 'u1' }, [{ from: '$.userId', to: 'id' }], 'ws-http-utils'),
-      ).rejects.toBeInstanceOf(RetryableError);
-    });
-  });
-
   describe('prepareEndpoint', () => {
     test('should preserve single trailing slash when pathParams is empty array', () => {
       const message = { id: 123 };

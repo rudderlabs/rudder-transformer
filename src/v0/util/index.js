@@ -2451,15 +2451,6 @@ const validateEventAndLowerCaseConversion = (event, isMandatory, convertToLowerC
 };
 
 /**
- * This function applies custom mappings to the event.
- * @param {*} event The event to be transformed.
- * @param {*} mappings The custom mappings to be applied.
- * @returns {object} The transformed event.
- */
-const applyCustomMappings = async (event, mappings, workspaceId) =>
-  sandboxedApplyCustomMappings(event, mappings, workspaceId);
-
-/**
  * This groups the events by destination ID, source job ID, and optionally by destination config.
  * The source job ID is read from `message.context.sources.job_id`, which rudder-sources stamps on
  * every event it sends (one ID per rETL connection). Events without it share one group.
@@ -2566,7 +2557,7 @@ module.exports = {
   ErrorMessage,
   addExternalIdToTraits,
   adduserIdFromExternalId,
-  applyCustomMappings,
+  applyCustomMappings: sandboxedApplyCustomMappings,
   base64Convertor,
   batchMultiplexedEvents,
   checkEmptyStringInarray,

@@ -69,9 +69,7 @@ export async function sandboxedApplyCustomMappings(
     throw new RetryableError('Custom mappings evaluation is temporarily unavailable', 500);
   }
   if (!result.ok) {
-    // Raw engine error — callers (HTTP getCustomMappings, GA4 handleCustomMappings)
-    // add their own "custom mappings" context, so no prefix here (avoids double-wrapping).
-    throw new ConfigurationError(result.error);
+    throw new ConfigurationError(`Error in custom mappings: ${result.error}`);
   }
   return result.value;
 }

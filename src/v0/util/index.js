@@ -27,7 +27,6 @@ const {
   OAuthSecretError,
 } = require('@rudderstack/integrations-lib');
 
-const { JsonTemplateEngine, PathType } = require('@rudderstack/json-template-engine');
 const isString = require('lodash/isString');
 const { parsePhoneNumberFromString } = require('libphonenumber-js');
 // Distinct from `set` above (integrations-lib's setValue, which never splits paths and
@@ -2457,15 +2456,8 @@ const validateEventAndLowerCaseConversion = (event, isMandatory, convertToLowerC
  * @param {*} mappings The custom mappings to be applied.
  * @returns {object} The transformed event.
  */
-const applyCustomMappings = async (event, mappings, workspaceId) => {
-  if (process.env.CUSTOM_MAPPINGS_SANDBOX_ENABLED === 'false') {
-    // Revert path: in-process eval (legacy behavior). Awaited so the signature is stable.
-    return JsonTemplateEngine.createAsSync(mappings, { defaultPathType: PathType.JSON }).evaluate(
-      event,
-    );
-  }
-  return sandboxedApplyCustomMappings(event, mappings, workspaceId);
-};
+const applyCustomMappings = async (event, mappings, workspaceId) =>
+  sandboxedApplyCustomMappings(event, mappings, workspaceId);
 
 /**
  * This groups the events by destination ID, source job ID, and optionally by destination config.

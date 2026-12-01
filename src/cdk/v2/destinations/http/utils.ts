@@ -1,13 +1,7 @@
 import { XMLBuilder } from 'fast-xml-parser';
 import { groupBy } from 'lodash';
 import { createHash } from 'crypto';
-import {
-  ConfigurationError,
-  InstrumentationError,
-  PlatformError,
-  RetryableError,
-  isDefined,
-} from '@rudderstack/integrations-lib';
+import { ConfigurationError, InstrumentationError, isDefined } from '@rudderstack/integrations-lib';
 import { BatchUtils } from '@rudderstack/workflow-engine';
 import jsonpath from 'rs-jsonpath';
 import {
@@ -72,23 +66,7 @@ const getCustomMappings = async (
   workspaceId: string,
 ) => {
   const enhancedMappings = enhanceMappings(mapping);
-  // TODO(INT-6725): remove this try/catch once the CUSTOM_MAPPINGS_SANDBOX_ENABLED
-  // in-process fallback is removed. The sandbox client already throws typed
-  // ConfigurationError/PlatformError/RetryableError; this wrapping only exists to type the raw
-  // errors from the legacy in-process eval path.
-  try {
-    // Await inside the try so rejections are caught here; assign-then-return avoids
-    // return-await lint on applyCustomMappings' loosely-typed (JS) return.
-    const mapped = await applyCustomMappings(message, enhancedMappings, workspaceId);
-    return mapped;
-  } catch (e: any) {
-    // Preserve transient/platform failures (e.g. sandbox unavailable, fail-closed) so they
-    // stay retryable; only genuine mapping/eval errors become ConfigurationError.
-    if (e instanceof PlatformError || e instanceof RetryableError) {
-      throw e;
-    }
-    throw new ConfigurationError(`Error in custom mappings: ${e.message}`);
-  }
+  return applyCustomMappings(message, enhancedMappings, workspaceId);
 };
 
 const validateQueryParams = (params: Record<string, unknown>): Record<string, unknown> => {

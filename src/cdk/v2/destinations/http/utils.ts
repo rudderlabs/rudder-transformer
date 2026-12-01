@@ -74,7 +74,7 @@ const getCustomMappings = async (
   const enhancedMappings = enhanceMappings(mapping);
   // TODO(INT-6725): remove this try/catch once the CUSTOM_MAPPINGS_SANDBOX_ENABLED
   // in-process fallback is removed. The sandbox client already throws typed
-  // ConfigurationError/PlatformError; this wrapping only exists to type the raw
+  // ConfigurationError/PlatformError/RetryableError; this wrapping only exists to type the raw
   // errors from the legacy in-process eval path.
   try {
     // Await inside the try so rejections are caught here; assign-then-return avoids

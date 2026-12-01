@@ -16,6 +16,8 @@ import { IvmScriptRunner } from '../../../../util/ivm/scriptRunner';
 
 describe('Utils Functions', () => {
   describe('getCustomMappings', () => {
+    afterEach(() => jest.restoreAllMocks());
+
     it('propagates a transient PlatformError instead of collapsing it into ConfigurationError', async () => {
       // A falsy workspaceId makes the sandbox fail closed with a PlatformError(500).
       // getCustomMappings must let it propagate so the event stays retryable (not a 400 drop).
@@ -24,9 +26,8 @@ describe('Utils Functions', () => {
       ).rejects.toBeInstanceOf(PlatformError);
     });
 
-    it('propagates a sandbox RetryableError instead of collapsing it into ConfigurationError', async () => {
-      // An isolate OOM/timeout must stay a retryable 500; a ConfigurationError (400) would drop it.
-      const spy = jest
+    it('propagates a sandbox RetryableError (500) instead of collapsing it into a ConfigurationError (400)', async () => {
+      jest
         .spyOn(IvmScriptRunner.prototype, 'execute')
         .mockRejectedValueOnce(
           new Error('Isolate was disposed during execution due to memory limit'),
@@ -34,7 +35,6 @@ describe('Utils Functions', () => {
       await expect(
         getCustomMappings({ userId: 'u1' }, [{ from: '$.userId', to: 'id' }], 'ws-http-utils'),
       ).rejects.toBeInstanceOf(RetryableError);
-      spy.mockRestore();
     });
   });
 

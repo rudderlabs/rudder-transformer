@@ -127,7 +127,7 @@ const handleCustomMappings = async (message, Config, workspaceId) => {
       let ga4MappedPayload = {};
       // TODO(INT-6725): remove this try/catch once the CUSTOM_MAPPINGS_SANDBOX_ENABLED
       // in-process fallback is removed. The sandbox client already throws typed
-      // ConfigurationError/PlatformError; this wrapping only exists to type the raw
+      // ConfigurationError/PlatformError/RetryableError; this wrapping only exists to type the raw
       // errors from the legacy in-process eval path.
       try {
         ga4MappedPayload = await applyCustomMappings(message, eventPropertiesMappings, workspaceId);

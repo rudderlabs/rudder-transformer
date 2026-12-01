@@ -10,12 +10,12 @@ const tpCache = new NodeCache({ useClones: false });
 // sending one does not cost a failed lookup per event.
 const missingVersionCache = new NodeCache({
   useClones: false,
-  stdTTL: parseInt(process.env.TP_MISSING_VERSION_CACHE_TTL_SECS, 10) || 300,
+  stdTTL: Number.parseInt(process.env.TP_MISSING_VERSION_CACHE_TTL_SECS, 10) || 300,
 });
 // Latest tracking plans are served for missing versions. A plan changes, so keep them short-lived.
 const latestTpCache = new NodeCache({
   useClones: false,
-  stdTTL: parseInt(process.env.TP_LATEST_CACHE_TTL_SECS, 10) || 60,
+  stdTTL: Number.parseInt(process.env.TP_LATEST_CACHE_TTL_SECS, 10) || 60,
 });
 const TRACKING_PLAN_URL = `${CONFIG_BACKEND_URL}/workspaces`;
 

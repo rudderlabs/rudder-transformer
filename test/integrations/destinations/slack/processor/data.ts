@@ -240,4 +240,58 @@ export const data: ProcessorTestData[] = [
       return {};
     },
   },
+  {
+    id: 'slack-invalid-event-template',
+    name: 'slack',
+    description: 'Track rejects a non-string eventTemplateSettings.eventTemplate as configuration',
+    scenario: 'Sending a track event with a numeric eventTemplate',
+    successCriteria: 'The event should fail with a 400 configuration error',
+    feature: 'processor',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        method: 'POST',
+        body: [
+          {
+            destination: overrideDestination(baseDestination, {
+              eventTemplateSettings: [{ eventName: 'Signup', eventTemplate: 123 }],
+            }),
+            message: generateCommonMessage(
+              'track',
+              '12345',
+              'anonymous-1',
+              'slack-invalid-config',
+              {
+                event: 'Signup',
+              },
+            ),
+            metadata: generateCommonMetadata(991, '12345', 'slack-invalid-config'),
+          },
+        ],
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: [
+          {
+            metadata: generateCommonMetadata(991, '12345', 'slack-invalid-config'),
+            statusCode: 400,
+            error: 'eventTemplateSettings.eventTemplate must be a string',
+            statTags: {
+              errorCategory: 'dataValidation',
+              errorType: 'configuration',
+              destType: 'SLACK',
+              module: 'destination',
+              implementation: 'native',
+              feature: 'processor',
+              destinationId: '1ZQVSU9SXNg6KYgZALaqjAO3PIL',
+              workspaceId: 'default-workspaceId',
+            },
+          },
+        ],
+      },
+    },
+  },
 ];

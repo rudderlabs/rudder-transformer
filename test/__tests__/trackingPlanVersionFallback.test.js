@@ -6,6 +6,7 @@ const trackingPlanModule = require('../../src/util/trackingPlan');
 const { getTrackingPlan, getEventSchemaWithVersion } = trackingPlanModule;
 const { validate } = require('../../src/util/eventValidation');
 const { RespStatusError } = require('../../src/util/utils');
+const stats = require('../../src/util/stats');
 
 const respond = (status, body = {}) => ({ status, json: async () => body });
 const urlOf = (call) => call[0];
@@ -77,6 +78,27 @@ describe('tracking plan: version that does not exist', () => {
     await expect(getTrackingPlan(`tp-latest-${status}`, 275, 'ws1')).rejects.toMatchObject({
       statusCode: want,
     });
+  });
+
+  it('counts a failed latest fetch while the missing version is cached', async () => {
+    let latestStatus = 200;
+    fetchWithProxy.mockImplementation(async (url) =>
+      url.endsWith('?version=275') ? respond(404) : respond(latestStatus, { version: 246 }),
+    );
+    await getTrackingPlan('tp-counted', 275, 'ws1');
+    latestStatus = 503;
+    const errors = jest.spyOn(stats, 'increment');
+    // The latest plan is cached for a minute, so move the clock past that.
+    const now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now + 2 * 60 * 1000);
+
+    await expect(getTrackingPlan('tp-counted', 275, 'ws1')).rejects.toMatchObject({
+      statusCode: 809,
+    });
+
+    expect(errors).toHaveBeenCalledWith('get_tracking_plan_error');
+    clock.mockRestore();
+    errors.mockRestore();
   });
 
   it('keeps the missing-version cache apart per workspace', async () => {

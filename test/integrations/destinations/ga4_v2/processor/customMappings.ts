@@ -909,7 +909,7 @@ export const customMappingTestCases = [
         status: 200,
         body: [
           {
-            error: '[GA4]:: Error in custom mappings: process is not defined',
+            error: 'Error in custom mappings: process is not defined',
             statusCode: 400,
             statTags: {
               errorCategory: 'dataValidation',

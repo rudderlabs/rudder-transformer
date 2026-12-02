@@ -6,7 +6,7 @@
  *   - Node must be started with --no-node-snapshot (isolated-vm requirement).
  *     The project's jest config already sets NODE_OPTIONS='--no-node-snapshot'.
  */
-import { InstrumentationError, PlatformError } from '@rudderstack/integrations-lib';
+import { InstrumentationError, RetryableError } from '@rudderstack/integrations-lib';
 import { sandboxedEvaluateTemplate, sandboxedParseTemplate } from './templateSandboxClient';
 import { templateSandboxRunner } from './ivmScriptRunner';
 
@@ -144,14 +144,14 @@ describe('templateSandboxClient', () => {
       expect(bodies).toEqual(expected);
     });
 
-    it('throws PlatformError when the isolate runner fails (e.g. timeout)', async () => {
+    it('throws RetryableError when the isolate runner fails (e.g. timeout)', async () => {
       const spy = jest
         .spyOn(templateSandboxRunner, 'execute')
         .mockRejectedValueOnce(new Error('Script execution timed out.'));
 
       await expect(
         sandboxedEvaluateTemplate('{ "users": $$.records }', [[]], {}, 'ws-internal'),
-      ).rejects.toThrow(PlatformError);
+      ).rejects.toThrow(RetryableError);
 
       spy.mockRestore();
     });

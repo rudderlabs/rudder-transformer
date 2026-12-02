@@ -1547,10 +1547,9 @@ describe('applyCustomMappings (chokepoint)', () => {
 
   afterEach(() => {
     delete process.env.RS_CHOKE_SECRET;
-    delete process.env.CUSTOM_MAPPINGS_SANDBOX_ENABLED;
   });
 
-  it('is async and resolves a valid mapping via the sandbox (flag default on)', async () => {
+  it('is async and resolves a valid mapping via the sandbox', async () => {
     const out = await utilities.applyCustomMappings({ a: 1 }, [{ from: '$.a', to: 'b' }], WS);
     expect(out).toEqual({ b: 1 });
   });
@@ -1565,12 +1564,6 @@ describe('applyCustomMappings (chokepoint)', () => {
         WS,
       ),
     ).rejects.toThrow(/process is not defined/);
-  });
-
-  it('falls back to in-process eval when flag is disabled', async () => {
-    process.env.CUSTOM_MAPPINGS_SANDBOX_ENABLED = 'false';
-    const out = await utilities.applyCustomMappings({ a: 5 }, [{ from: '$.a', to: 'b' }], WS);
-    expect(out).toEqual({ b: 5 });
   });
 });
 

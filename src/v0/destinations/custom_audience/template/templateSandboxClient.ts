@@ -6,7 +6,7 @@
  * dist/templateEngineSandbox.bundle.js is produced by
  * `npm run build:sandboxes`.
  */
-import { InstrumentationError, PlatformError } from '@rudderstack/integrations-lib';
+import { InstrumentationError, RetryableError } from '@rudderstack/integrations-lib';
 import logger from '../../../../logger';
 import { ERROR_MESSAGES } from '../constants';
 import { templateSandboxRunner } from './ivmScriptRunner';
@@ -53,11 +53,11 @@ export async function sandboxedEvaluateTemplate(
     );
   } catch (err: unknown) {
     // Timeout, OOM, disposed isolate, or other infrastructure failure —
-    // internal/platform problem, not an issue with the user's template. Log the detail
+    // transient internal problem (retryable), not an issue with the user's template. Log the detail
     // internally, but surface a generic message — never leak infra internals to the caller.
     const reason = err instanceof Error ? err.message : String(err);
     logger.error('Template sandbox execute failed', { workspaceId, error: reason });
-    throw new PlatformError('Template evaluation is temporarily unavailable', 500);
+    throw new RetryableError('Template evaluation is temporarily unavailable', 500);
   }
 
   if (!result.ok) {

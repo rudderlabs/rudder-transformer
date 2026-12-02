@@ -85,10 +85,9 @@ const expectedBody = (email: string) => ({
 const expectedRequest = (
   authorization: string,
   email: string,
-  destinationVersion = 1,
+  destinationMajor = 1,
   subdomain = 'rudderlabshelp',
 ) => ({
-  destinationVersion,
   version: '1',
   type: 'REST',
   method: 'POST',
@@ -97,7 +96,7 @@ const expectedRequest = (
   headers: {
     Authorization: authorization,
     'Content-Type': 'application/json',
-    ...(destinationVersion === 1 ? marketplaceHeaders : {}),
+    ...(destinationMajor === 1 ? marketplaceHeaders : {}),
   },
   params: {},
   body: { JSON: expectedBody(email), XML: {}, JSON_ARRAY: {}, FORM: {} },

@@ -410,12 +410,6 @@ class Prometheus {
         labelNames: ['type', 'outcome'],
       },
       {
-        name: 'zendesk_delivery_auth_expired_count',
-        help: 'Zendesk OAuth delivery token expirations',
-        type: 'counter',
-        labelNames: ['destVersion'],
-      },
-      {
         name: 'shopify_client_side_identifier_event',
         help: 'shopify_client_side_identifier_event',
         type: 'counter',

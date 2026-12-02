@@ -13,6 +13,15 @@ import type { ZendeskInput, ZendeskMessage } from './types';
 // eslint-disable-next-line @typescript-eslint/no-var-requires,global-require,import/extensions
 const { getBaseEndpoint } = require('./config.js');
 
+const ZENDESK_INVALID_TOKEN = 'invalid_token';
+
+export const isInvalidOAuthToken = (status: number, body: unknown): boolean =>
+  status === 401 &&
+  typeof body === 'object' &&
+  body !== null &&
+  'error' in body &&
+  body.error === ZENDESK_INVALID_TOKEN;
+
 export type ZendeskClient = {
   baseUrl: string;
   headers: Record<string, string>;
@@ -61,7 +70,7 @@ export const createClient = (input: ZendeskInput): ZendeskClient => {
       }
       const { status, response } = processedResponse;
       const reason = `Zendesk ${method.toUpperCase()} ${path} failed with status ${status}`;
-      if (status === 401 && oauth) {
+      if (oauth && isInvalidOAuthToken(status, response)) {
         throw new NetworkError(reason, status, {}, response, 'REFRESH_TOKEN');
       }
       if (status === 429) throw new ThrottledError(reason);

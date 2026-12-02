@@ -75,23 +75,48 @@ describe('Zendesk transport', () => {
   );
 
   it.each([
-    { status: 401, version: 2, auth: 'REFRESH_TOKEN', statusCode: 401 },
-    { status: 401, version: 1, auth: undefined, statusCode: 401 },
-    { status: 429, version: 2, auth: undefined, statusCode: 429 },
-    { status: 503, version: 2, auth: undefined, statusCode: 503 },
-  ])(
-    'classifies v$version HTTP $status correctly',
-    async ({ status, version, auth, statusCode }) => {
-      (handleHttpRequest as jest.Mock).mockResolvedValue({
-        processedResponse: { status, response: {} },
-      });
-      try {
-        await createClient(makeInput(version)).request('get', 'user_fields.json');
-        throw new Error('Expected an HTTP failure');
-      } catch (error) {
-        expect(error).toMatchObject({ status: statusCode });
-        expect((error as { authErrorCategory?: string }).authErrorCategory || undefined).toBe(auth);
-      }
+    {
+      name: 'v2 invalid_token 401',
+      status: 401,
+      version: 2,
+      response: { error: 'invalid_token' },
+      auth: 'REFRESH_TOKEN',
     },
-  );
+    {
+      name: 'v2 other 401',
+      status: 401,
+      version: 2,
+      response: { error: 'unauthorized', error_description: 'invalid_token' },
+      auth: undefined,
+    },
+    { name: 'v2 empty 401', status: 401, version: 2, response: {}, auth: undefined },
+    { name: 'v2 null 401', status: 401, version: 2, response: null, auth: undefined },
+    {
+      name: 'v2 non-JSON 401',
+      status: 401,
+      version: 2,
+      response: '{"error":"invalid_token"}',
+      auth: undefined,
+    },
+    {
+      name: 'v1 invalid_token 401',
+      status: 401,
+      version: 1,
+      response: { error: 'invalid_token' },
+      auth: undefined,
+    },
+    { name: 'v2 429', status: 429, version: 2, response: {}, auth: undefined },
+    { name: 'v2 503', status: 503, version: 2, response: {}, auth: undefined },
+  ])('classifies $name correctly', async ({ status, version, response, auth }) => {
+    (handleHttpRequest as jest.Mock).mockResolvedValue({
+      processedResponse: { status, response },
+    });
+    try {
+      await createClient(makeInput(version)).request('get', 'user_fields.json');
+      throw new Error('Expected an HTTP failure');
+    } catch (error) {
+      expect(error).toMatchObject({ status });
+      expect((error as { authErrorCategory?: string }).authErrorCategory || undefined).toBe(auth);
+    }
+  });
 });

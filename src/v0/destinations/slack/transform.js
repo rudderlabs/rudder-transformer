@@ -106,7 +106,7 @@ const processIdentify = (message, destination) => {
 const isEventNameMatchesRegex = (eventName, regex) => eventName.match(regex)?.length > 0;
 
 const getNonBlankConfigString = (value, field) => {
-  if (value === null || value === undefined) return undefined;
+  if (!isDefinedAndNotNull(value)) return undefined;
   if (typeof value !== 'string') {
     throw new ConfigurationError(`${field} must be a string`);
   }
@@ -134,7 +134,7 @@ const getChannelForEventName = (eventChannelSettings, eventName) => {
         if (isEventNameMatchesRegex(eventName, new RegExp(configEventName, 'g'))) {
           return channelWebhook;
         }
-      } else if (channelConfig.eventName === eventName) {
+      } else if (configEventName === eventName) {
         return channelWebhook;
       }
     }

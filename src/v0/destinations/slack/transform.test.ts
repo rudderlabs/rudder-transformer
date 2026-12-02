@@ -1,7 +1,7 @@
-const { ConfigurationError } = require('@rudderstack/integrations-lib');
-const { process } = require('./transform');
+import { ConfigurationError } from '@rudderstack/integrations-lib';
+import { process } from './transform';
 
-const track = (config) =>
+const track = (config: Record<string, unknown>) =>
   process({
     message: { type: 'track', event: 'Signup', userId: 'user-1', properties: {} },
     destination: {
@@ -15,35 +15,33 @@ const track = (config) =>
   });
 
 const invalidValues = [123, 0, false, {}, []];
-const invalidCases = [
-  ...invalidValues.flatMap((value) => [
-    {
-      field: 'eventTemplateSettings.eventTemplate',
-      config: { eventTemplateSettings: [{ eventName: 'Signup', eventTemplate: value }] },
+const invalidCases = invalidValues.flatMap((value) => [
+  {
+    field: 'eventTemplateSettings.eventTemplate',
+    config: { eventTemplateSettings: [{ eventName: 'Signup', eventTemplate: value }] },
+  },
+  {
+    field: 'eventTemplateSettings.eventName',
+    config: { eventTemplateSettings: [{ eventName: value, eventTemplate: 'Custom' }] },
+  },
+  {
+    field: 'eventChannelSettings.eventName',
+    config: {
+      incomingWebhooksType: 'modern',
+      eventChannelSettings: [
+        { eventName: value, eventChannelWebhook: 'https://hooks.slack.com/services/alerts' },
+      ],
     },
-    {
-      field: 'eventTemplateSettings.eventName',
-      config: { eventTemplateSettings: [{ eventName: value, eventTemplate: 'Custom' }] },
-    },
-    {
-      field: 'eventChannelSettings.eventName',
-      config: {
-        incomingWebhooksType: 'modern',
-        eventChannelSettings: [
-          { eventName: value, eventChannelWebhook: 'https://hooks.slack.com/services/alerts' },
-        ],
-      },
-    },
-    {
-      field: 'eventChannelSettings.eventName',
-      config: { eventChannelSettings: [{ eventName: value, eventChannel: '#alerts' }] },
-    },
-    {
-      field: 'eventChannelSettings.eventChannel',
-      config: { eventChannelSettings: [{ eventName: 'Signup', eventChannel: value }] },
-    },
-  ]),
-];
+  },
+  {
+    field: 'eventChannelSettings.eventName',
+    config: { eventChannelSettings: [{ eventName: value, eventChannel: '#alerts' }] },
+  },
+  {
+    field: 'eventChannelSettings.eventChannel',
+    config: { eventChannelSettings: [{ eventName: 'Signup', eventChannel: value }] },
+  },
+]);
 
 describe('Slack track mapping config', () => {
   it.each(invalidCases)('rejects non-string $field: $config', ({ field, config }) => {

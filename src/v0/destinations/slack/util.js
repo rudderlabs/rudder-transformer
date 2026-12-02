@@ -1,18 +1,17 @@
 /* eslint-disable no-nested-ternary */
 const Handlebars = require('handlebars');
-const { mapValues } = require('lodash');
+const { isNil, mapValues } = require('lodash');
 const { getFieldValueFromMessage } = require('../../util');
 
 /**
- * Returns the value as it is when it can be converted to a string, so it renders exactly as
- * before. Only a value whose conversion throws (an object without a usable toString/valueOf,
- * e.g. a payload value like { "toString": "x" }) is replaced by its JSON.
+ * Converts a value to a string, or to its JSON when that conversion throws (an object without a
+ * usable toString/valueOf, e.g. a payload value like { "toString": "x" }).
  * @param {*} value
+ * @returns {string}
  */
-const stringifyObject = (value) => {
+const toText = (value) => {
   try {
-    String(value);
-    return value;
+    return `${value}`;
   } catch {
     return JSON.stringify(value);
   }
@@ -80,7 +79,7 @@ const stringifyJSON = (json, whiteListedTraits) => {
     if (whiteListedTraits?.length > 0 && !whiteListedTraits.includes(key)) {
       return;
     }
-    output += `${key}: ${stringifyObject(json[key])} `;
+    output += `${key}: ${toText(json[key])} `;
   });
   return output;
 };
@@ -105,17 +104,21 @@ const buildDefaultTraitTemplate = (traitsList, traits, template) => {
 };
 
 /**
- * Renders the default identify text. The template renders each trait directly, so object values
- * are stringified first.
+ * Renders the default identify text. If rendering throws because a value can't be converted to a
+ * string, renders again with values converted by toText (null/undefined stay empty).
  * @param {string} prefix
  * @param {string[]} traitsList
  * @param {*} traits
  * @param {*} templateInput
  */
-const renderDefaultIdentify = (prefix, traitsList, traits, templateInput) =>
-  Handlebars.compile(buildDefaultTraitTemplate(traitsList, traits, prefix))(
-    mapValues(templateInput, stringifyObject),
-  );
+const renderDefaultIdentify = (prefix, traitsList, traits, templateInput) => {
+  const template = Handlebars.compile(buildDefaultTraitTemplate(traitsList, traits, prefix));
+  try {
+    return template(templateInput);
+  } catch {
+    return template(mapValues(templateInput, (value) => (isNil(value) ? value : toText(value))));
+  }
+};
 
 module.exports = {
   stringifyJSON,

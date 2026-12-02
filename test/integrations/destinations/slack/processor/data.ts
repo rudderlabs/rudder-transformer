@@ -379,7 +379,8 @@ export const data: ProcessorTestData[] = [
     module: 'destination',
     version: 'v0',
     scenario: 'Sending an identify call with such an object-valued trait',
-    successCriteria: 'Only the allowlisted trait should appear in the Slack text',
+    successCriteria:
+      'The allowlisted trait that cannot be converted to text renders as JSON instead of failing',
     input: {
       request: {
         method: 'POST',

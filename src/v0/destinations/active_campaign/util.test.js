@@ -1,9 +1,13 @@
 const { HTTP_STATUS_CODES } = require('../../util/constant');
-const { errorHandler, getNormalizedErrorStatus } = require('./util');
+const {
+  MAX_RESPONSE_BYTES,
+  MAX_MESSAGE_EXCERPT_BYTES,
+  TRUNCATION_MARKER,
+  errorHandler,
+  getNormalizedErrorStatus,
+} = require('./util');
 const { generateErrorObject } = require('../../util');
 
-const RESPONSE_LIMIT_BYTES = 4 * 1024;
-const TRUNCATED = '... [truncated]';
 const ERROR_MESSAGE = 'Failed to create new contact';
 
 const captureError = (body, status = 200, success = true) => {
@@ -41,15 +45,24 @@ describe('errorHandler response budget', () => {
   it.each([
     { name: 'short HTML', body: '<html>login</html>' },
     { name: 'short structured error', body: { errors: [{ title: 'Bad key' }] } },
-    { name: 'string at the exact rendered byte limit', body: 'a'.repeat(RESPONSE_LIMIT_BYTES - 2) },
-    {
-      name: 'object at the exact byte limit',
-      body: { error: 'a'.repeat(RESPONSE_LIMIT_BYTES - 12) },
-    },
   ])('preserves $name without truncation', ({ body }) => {
     const error = captureError(body);
     expect(error.message).toBe(`${ERROR_MESSAGE} (undefined,${JSON.stringify(body)})`);
     expect(error.destinationResponse).toEqual(body);
+    expect(error.status).toBe(500);
+    expect(error.statTags.errorType).toBe('retryable');
+  });
+
+  it.each([
+    { name: 'string', body: 'a'.repeat(MAX_RESPONSE_BYTES) },
+    { name: 'object', body: { error: 'a'.repeat(MAX_RESPONSE_BYTES - 12) } },
+  ])('preserves $name at the exact response byte limit', ({ body }) => {
+    const error = captureError(body);
+    expect(error.destinationResponse).toEqual(body);
+    expect(error.message).toContain(TRUNCATION_MARKER);
+    expect(Buffer.byteLength(error.message, 'utf8')).toBeLessThanOrEqual(
+      Buffer.byteLength(`${ERROR_MESSAGE} (undefined,)`, 'utf8') + MAX_MESSAGE_EXCERPT_BYTES,
+    );
     expect(error.status).toBe(500);
     expect(error.statTags.errorType).toBe('retryable');
   });
@@ -59,16 +72,16 @@ describe('errorHandler response budget', () => {
     const error = captureError(body);
     const surfaced = generateErrorObject(error);
     expect(error.destinationResponse).toContain('<html>');
-    expect(error.destinationResponse).toContain(TRUNCATED);
+    expect(error.destinationResponse).toContain(TRUNCATION_MARKER);
     expect(error.destinationResponse).not.toContain('</html>');
     expect(Buffer.byteLength(error.destinationResponse, 'utf8')).toBeLessThanOrEqual(
-      RESPONSE_LIMIT_BYTES,
+      MAX_RESPONSE_BYTES,
     );
     expect(Buffer.byteLength(error.message, 'utf8')).toBeLessThanOrEqual(
-      Buffer.byteLength(`${ERROR_MESSAGE} (undefined,)`, 'utf8') + RESPONSE_LIMIT_BYTES,
+      Buffer.byteLength(`${ERROR_MESSAGE} (undefined,)`, 'utf8') + MAX_MESSAGE_EXCERPT_BYTES,
     );
-    expect(error.message).toContain(TRUNCATED);
-    expect(surfaced.message).toContain(TRUNCATED);
+    expect(error.message).toContain(TRUNCATION_MARKER);
+    expect(surfaced.message).toContain(TRUNCATION_MARKER);
     expect(JSON.parse(surfaced.message).destinationResponse).toBe(error.destinationResponse);
     expect(error.status).toBe(500);
     expect(error.statTags.errorType).toBe('retryable');
@@ -78,16 +91,24 @@ describe('errorHandler response budget', () => {
     { name: 'object', body: { error: 'x'.repeat(100000) } },
     { name: 'array', body: Array.from({ length: 10000 }, () => ({ error: 'bad key' })) },
     { name: 'escaped small strings', body: Array.from({ length: 3000 }, () => '\\n') },
-  ])('replaces oversized $name with a bounded marker', ({ body }) => {
+  ])('preserves an excerpt of oversized $name', ({ body }) => {
     const error = captureError(body, 503, false);
-    expect(error.message).toBe(
-      `${ERROR_MESSAGE} (undefined,"[truncated ActiveCampaign response]")`,
+    const serialized = JSON.stringify(body);
+    expect(error.destinationResponse.startsWith(serialized.slice(0, 100))).toBe(true);
+    expect(error.destinationResponse.endsWith(TRUNCATION_MARKER)).toBe(true);
+    expect(Buffer.byteLength(error.destinationResponse, 'utf8')).toBeLessThanOrEqual(
+      MAX_RESPONSE_BYTES,
     );
-    expect(error.destinationResponse).toBe('[truncated ActiveCampaign response]');
     expect(error.destinationResponse).not.toBe(body);
+    expect(error.message).toContain(TRUNCATION_MARKER);
+    expect(Buffer.byteLength(error.message, 'utf8')).toBeLessThanOrEqual(
+      Buffer.byteLength(`${ERROR_MESSAGE} (undefined,)`, 'utf8') + MAX_MESSAGE_EXCERPT_BYTES,
+    );
     expect(error.status).toBe(503);
     expect(error.statTags.errorType).toBe('retryable');
-    expect(Buffer.byteLength(generateErrorObject(error).message, 'utf8')).toBeLessThan(1024);
+    expect(Buffer.byteLength(generateErrorObject(error).message, 'utf8')).toBeLessThan(
+      4 * MAX_RESPONSE_BYTES,
+    );
   });
 
   it('preserves genuine non-2xx status and classification for a small response', () => {

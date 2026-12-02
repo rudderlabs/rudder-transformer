@@ -19,39 +19,22 @@ const { HTTP_STATUS_CODES } = require('../../util/constant');
 const getNormalizedErrorStatus = (status) =>
   isHttpStatusSuccess(status) ? HTTP_STATUS_CODES.INTERNAL_SERVER_ERROR : status;
 
-const RESPONSE_LIMIT_BYTES = 4 * 1024;
-const TRUNCATED = '... [truncated]';
-const TRUNCATED_STRUCTURED_RESPONSE = '[truncated ActiveCampaign response]';
+const MAX_RESPONSE_BYTES = 4 * 1024;
+const MAX_MESSAGE_EXCERPT_BYTES = 512;
+const TRUNCATION_MARKER = '... [truncated]';
 
-const truncateUtf8 = (text) => {
-  if (Buffer.byteLength(text, 'utf8') <= RESPONSE_LIMIT_BYTES) return text;
-  const budget = RESPONSE_LIMIT_BYTES - Buffer.byteLength(TRUNCATED, 'utf8');
-  return truncateUtf8Bytes(text, budget) + TRUNCATED;
+const truncateUtf8 = (text, maxBytes) => {
+  if (Buffer.byteLength(text, 'utf8') <= maxBytes) return text;
+  const budget = maxBytes - Buffer.byteLength(TRUNCATION_MARKER, 'utf8');
+  return truncateUtf8Bytes(text, budget) + TRUNCATION_MARKER;
 };
 
 const boundResponse = (response) => {
-  if (typeof response === 'string') return truncateUtf8(response);
-  if (!response || typeof response !== 'object') return response;
-
-  // Stop visiting a large JSON tree early, before stringify can build an unbounded copy.
-  const tooLarge = new Error('Response exceeds ActiveCampaign error budget');
-  let budget = RESPONSE_LIMIT_BYTES;
-  try {
-    const serialized = JSON.stringify(response, (key, value) => {
-      if (typeof value === 'string') {
-        budget -= Buffer.byteLength(value, 'utf8');
-      }
-      budget -= Buffer.byteLength(key, 'utf8') + 1;
-      if (budget < 0) throw tooLarge;
-      return value;
-    });
-    return Buffer.byteLength(serialized, 'utf8') <= RESPONSE_LIMIT_BYTES
-      ? response
-      : TRUNCATED_STRUCTURED_RESPONSE;
-  } catch (err) {
-    if (err !== tooLarge) throw err;
-    return TRUNCATED_STRUCTURED_RESPONSE;
-  }
+  if (response === undefined || response === null) return response;
+  const serialized = typeof response === 'string' ? response : JSON.stringify(response);
+  return Buffer.byteLength(serialized, 'utf8') <= MAX_RESPONSE_BYTES
+    ? response
+    : truncateUtf8(serialized, MAX_RESPONSE_BYTES);
 };
 
 const errorHandler = (httpCallError, message) => {
@@ -59,7 +42,7 @@ const errorHandler = (httpCallError, message) => {
   const destinationResponse = boundResponse(response);
   let msg = message;
   if (response) {
-    const excerpt = truncateUtf8(JSON.stringify(destinationResponse));
+    const excerpt = truncateUtf8(JSON.stringify(destinationResponse), MAX_MESSAGE_EXCERPT_BYTES);
     msg = `${message} (${httpCallError.response?.statusText},${excerpt})`;
   }
   const errorStatus = getNormalizedErrorStatus(status);
@@ -77,6 +60,9 @@ const offsetLimitVarPath = 'response.data.meta.total';
 const eventDataVarPath = 'properties.eventData';
 
 module.exports = {
+  MAX_RESPONSE_BYTES,
+  MAX_MESSAGE_EXCERPT_BYTES,
+  TRUNCATION_MARKER,
   errorHandler,
   getNormalizedErrorStatus,
   offsetLimitVarPath,

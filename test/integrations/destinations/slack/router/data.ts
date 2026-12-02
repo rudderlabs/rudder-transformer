@@ -6,6 +6,13 @@ import {
   generateCommonMetadata,
 } from '../common';
 
+const invalidModernChannelDestination = overrideDestination(baseDestination, {
+  incomingWebhooksType: 'modern',
+  eventChannelSettings: [
+    { eventName: 0, eventChannelWebhook: 'https://hooks.slack.com/services/alerts' },
+  ],
+});
+
 export const data: RouterTestData[] = [
   {
     id: 'slack-router-unsupported-event',
@@ -166,6 +173,63 @@ export const data: RouterTestData[] = [
     mockFns: (/* mockAdapter */) => {
       // No mocks needed for this test
       return {};
+    },
+  },
+  {
+    id: 'slack-router-invalid-modern-channel-event-name',
+    name: 'slack',
+    description: 'Track rejects a non-string eventChannelSettings.eventName as configuration',
+    scenario: 'Sending a track event with a numeric modern-webhook channel eventName',
+    successCriteria: 'The event should fail with a 400 configuration error',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        method: 'POST',
+        body: {
+          input: [
+            {
+              destination: invalidModernChannelDestination,
+              message: generateCommonMessage(
+                'track',
+                '12345',
+                'anonymous-1',
+                'slack-invalid-config',
+                { event: 'Signup' },
+              ),
+              metadata: generateCommonMetadata(992, 'u1', 'slack-invalid-config'),
+            },
+          ],
+          destType: 'slack',
+        },
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              batched: false,
+              destination: invalidModernChannelDestination,
+              error: 'eventChannelSettings.eventName must be a string',
+              metadata: [generateCommonMetadata(992, 'u1', 'slack-invalid-config')],
+              statTags: {
+                destType: 'SLACK',
+                destinationId: '1ZQVSU9SXNg6KYgZALaqjAO3PIL',
+                errorCategory: 'dataValidation',
+                errorType: 'configuration',
+                feature: 'router',
+                implementation: 'native',
+                module: 'destination',
+                workspaceId: 'default-workspaceId',
+              },
+              statusCode: 400,
+            },
+          ],
+        },
+      },
     },
   },
 ];

@@ -6,7 +6,7 @@
  * The bundle at dist/httpTemplateSandbox.bundle.js is produced by
  * `npm run build:sandboxes`.
  */
-import { PlatformError } from '@rudderstack/integrations-lib';
+import { RetryableError } from '@rudderstack/integrations-lib';
 import logger from '../../../logger';
 import { IvmScriptRunner, resolveBundlePath } from '../../../util/ivm/scriptRunner';
 import type { ParseTemplateResult } from '../../../util/jsonataTemplate/templateEngine';
@@ -37,11 +37,11 @@ async function execute<T>(
   try {
     return await httpTemplateSandboxRunner.execute<T>(workspaceId, script, args);
   } catch (err: unknown) {
-    // Timeout, OOM or disposed isolate — a platform problem, not the user's template.
+    // Timeout, OOM or disposed isolate — transient infra, not the user's template: retryable.
     // Log the detail, but never leak infra internals to the caller.
     const reason = err instanceof Error ? err.message : String(err);
     logger.error(`HTTP ${operation} sandbox execute failed`, { workspaceId, error: reason });
-    throw new PlatformError(`Template ${operation} is temporarily unavailable`, 500);
+    throw new RetryableError(`Template ${operation} is temporarily unavailable`, 500);
   }
 }
 

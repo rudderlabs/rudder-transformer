@@ -6,7 +6,7 @@ import Cache from '../../util/cache';
 import { FIELD_DEFAULTS, ORGANIZATION_FIELDS, USER_FIELDS } from './constants';
 import { paginate, type ZendeskClient } from './utils';
 
-const CUSTOM_FIELD_KEY = /^(?!\d+$)[A-Za-z0-9_]+$/;
+const CUSTOM_FIELD_KEY = /^(?!\d+$)\w+$/;
 const RESERVED_FIELD_KEYS = new Set(['id', 'name', 'tags', 'details', 'role', 'notes']);
 export const fieldKeysCache = new Cache('ZENDESK_FIELD_KEYS', 3600);
 

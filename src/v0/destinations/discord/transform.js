@@ -88,7 +88,12 @@ const processIdentify = (message, destination) => {
 
   const resultText = identifyTemplateConfig
     ? compileAndRenderUserTemplate(identifyTemplateConfig, templateInput, 'identifyTemplate')
-    : renderDefaultIdentify(defaultIdentifyTemplate, whiteTraitsList, identityTraits, uName);
+    : renderDefaultIdentify(
+        defaultIdentifyTemplate,
+        whiteTraitsList,
+        identityTraits,
+        templateInput,
+      );
   //  constructing embed message
   if (destination?.Config?.embedFlag) {
     const embedMessage = getEmbed(templateInput, destination, 'Identify');

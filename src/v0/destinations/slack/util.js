@@ -98,13 +98,12 @@ const buildDefaultTraitTemplate = (traitsList, traits, template) => {
  * @param {string} prefix
  * @param {string[]} traitsList
  * @param {*} traits
- * @param {*} name
+ * @param {*} templateInput
  */
-const renderDefaultIdentify = (prefix, traitsList, traits, name) =>
-  Handlebars.compile(buildDefaultTraitTemplate(traitsList, traits, prefix))({
-    name,
-    ...mapValues(traits, (value) => (isObjectLike(value) ? JSON.stringify(value) : value)),
-  });
+const renderDefaultIdentify = (prefix, traitsList, traits, templateInput) =>
+  Handlebars.compile(buildDefaultTraitTemplate(traitsList, traits, prefix))(
+    mapValues(templateInput, (value) => (isObjectLike(value) ? JSON.stringify(value) : value)),
+  );
 
 module.exports = {
   stringifyJSON,

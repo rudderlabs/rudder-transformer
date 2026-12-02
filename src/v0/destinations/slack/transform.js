@@ -70,7 +70,7 @@ const processIdentify = (message, destination) => {
 
   const resultText = identifyTemplateConfig?.trim()
     ? Handlebars.compile(identifyTemplateConfig)(templateInput)
-    : renderDefaultIdentify(defaultIdentifyTemplate, traitsList, identityTraits, uName);
+    : renderDefaultIdentify(defaultIdentifyTemplate, traitsList, identityTraits, templateInput);
   return buildResponse({ text: resultText }, message, destination);
 };
 

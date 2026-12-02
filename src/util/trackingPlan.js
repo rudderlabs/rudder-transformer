@@ -62,7 +62,11 @@ async function getTrackingPlan(tpId, version, workspaceId) {
   if (trackingPlan) return trackingPlan;
   const missingKey = `${workspaceId}::${tpId}::${version}`;
   if (missingVersionCache.has(missingKey)) {
-    return getLatestTrackingPlan(tpId, workspaceId);
+    return getLatestTrackingPlan(tpId, workspaceId).catch((error) => {
+      logger.error(`Failed during latest trackingPlan fetch : ${error}`);
+      stats.increment('get_tracking_plan_error');
+      throw error;
+    });
   }
   try {
     const myJson = await fetchTrackingPlan(tpId, version, workspaceId);

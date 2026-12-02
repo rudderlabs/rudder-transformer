@@ -2,12 +2,7 @@
 const Handlebars = require('handlebars');
 const { InstrumentationError, ConfigurationError } = require('@rudderstack/integrations-lib');
 const { EventType } = require('../../../constants');
-const {
-  stringifyJSON,
-  getName,
-  getWhiteListedTraits,
-  buildDefaultTraitTemplate,
-} = require('./util');
+const { stringifyJSON, renderDefaultIdentify, getName, getWhiteListedTraits } = require('./util');
 const logger = require('../../../logger');
 
 const { SLACK_RUDDER_IMAGE_URL, SLACK_USER_NAME } = require('./config');
@@ -62,32 +57,6 @@ const processIdentify = (message, destination) => {
   logger.debug('defaulTraitsList:: ', traitsList);
   const uName = getName(message);
 
-  const template = Handlebars.compile(
-    (identifyTemplateConfig
-      ? identifyTemplateConfig.trim()?.length === 0
-        ? undefined
-        : identifyTemplateConfig
-      : undefined) ||
-      buildDefaultTraitTemplate(
-        traitsList,
-        getFieldValueFromMessage(message, 'traits'),
-        defaultIdentifyTemplate || {},
-      ),
-  );
-  logger.debug(
-    'identifyTemplateConfig: ',
-    (identifyTemplateConfig
-      ? identifyTemplateConfig.trim()?.length === 0
-        ? undefined
-        : identifyTemplateConfig
-      : undefined) ||
-      buildDefaultTraitTemplate(
-        traitsList,
-        getFieldValueFromMessage(message, 'traits'),
-        defaultIdentifyTemplate || {},
-      ),
-  );
-
   // provide a fat input with flattened traits as well as traits object
   // helps the user to build additional handlebar expressions
   const identityTraits = getFieldValueFromMessage(message, 'traits') || {};
@@ -99,7 +68,9 @@ const processIdentify = (message, destination) => {
     traitsList: identityTraits,
   };
 
-  const resultText = template(templateInput);
+  const resultText = identifyTemplateConfig?.trim()
+    ? Handlebars.compile(identifyTemplateConfig)(templateInput)
+    : renderDefaultIdentify(defaultIdentifyTemplate, traitsList, identityTraits, templateInput);
   return buildResponse({ text: resultText }, message, destination);
 };
 

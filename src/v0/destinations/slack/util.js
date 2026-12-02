@@ -1,7 +1,15 @@
 /* eslint-disable no-nested-ternary */
 const Handlebars = require('handlebars');
-const { isObjectLike, mapValues } = require('lodash');
+const { isPlainObject, mapValues } = require('lodash');
 const { getFieldValueFromMessage } = require('../../util');
+
+/**
+ * JSON-stringifies object values: string coercion throws for objects without a usable
+ * toString/valueOf (e.g. a payload value like { "toString": "x" }). Arrays and other values are
+ * returned as they are, so they keep rendering as before.
+ * @param {*} value
+ */
+const stringifyObject = (value) => (isPlainObject(value) ? JSON.stringify(value) : value);
 
 /**
  * get the name value from following heirarchy
@@ -55,8 +63,6 @@ const getWhiteListedTraits = (destination) => {
 
 /**
  * Formats selected traits and properties as key/value text.
- * Objects are JSON-stringified: string coercion throws for objects without a usable
- * toString/valueOf (e.g. a payload value like { "toString": "x" }).
  * @param {*} json input json to be stringified
  * @param {string[]} [whiteListedTraits]
  * @returns {string} key/value text
@@ -67,8 +73,7 @@ const stringifyJSON = (json, whiteListedTraits) => {
     if (whiteListedTraits?.length > 0 && !whiteListedTraits.includes(key)) {
       return;
     }
-    const value = json[key];
-    output += `${key}: ${isObjectLike(value) ? JSON.stringify(value) : String(value)} `;
+    output += `${key}: ${stringifyObject(json[key])} `;
   });
   return output;
 };
@@ -84,7 +89,7 @@ const buildDefaultTraitTemplate = (traitsList, traits, template) => {
     generatedStringFromTemplate += `${trait}: {{"${trait}"}} `;
   });
   // else with all traits
-  if (traitsList.length === 0 && !!traits) {
+  if (traitsList.length === 0) {
     Object.keys(traits).forEach((traitKey) => {
       generatedStringFromTemplate += `${traitKey}: {{"${traitKey}"}} `;
     });
@@ -94,7 +99,7 @@ const buildDefaultTraitTemplate = (traitsList, traits, template) => {
 
 /**
  * Renders the default identify text. The template renders each trait directly, so object values
- * are JSON-stringified first (Handlebars' own coercion throws on some objects).
+ * are stringified first.
  * @param {string} prefix
  * @param {string[]} traitsList
  * @param {*} traits
@@ -102,7 +107,7 @@ const buildDefaultTraitTemplate = (traitsList, traits, template) => {
  */
 const renderDefaultIdentify = (prefix, traitsList, traits, templateInput) =>
   Handlebars.compile(buildDefaultTraitTemplate(traitsList, traits, prefix))(
-    mapValues(templateInput, (value) => (isObjectLike(value) ? JSON.stringify(value) : value)),
+    mapValues(templateInput, stringifyObject),
   );
 
 module.exports = {

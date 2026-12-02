@@ -7,6 +7,7 @@ describe('stringifyJSON', () => {
   const values = {
     nullPrototypeValue,
     nested: { detail: { count: 2 } },
+    list: ['a', 1],
     count: 5,
     active: false,
     empty: null,
@@ -18,7 +19,7 @@ describe('stringifyJSON', () => {
       name: 'all keys without an allowlist',
       allowlist: undefined,
       expected:
-        'nullPrototypeValue: {"x":1} nested: {"detail":{"count":2}} count: 5 active: false empty: null missing: undefined ',
+        'nullPrototypeValue: {"x":1} nested: {"detail":{"count":2}} list: a,1 count: 5 active: false empty: null missing: undefined ',
     },
     {
       name: 'only allowlisted keys',

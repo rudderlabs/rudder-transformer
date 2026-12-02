@@ -1,7 +1,9 @@
 jest.mock('../../src/util/fetch', () => ({ fetchWithProxy: jest.fn() }));
 
 const { fetchWithProxy } = require('../../src/util/fetch');
-const { getTrackingPlan, getEventSchemaWithVersion } = require('../../src/util/trackingPlan');
+const trackingPlanModule = require('../../src/util/trackingPlan');
+
+const { getTrackingPlan, getEventSchemaWithVersion } = trackingPlanModule;
 const { validate } = require('../../src/util/eventValidation');
 const { RespStatusError } = require('../../src/util/utils');
 
@@ -57,6 +59,8 @@ describe('tracking plan: version that does not exist', () => {
     await expect(getTrackingPlan('tp-gone', 275, 'ws1')).rejects.toMatchObject({
       constructor: RespStatusError,
       statusCode: 404,
+      // The original error, which names the version that was asked for.
+      message: expect.stringContaining('version=275'),
     });
     // The versioned fetch and the latest fetch, so the fallback did run.
     expect(fetchWithProxy).toHaveBeenCalledTimes(2);
@@ -114,9 +118,9 @@ describe('event schema: version that does not exist', () => {
 describe('event validation: version that does not exist', () => {
   beforeEach(() => fetchWithProxy.mockReset());
 
-  const eventFor = (trackingPlanVersion) => ({
+  const eventFor = (trackingPlanVersion, trackingPlanId = 'tp-validate') => ({
     metadata: {
-      trackingPlanId: 'tp-validate',
+      trackingPlanId,
       trackingPlanVersion,
       workspaceId: 'ws1',
       sourceTpConfig: { track: {} },
@@ -141,6 +145,30 @@ describe('event validation: version that does not exist', () => {
 
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatchObject({ type: 'Required-Missing', property: 'url' });
+  });
+
+  it('takes the rules and their version from one plan fetch', async () => {
+    const rules = {
+      type: 'object',
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      required: ['properties'],
+      properties: {
+        properties: { type: 'object', required: ['url'], properties: { url: { type: 'string' } } },
+      },
+    };
+    fetchWithProxy.mockImplementation(async (url) =>
+      url.endsWith('?version=275') ? respond(404) : respond(200, latestPlan(246, rules)),
+    );
+    // A second read of the plan could land after the latest plan moved on, and key the compiled
+    // rules under a version that did not supply them.
+    const planReads = jest.spyOn(trackingPlanModule, 'getTrackingPlan');
+    const schemaReads = jest.spyOn(trackingPlanModule, 'getEventSchemaWithVersion');
+
+    await validate(eventFor(275, 'tp-one-read'));
+
+    expect(schemaReads).toHaveBeenCalledTimes(1);
+    expect(planReads).not.toHaveBeenCalled();
+    jest.restoreAllMocks();
   });
 
   it('compiles again when the latest version changes', async () => {

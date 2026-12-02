@@ -1,0 +1,197 @@
+// Simulated malformed HTTP-200 Company responses; the triggering body was not captured.
+export const malformedGroupResponses = [
+  {
+    action: 'search',
+    name: 'Search null body',
+    accessKey: 'search-null-body-access-key',
+    response: null,
+    statusCode: 400,
+    errorType: 'aborted',
+  },
+  {
+    action: 'create',
+    name: 'Create empty body',
+    accessKey: 'create-empty-body-access-key',
+    response: '',
+    statusCode: 400,
+    errorType: 'aborted',
+  },
+  {
+    action: 'update',
+    name: 'Update null body',
+    accessKey: 'update-null-body-access-key',
+    response: null,
+    statusCode: 400,
+    errorType: 'aborted',
+  },
+  {
+    action: 'search',
+    name: 'Search failed despite empty records',
+    accessKey: 'search-failed-with-records-access-key',
+    response: { result: false, errorCode: 'GU_2400', data: { records: [] } },
+    statusCode: 429,
+    errorType: 'throttled',
+  },
+  {
+    action: 'create',
+    name: 'Create failed despite Gsid',
+    accessKey: 'create-failed-with-gsid-access-key',
+    response: {
+      result: false,
+      errorCode: 'GU_1101',
+      data: { records: [{ Gsid: 'failed-create' }] },
+    },
+    statusCode: 500,
+    errorType: 'retryable',
+  },
+  {
+    action: 'update',
+    name: 'Update failed despite Gsid',
+    accessKey: 'update-failed-with-gsid-access-key',
+    response: {
+      result: false,
+      errorCode: 'GSOBJ_1006',
+      data: { records: [{ Gsid: 'failed-update' }] },
+    },
+    statusCode: 400,
+    errorType: 'aborted',
+  },
+  {
+    action: 'search',
+    name: 'Search missing data',
+    accessKey: 'search-null-data-access-key',
+    response: { data: null },
+    statusCode: 400,
+    errorType: 'aborted',
+  },
+  {
+    action: 'search',
+    name: 'Search non-array records',
+    accessKey: 'search-non-array-records-access-key',
+    response: { data: { records: {} } },
+    statusCode: 400,
+    errorType: 'aborted',
+  },
+  {
+    action: 'search',
+    name: 'Search unknown error',
+    accessKey: 'search-unknown-error-access-key',
+    response: { result: false, errorCode: '__proto__' },
+    statusCode: 400,
+    errorType: 'aborted',
+  },
+  {
+    action: 'search',
+    name: 'Search rate limited',
+    accessKey: 'search-rate-limited-access-key',
+    response: { result: false, errorCode: 'GU_2400', errorDesc: 'Too many request' },
+    statusCode: 429,
+    errorType: 'throttled',
+  },
+  {
+    action: 'search',
+    name: 'Search server error',
+    accessKey: 'search-server-error-access-key',
+    response: { result: false, errorCode: 'GU_1101', errorDesc: 'Oops, something went wrong.' },
+    statusCode: 500,
+    errorType: 'retryable',
+  },
+  {
+    action: 'create',
+    name: 'Create missing data',
+    accessKey: 'create-null-data-access-key',
+    response: { data: null },
+    statusCode: 400,
+    errorType: 'aborted',
+  },
+  {
+    action: 'create',
+    name: 'Create rejected',
+    accessKey: 'create-rejected-access-key',
+    response: { result: false, errorCode: 'GSOBJ_1006', errorDesc: 'Invalid company' },
+    statusCode: 400,
+    errorType: 'aborted',
+  },
+  {
+    action: 'create',
+    name: 'Create empty records',
+    accessKey: 'create-empty-records-access-key',
+    response: { data: { records: [] } },
+    statusCode: 400,
+    errorType: 'aborted',
+  },
+  {
+    action: 'create',
+    name: 'Create missing Gsid',
+    accessKey: 'create-missing-gsid-access-key',
+    response: { data: { records: [{}] } },
+    statusCode: 400,
+    errorType: 'aborted',
+  },
+  {
+    action: 'update',
+    name: 'Update missing data',
+    accessKey: 'update-null-data-access-key',
+    response: { data: null },
+    statusCode: 400,
+    errorType: 'aborted',
+  },
+  {
+    action: 'update',
+    name: 'Update rejected',
+    accessKey: 'update-rejected-access-key',
+    response: { result: false, errorCode: 'GSOBJ_1006', errorDesc: 'Invalid company' },
+    statusCode: 400,
+    errorType: 'aborted',
+  },
+  {
+    action: 'update',
+    name: 'Update missing Gsid',
+    accessKey: 'update-missing-gsid-access-key',
+    response: { data: { records: [{}] } },
+    statusCode: 400,
+    errorType: 'aborted',
+  },
+];
+
+export const groupProcessorInput = (name: string, accessKey: string) => ({
+  destination: {
+    Config: {
+      domain: 'demo-domain.gainsightcloud.com',
+      accessKey,
+      companyMap: [],
+    },
+  },
+  message: {
+    type: 'group',
+    traits: { name },
+    context: { traits: { email: 'group-user@example.com' } },
+  },
+});
+
+export const groupRouterInput = (name: string, accessKey: string) => ({
+  ...groupProcessorInput(name, accessKey),
+  metadata: { jobId: 1, userId: 'group-user' },
+});
+
+export const groupError = (
+  action: string,
+  response: unknown,
+  statusCode: number,
+  errorType: string,
+  feature: 'processor' | 'router',
+) => ({
+  error: JSON.stringify({
+    message: `failed to ${action} group: unexpected response ${JSON.stringify(response || '')}`,
+    destinationResponse: { response: response || '', status: 200 },
+  }),
+  statTags: {
+    destType: 'GAINSIGHT',
+    errorCategory: 'network',
+    errorType,
+    feature,
+    implementation: 'native',
+    module: 'destination',
+  },
+  statusCode,
+});

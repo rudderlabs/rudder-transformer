@@ -91,7 +91,7 @@ const groupResponseBuilder = async (message, { Config }, metadata) => {
     throw new InstrumentationError('user email is required for group');
   }
 
-  const resp = await searchGroup(groupName, Config, metadata);
+  const records = await searchGroup(groupName, Config, metadata);
 
   let payload = constructPayload(message, groupMapping);
   const defaultKeys = Object.keys(payload);
@@ -103,7 +103,7 @@ const groupResponseBuilder = async (message, { Config }, metadata) => {
   payload = removeUndefinedAndNullValues(payload);
 
   let groupGsid;
-  if (resp.data.records.length === 0) {
+  if (records.length === 0) {
     groupGsid = await createGroup(payload, Config, metadata);
   } else {
     groupGsid = await updateGroup(payload, Config, metadata);

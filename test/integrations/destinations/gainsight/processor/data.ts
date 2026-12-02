@@ -1,4 +1,22 @@
+import { groupError, groupProcessorInput, malformedGroupResponses } from '../common';
+
 export const data = [
+  ...malformedGroupResponses.map(
+    ({ action, name, accessKey, response, statusCode, errorType }) => ({
+      name: 'gainsight',
+      description: `Group ${action} with malformed 200 response: ${name}`,
+      feature: 'processor',
+      module: 'destination',
+      version: 'v0',
+      input: { request: { body: [groupProcessorInput(name, accessKey)] } },
+      output: {
+        response: {
+          status: 200,
+          body: [groupError(action, response, statusCode, errorType, 'processor')],
+        },
+      },
+    }),
+  ),
   {
     name: 'gainsight',
     description: 'Test 0',

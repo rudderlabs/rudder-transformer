@@ -26,6 +26,22 @@ const throwRetryableError = (errMsg, response) => {
   throw new RetryableError(errMsg, 500, response);
 };
 
+const getRecordsOrThrow = (processedResponse, action, requireGsid = false) => {
+  const { response } = processedResponse;
+  const records = response?.data?.records;
+  if (response?.result === false || !Array.isArray(records) || (requireGsid && !records[0]?.Gsid)) {
+    let status = 400;
+    if (response?.errorCode === 'GU_2400') status = 429;
+    else if (response?.errorCode === 'GU_1101') status = 500;
+    throwNetworkError(
+      `failed to ${action} group: unexpected response ${JSON.stringify(response)}`,
+      status,
+      processedResponse,
+    );
+  }
+  return records;
+};
+
 const makeHttpRequest = async ({ method, url, payload, config, statTags, options = {} }) =>
   handleHttpRequest(
     method,
@@ -67,11 +83,11 @@ const searchGroup = async (groupName, Config, metadata) => {
     );
   }
 
-  if (!processedResponse?.response || processedResponse.status !== 200) {
+  if (processedResponse.status !== 200) {
     throwRetryableError('failed to search group', processedResponse);
   }
 
-  return processedResponse.response;
+  return getRecordsOrThrow(processedResponse, 'search');
 };
 
 const createGroup = async (payload, Config, metadata) => {
@@ -96,11 +112,11 @@ const createGroup = async (payload, Config, metadata) => {
     );
   }
 
-  if (!processedResponse?.response || processedResponse.status !== 200) {
+  if (processedResponse.status !== 200) {
     throwRetryableError('failed to create group', processedResponse);
   }
 
-  return processedResponse.response.data.records[0].Gsid;
+  return getRecordsOrThrow(processedResponse, 'create', true)[0].Gsid;
 };
 
 const updateGroup = async (payload, Config, metadata) => {
@@ -130,11 +146,11 @@ const updateGroup = async (payload, Config, metadata) => {
     );
   }
 
-  if (!processedResponse?.response || processedResponse.status !== 200) {
+  if (processedResponse.status !== 200) {
     throwRetryableError('failed to update group', processedResponse);
   }
 
-  return processedResponse.response.data.records[0].Gsid;
+  return getRecordsOrThrow(processedResponse, 'update', true)[0].Gsid;
 };
 
 /**

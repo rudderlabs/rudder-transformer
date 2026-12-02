@@ -1,4 +1,40 @@
+import { getLookupPayload } from '../../../../src/v0/destinations/gainsight/config';
+import { malformedGroupResponses } from './common';
+
+const companyUrl = 'https://demo-domain.gainsightcloud.com/v1/data/objects/Company';
+const searchUrl = 'https://demo-domain.gainsightcloud.com/v1/data/objects/query/Company';
+
 export const networkCallsData = [
+  ...malformedGroupResponses.flatMap(({ action, name, accessKey, response }) => {
+    const lookup = {
+      httpReq: {
+        url: searchUrl,
+        method: 'POST',
+        headers: { Accesskey: accessKey },
+        data: getLookupPayload(name),
+      },
+      httpRes: {
+        status: 200,
+        data:
+          action === 'search'
+            ? response
+            : { result: true, data: { records: action === 'create' ? [] : [{ Name: name }] } },
+      },
+    };
+    if (action === 'search') return [lookup];
+    return [
+      lookup,
+      {
+        httpReq: {
+          url: companyUrl,
+          method: action === 'create' ? 'POST' : 'PUT',
+          headers: { Accesskey: accessKey },
+          data: { records: [{ Name: name }] },
+        },
+        httpRes: { status: 200, data: response },
+      },
+    ];
+  }),
   {
     httpReq: {
       url: 'https://demo-domain.gainsightcloud.com/v1/data/objects/query/Company',
@@ -117,6 +153,7 @@ export const networkCallsData = [
     httpReq: {
       url: 'https://demo-domain.gainsightcloud.com/v1/data/objects/Company',
       method: 'POST',
+      headers: { Accesskey: 'sample-access-key' },
     },
     httpRes: {
       data: {

@@ -38,7 +38,11 @@ type UserTransformResult = {
   error?: string;
 };
 
-type DestTransformEntry = { payload: unknown } | { error: string };
+const ALREADY_DELIVERED_MESSAGE =
+  'Delivered by the destination during transformation; no request left to send';
+
+type AlreadyDeliveredEntry = { statusCode: 299; message: string };
+type DestTransformEntry = { payload: unknown } | { error: string } | AlreadyDeliveredEntry;
 
 type DestTransformOutputEntry = {
   dest_transformed_payload: unknown;
@@ -106,6 +110,8 @@ export class EventTesterService {
     for (const r of responses) {
       if (r.error) {
         results.push({ error: r.error });
+      } else if ('batched' in r && r.statusCode === 299 && r.batchedRequest === undefined) {
+        results.push({ statusCode: 299, message: ALREADY_DELIVERED_MESSAGE });
       } else {
         const output = 'batched' in r ? r.batchedRequest : r.output;
         const payloads = Array.isArray(output) ? output : [output];
@@ -128,7 +134,7 @@ export class EventTesterService {
     const librariesVersionIDs = libraries
       .map((library) => library.versionId)
       .filter((versionId): versionId is string => typeof versionId === 'string');
-    const { Transformations } = destination;
+    const { Transformations, WorkspaceID } = destination;
     const transformationVersionId = Array.isArray(Transformations)
       ? Transformations[0]?.versionId
       : undefined;
@@ -142,7 +148,7 @@ export class EventTesterService {
       events.map(async (event, idx) => {
         try {
           const transformedEvents = await userTransformHandler()(
-            [event],
+            [{ ...event, metadata: { workspaceId: WorkspaceID } }],
             transformationVersionId,
             librariesVersionIDs,
           );
@@ -234,6 +240,8 @@ export class EventTesterService {
 
         let response: FixMe = {};
         let errorFound = false;
+        let destResults: DestTransformEntry[] = [];
+        let delivered: AlreadyDeliveredEntry | undefined;
 
         if (stage.user_transform) {
           const results = await this.runUserTransform([ev], ev.destination, libraries || []);
@@ -249,7 +257,7 @@ export class EventTesterService {
 
         if (stage.dest_transform) {
           if (!errorFound) {
-            const destResults = await this.runDestTransform({
+            destResults = await this.runDestTransform({
               version,
               dest,
               events: [ev],
@@ -260,9 +268,9 @@ export class EventTesterService {
               errorFound = true;
               response.dest_transformed_payload = { error: destError.error };
             } else {
-              response.dest_transformed_payload = destResults.map(
-                (r) => (r as { payload: unknown }).payload,
-              );
+              delivered = destResults.find((r): r is AlreadyDeliveredEntry => 'statusCode' in r);
+              response.dest_transformed_payload =
+                delivered ?? destResults.map((r) => ('payload' in r ? r.payload : r));
             }
           } else {
             response.dest_transformed_payload = {
@@ -272,15 +280,20 @@ export class EventTesterService {
         }
         if (stage.dest_transform && stage.send_to_destination) {
           if (!errorFound) {
-            const { responses, statuses } = await this.sendPayloadsToDestination(
-              dest,
-              response.dest_transformed_payload,
-            );
-            response = {
-              ...response,
-              destination_response: responses,
-              destination_response_status: statuses,
-            };
+            if (delivered) {
+              response.destination_response = delivered.message;
+              response.destination_response_status = delivered.statusCode;
+            } else {
+              const { responses, statuses } = await this.sendPayloadsToDestination(
+                dest,
+                response.dest_transformed_payload,
+              );
+              response = {
+                ...response,
+                destination_response: responses,
+                destination_response_status: statuses,
+              };
+            }
           } else {
             response.destination_response = {
               error: 'error encountered in dest_transformation stage. Aborting.',
@@ -347,11 +360,19 @@ export class EventTesterService {
       isPreview,
     });
 
-    const destOutput: DestTransformOutputEntry[] = destResults.map((r) =>
-      'error' in r
-        ? { dest_transformed_payload: { error: r.error } }
-        : { dest_transformed_payload: r.payload },
-    );
+    const destOutput: DestTransformOutputEntry[] = destResults.map((r) => {
+      if ('error' in r) return { dest_transformed_payload: { error: r.error } };
+      if ('statusCode' in r) {
+        return {
+          dest_transformed_payload: { statusCode: r.statusCode, message: r.message },
+          ...(stage.send_to_destination && {
+            destination_response: r.message,
+            destination_response_status: r.statusCode,
+          }),
+        };
+      }
+      return { dest_transformed_payload: r.payload };
+    });
 
     if (stage.send_to_destination) {
       const successfulPayloads: unknown[] = [];

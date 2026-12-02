@@ -5,7 +5,7 @@
  *   - Node must be started with --no-node-snapshot (isolated-vm requirement).
  *     The project's jest config already sets NODE_OPTIONS='--no-node-snapshot'.
  */
-import { PlatformError } from '@rudderstack/integrations-lib';
+import { RetryableError } from '@rudderstack/integrations-lib';
 import {
   httpTemplateSandboxRunner,
   sandboxedEvaluateHttpBody,
@@ -109,14 +109,15 @@ describe('http templateSandboxClient', () => {
     ]);
   });
 
-  it('surfaces sandbox infrastructure failures as a generic PlatformError', async () => {
+  it('surfaces sandbox infrastructure failures as a generic RetryableError', async () => {
     jest
       .spyOn(httpTemplateSandboxRunner, 'execute')
       .mockRejectedValueOnce(new Error('Isolate was disposed'));
     const error = await sandboxedEvaluateHttpBody([['$$.events', [[{}]]]], 'ws-http').catch(
       (e) => e,
     );
-    expect(error).toBeInstanceOf(PlatformError);
+    expect(error).toBeInstanceOf(RetryableError);
+    expect(error.status).toBe(500);
     expect(error.message).toBe('Template evaluation is temporarily unavailable');
   });
 });

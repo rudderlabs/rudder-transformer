@@ -1,12 +1,7 @@
 import { XMLBuilder } from 'fast-xml-parser';
 import { groupBy } from 'lodash';
 import { createHash } from 'crypto';
-import {
-  ConfigurationError,
-  InstrumentationError,
-  PlatformError,
-  isDefined,
-} from '@rudderstack/integrations-lib';
+import { ConfigurationError, InstrumentationError, isDefined } from '@rudderstack/integrations-lib';
 import { BatchUtils } from '@rudderstack/workflow-engine';
 import jsonpath from 'rs-jsonpath';
 import {
@@ -71,23 +66,7 @@ const getCustomMappings = async (
   workspaceId: string,
 ) => {
   const enhancedMappings = enhanceMappings(mapping);
-  // TODO(INT-6725): remove this try/catch once the CUSTOM_MAPPINGS_SANDBOX_ENABLED
-  // in-process fallback is removed. The sandbox client already throws typed
-  // ConfigurationError/PlatformError; this wrapping only exists to type the raw
-  // errors from the legacy in-process eval path.
-  try {
-    // Await inside the try so rejections are caught here; assign-then-return avoids
-    // return-await lint on applyCustomMappings' loosely-typed (JS) return.
-    const mapped = await applyCustomMappings(message, enhancedMappings, workspaceId);
-    return mapped;
-  } catch (e: any) {
-    // Preserve transient/platform failures (e.g. sandbox unavailable, fail-closed) so they
-    // stay retryable; only genuine mapping/eval errors become ConfigurationError.
-    if (e instanceof PlatformError) {
-      throw e;
-    }
-    throw new ConfigurationError(`Error in custom mappings: ${e.message}`);
-  }
+  return applyCustomMappings(message, enhancedMappings, workspaceId);
 };
 
 const validateQueryParams = (params: Record<string, unknown>): Record<string, unknown> => {
@@ -98,12 +77,44 @@ const validateQueryParams = (params: Record<string, unknown>): Record<string, un
   return Object.fromEntries(filteredKeys.map((key) => [key, params[key]]));
 };
 
+// The segment kinds the HTTP v1 config schema allows (.key, ['key'], [0], [*], .*).
+const PROPERTY_PATH_KEY_TYPES = new Set([
+  'identifier',
+  'numeric_literal',
+  'string_literal',
+  'wildcard',
+]);
+
+// Script and filter segments are refused because rs-jsonpath evaluates them as code; slice,
+// union and descendant segments are refused because the config schema never allowed them.
+const isPropertyPath = (path: string): boolean => {
+  let components: { expression: { type: string }; scope?: string; operation?: string }[];
+  try {
+    components = jsonpath.parse(path);
+  } catch {
+    return false;
+  }
+  const [root, ...segments] = components;
+  return (
+    root?.expression.type === 'root' &&
+    segments.every(
+      ({ expression, scope, operation }) =>
+        scope === 'child' &&
+        (operation === 'member' || operation === 'subscript') &&
+        PROPERTY_PATH_KEY_TYPES.has(expression.type),
+    )
+  );
+};
+
 const getPathValueFromJsonpath = (message: Record<string, unknown>, path: string) => {
   let finalPath: string | null = path;
   if (path.includes('/')) {
     throw new ConfigurationError('Path value cannot contain "/"');
   }
   if (path.includes('$')) {
+    if (!isPropertyPath(path)) {
+      throw new ConfigurationError('Path param must be a property path such as $.traits.email');
+    }
     try {
       [finalPath = null] = jsonpath.query(message, path);
     } catch (error: any) {

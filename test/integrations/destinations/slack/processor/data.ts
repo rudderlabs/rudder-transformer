@@ -297,13 +297,14 @@ export const data: ProcessorTestData[] = [
   {
     id: 'slack-track-object-properties-and-traits',
     name: 'slack',
-    description: 'Track message renders nested properties and allowlisted object traits as JSON',
+    description:
+      'Track message renders object properties and traits that cannot be converted to text as JSON',
     feature: 'processor',
     module: 'destination',
     version: 'v0',
-    scenario: 'Sending a track call with nested properties and identity traits',
+    scenario: 'Sending a track call whose properties and traits contain such objects',
     successCriteria:
-      'The formatted properties and allowlisted traits should appear in the Slack text',
+      'Those values appear as JSON, and every other value renders as before ([object Object] for a plain object)',
     input: {
       request: {
         method: 'POST',
@@ -320,9 +321,14 @@ export const data: ProcessorTestData[] = [
             }),
             message: generateCommonMessage('track', '12345', 'anonymous-1', 'slack-object-track', {
               event: 'is',
-              properties: { product: { name: 'lamp' }, quantity: 2, gift: null },
+              properties: {
+                product: { toString: 'lamp' },
+                details: { size: 'L' },
+                quantity: 2,
+                gift: null,
+              },
               context: {
-                traits: { name: 'Test User', hiji: { tier: 'gold' }, excluded: 'private' },
+                traits: { name: 'Test User', hiji: { toString: 'gold' }, excluded: 'private' },
               },
             }),
             metadata: generateCommonMetadata(778, '12345', 'slack-object-track'),
@@ -348,7 +354,7 @@ export const data: ProcessorTestData[] = [
                 XML: {},
                 FORM: {
                   payload: JSON.stringify({
-                    text: 'Test User did is with product: {&quot;name&quot;:&quot;lamp&quot;} quantity: 2 gift: null  and hiji: {&quot;tier&quot;:&quot;gold&quot;} ',
+                    text: 'Test User did is with product: {&quot;toString&quot;:&quot;lamp&quot;} details: [object Object] quantity: 2 gift: null  and hiji: {&quot;toString&quot;:&quot;gold&quot;} ',
                     username: 'RudderStack',
                     icon_url: 'https://cdn.rudderlabs.com/rudderstack.png',
                   }),
@@ -367,11 +373,12 @@ export const data: ProcessorTestData[] = [
   {
     id: 'slack-identify-object-trait',
     name: 'slack',
-    description: 'Default Identify template renders an allowlisted object trait as JSON',
+    description:
+      'Default Identify template renders an allowlisted trait that cannot be converted to text as JSON',
     feature: 'processor',
     module: 'destination',
     version: 'v0',
-    scenario: 'Sending an identify call with an object-valued trait',
+    scenario: 'Sending an identify call with such an object-valued trait',
     successCriteria: 'Only the allowlisted trait should appear in the Slack text',
     input: {
       request: {
@@ -386,7 +393,7 @@ export const data: ProcessorTestData[] = [
               'slack-object-identify',
               {
                 context: {
-                  traits: { name: 'Test User', hiji: { tier: 'gold' }, excluded: 'private' },
+                  traits: { name: 'Test User', hiji: { toString: 'gold' }, excluded: 'private' },
                 },
               },
             ),
@@ -413,7 +420,7 @@ export const data: ProcessorTestData[] = [
                 XML: {},
                 FORM: {
                   payload: JSON.stringify({
-                    text: 'Identified Test Userhiji: {&quot;tier&quot;:&quot;gold&quot;} ',
+                    text: 'Identified Test Userhiji: {&quot;toString&quot;:&quot;gold&quot;} ',
                     username: 'RudderStack',
                     icon_url: 'https://cdn.rudderlabs.com/rudderstack.png',
                   }),

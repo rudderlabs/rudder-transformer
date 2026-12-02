@@ -6,6 +6,7 @@ describe('stringifyJSON', () => {
   const nullPrototypeValue = Object.assign(Object.create(null), { x: 1 });
   const values = {
     nullPrototypeValue,
+    overridden: { toString: 'x' },
     nested: { detail: { count: 2 } },
     list: ['a', 1],
     count: 5,
@@ -19,12 +20,12 @@ describe('stringifyJSON', () => {
       name: 'all keys without an allowlist',
       allowlist: undefined,
       expected:
-        'nullPrototypeValue: {"x":1} nested: {"detail":{"count":2}} list: a,1 count: 5 active: false empty: null missing: undefined ',
+        'nullPrototypeValue: {"x":1} overridden: {"toString":"x"} nested: [object Object] list: a,1 count: 5 active: false empty: null missing: undefined ',
     },
     {
       name: 'only allowlisted keys',
-      allowlist: ['nested', 'count', 'empty'],
-      expected: 'nested: {"detail":{"count":2}} count: 5 empty: null ',
+      allowlist: ['overridden', 'count', 'empty'],
+      expected: 'overridden: {"toString":"x"} count: 5 empty: null ',
     },
   ])('formats $name', ({ allowlist, expected }) => {
     expect(stringifyJSON(values, allowlist)).toBe(expected);

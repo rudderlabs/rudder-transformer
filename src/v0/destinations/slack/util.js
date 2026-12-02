@@ -1,15 +1,22 @@
 /* eslint-disable no-nested-ternary */
 const Handlebars = require('handlebars');
-const { isPlainObject, mapValues } = require('lodash');
+const { mapValues } = require('lodash');
 const { getFieldValueFromMessage } = require('../../util');
 
 /**
- * JSON-stringifies object values: string coercion throws for objects without a usable
- * toString/valueOf (e.g. a payload value like { "toString": "x" }). Arrays and other values are
- * returned as they are, so they keep rendering as before.
+ * Returns the value as it is when it can be converted to a string, so it renders exactly as
+ * before. Only a value whose conversion throws (an object without a usable toString/valueOf,
+ * e.g. a payload value like { "toString": "x" }) is replaced by its JSON.
  * @param {*} value
  */
-const stringifyObject = (value) => (isPlainObject(value) ? JSON.stringify(value) : value);
+const stringifyObject = (value) => {
+  try {
+    String(value);
+    return value;
+  } catch {
+    return JSON.stringify(value);
+  }
+};
 
 /**
  * get the name value from following heirarchy

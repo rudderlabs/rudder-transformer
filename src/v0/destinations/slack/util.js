@@ -4,14 +4,6 @@ const { isObjectLike, mapValues } = require('lodash');
 const { getFieldValueFromMessage } = require('../../util');
 
 /**
- * Escapes text the way Handlebars would, but leaves double quotes as they are: Slack and Discord
- * display &quot; literally. & < > stay escaped so values can't inject Slack mentions or links.
- * @param {string} text
- */
-const toTemplateText = (text) =>
-  new Handlebars.SafeString(Handlebars.escapeExpression(text).replace(/&quot;/g, '"'));
-
-/**
  * get the name value from following heirarchy
  * traits.name
  * traits.firstName+traits.lastName (or either)
@@ -62,12 +54,12 @@ const getWhiteListedTraits = (destination) => {
 };
 
 /**
- * Formats selected traits and properties as key/value text, ready to render in a template.
+ * Formats selected traits and properties as key/value text.
  * Objects are JSON-stringified: string coercion throws for objects without a usable
  * toString/valueOf (e.g. a payload value like { "toString": "x" }).
  * @param {*} json input json to be stringified
  * @param {string[]} [whiteListedTraits]
- * @returns {Handlebars.SafeString} escaped key/value text
+ * @returns {string} key/value text
  */
 const stringifyJSON = (json, whiteListedTraits) => {
   let output = '';
@@ -78,7 +70,7 @@ const stringifyJSON = (json, whiteListedTraits) => {
     const value = json[key];
     output += `${key}: ${isObjectLike(value) ? JSON.stringify(value) : String(value)} `;
   });
-  return toTemplateText(output);
+  return output;
 };
 
 /* build default identify template
@@ -111,9 +103,7 @@ const buildDefaultTraitTemplate = (traitsList, traits, template) => {
 const renderDefaultIdentify = (prefix, traitsList, traits, name) =>
   Handlebars.compile(buildDefaultTraitTemplate(traitsList, traits, prefix))({
     name,
-    ...mapValues(traits, (value) =>
-      isObjectLike(value) ? toTemplateText(JSON.stringify(value)) : value,
-    ),
+    ...mapValues(traits, (value) => (isObjectLike(value) ? JSON.stringify(value) : value)),
   });
 
 module.exports = {

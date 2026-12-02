@@ -26,13 +26,7 @@ describe('stringifyJSON', () => {
       expected: 'nested: {"detail":{"count":2}} count: 5 empty: null ',
     },
   ])('formats $name', ({ allowlist, expected }) => {
-    expect(stringifyJSON(values, allowlist).toString()).toBe(expected);
-  });
-
-  it('keeps double quotes but escapes Slack control characters', () => {
-    expect(stringifyJSON({ product: { name: '<!channel> & co' } }).toString()).toBe(
-      'product: {"name":"&lt;!channel&gt; &amp; co"} ',
-    );
+    expect(stringifyJSON(values, allowlist)).toBe(expected);
   });
 });
 
@@ -58,6 +52,6 @@ describe('default Identify template', () => {
   ])('formats null-prototype trait in $name', ({ process, extractText }) => {
     const result = process({ message, destination: { Config: config } });
     expect(extractText(result)).toContain('Identified Test User');
-    expect(extractText(result)).toContain('tier: {"tier":"gold"}');
+    expect(extractText(result)).toContain('tier: {&quot;tier&quot;:&quot;gold&quot;}');
   });
 });

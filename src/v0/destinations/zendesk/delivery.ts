@@ -10,7 +10,7 @@ export const zendeskDelivery: DeliverySpec = {
     401: (ctx, fallback) => {
       if (
         getDestinationVersion(ctx.request.destinationVersion) >= 2 &&
-        isInvalidOAuthToken(401, ctx.response)
+        isInvalidOAuthToken(ctx.response)
       ) {
         return authExpired('Zendesk OAuth access token expired');
       }

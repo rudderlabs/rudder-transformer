@@ -1,5 +1,4 @@
-import stats from '../../../util/stats';
-import { getDestinationVersion } from '../../../util/utils';
+import { InstrumentationError } from '@rudderstack/integrations-lib';
 import {
   DestinationIntegration,
   ChunkBatchStrategy,
@@ -7,7 +6,7 @@ import {
   type TransformedEvent,
   type BatchStrategy,
 } from '../../../services/destination/destinationIntegration/destinationIntegration';
-import { zendeskInputSchema, type ZendeskInput, type ZendeskMessage } from './types';
+import { zendeskInputSchema, type ZendeskInput } from './types';
 import { createClient } from './utils';
 import { identify } from './identify';
 import { group } from './group';
@@ -22,20 +21,18 @@ class ZendeskIntegration extends DestinationIntegration<
 
   async transformEvent(input: ZendeskInput): Promise<TransformedEvent | AlreadyDelivered> {
     const client = createClient(input);
-    const message = input.message as ZendeskMessage;
-    switch (message.type) {
-      case 'identify':
-        stats.counter('zendesk_identify_transform_count', 1, {
-          destVersion: String(getDestinationVersion(input.destination.version)),
-        });
-        return identify(client, message, input.destination.Config);
-      case 'group':
-        return group(client, message, input.destination.Config);
-      case 'track':
-        return track(client, message, input.destination.Config);
-      default:
-        throw new Error('Unsupported Zendesk event');
-    }
+    const {
+      message,
+      destination: { Config },
+    } = input;
+    const handlers: Record<string, typeof identify | typeof group | typeof track> = {
+      identify,
+      group,
+      track,
+    };
+    const handler = handlers[message.type];
+    if (!handler) throw new InstrumentationError(`Event type ${message.type} is not supported`);
+    return handler(client, message, Config);
   }
 
   getBatchStrategy(): BatchStrategy<Record<string, unknown>> {

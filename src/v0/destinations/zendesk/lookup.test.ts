@@ -1,7 +1,8 @@
 import { NetworkError, RetryableError, ThrottledError } from '@rudderstack/integrations-lib';
 import { group } from './group';
 import { identify } from './identify';
-import { ensureFields } from './lookup';
+import { ensureFields, fieldKeysCache } from './lookup';
+import { MAX_FIELD_LIST_PAGES } from './constants';
 import type { ZendeskClient } from './utils';
 
 const request = jest.fn();
@@ -56,20 +57,31 @@ describe('Zendesk custom field cache', () => {
     expect(request).toHaveBeenCalledTimes(2);
   });
 
-  it('refreshes a field list after its one-hour TTL', async () => {
-    const now = jest.spyOn(Date, 'now');
-    try {
-      now.mockReturnValue(1_000_000);
-      request.mockResolvedValueOnce(fields);
-      const current = client('expires');
-      await ensureFields(current, 'user_fields', { name: 'first' });
-      now.mockReturnValue(1_000_000 + 60 * 60 * 1000 + 1);
-      request.mockResolvedValueOnce(fields);
-      await ensureFields(current, 'user_fields', { name: 'second' });
-      expect(request).toHaveBeenCalledTimes(2);
-    } finally {
-      now.mockRestore();
-    }
+  it('stops an endless field list after the pagination cap without caching it', async () => {
+    const current = client('endless-pages');
+    request.mockImplementation(async (_method, path) => {
+      const page = Number(new URL(path).searchParams.get('page') || 1);
+      return { user_fields: [], next_page: `${baseUrl}user_fields.json?page=${page + 1}` };
+    });
+    await expect(ensureFields(current, 'user_fields', {})).rejects.toThrow(
+      `Zendesk user_fields exceeded ${MAX_FIELD_LIST_PAGES} pages`,
+    );
+    expect(request).toHaveBeenCalledTimes(MAX_FIELD_LIST_PAGES);
+    request.mockReset().mockResolvedValueOnce(fields);
+    await ensureFields(current, 'user_fields', {});
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('refetches after the cache entry expires', async () => {
+    request.mockResolvedValueOnce(fields);
+    const current = client('expires');
+    await ensureFields(current, 'user_fields', { name: 'first' });
+    const key = JSON.stringify(['expires', 'example', undefined, 'user_fields']);
+    fieldKeysCache.set(key, new Set(['name']), 0.01);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    request.mockResolvedValueOnce(fields);
+    await ensureFields(current, 'user_fields', { name: 'second' });
+    expect(request).toHaveBeenCalledTimes(2);
   });
 
   it('writes through a duplicate-key 422 only when Zendesk confirms the key was taken', async () => {
@@ -95,7 +107,7 @@ describe('Zendesk custom field cache', () => {
       .mockResolvedValueOnce(fields)
       .mockRejectedValueOnce(new NetworkError('invalid custom field', 422));
     await expect(ensureFields(current, 'user_fields', { invalid: 'v' })).resolves.toEqual(
-      new Set(['invalid']),
+      new Set(),
     );
     request.mockResolvedValueOnce({ user_field: { key: 'invalid' } });
     await ensureFields(current, 'user_fields', { invalid: 'v' });
@@ -199,7 +211,7 @@ describe('Zendesk custom field cache', () => {
     const current = client(`malformed-${name}`);
     request.mockResolvedValueOnce({ user_fields: [], next_page: next });
     await expect(ensureFields(current, 'user_fields', {})).rejects.toThrow(
-      'Invalid Zendesk field-list pagination',
+      'Invalid Zendesk user_fields pagination',
     );
     expect(request).toHaveBeenCalledTimes(1);
   });

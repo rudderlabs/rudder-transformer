@@ -1,22 +1,27 @@
 import {
   InstrumentationError,
+  ConfigurationError,
   NetworkError,
   RetryableError,
   ThrottledError,
 } from '@rudderstack/integrations-lib';
 import { handleHttpRequest } from '../../../adapters/network';
+import { REFRESH_TOKEN } from '../../../adapters/networkhandler/authConstants';
 import { getDestinationVersion } from '../../../util/utils';
-import { BASE_PATH, getMarketplaceHeaders } from './frameworkConfig';
+import {
+  base64Convertor,
+  getFieldValueFromMessage,
+  isHttpStatusRetryable,
+  isHttpStatusSuccess,
+  isHttpStatusThrottled,
+} from '../../util';
+import logger from '../../../logger';
+import { BASE_PATH, MAX_FIELD_LIST_PAGES, baseUrlFor, getMarketplaceHeaders } from './constants';
 import type { ZendeskInput, ZendeskMessage } from './types';
-
-// Legacy helpers remain authoritative while the v1 fallback is active.
-// eslint-disable-next-line @typescript-eslint/no-var-requires,global-require,import/extensions
-const { getBaseEndpoint } = require('./config.js');
 
 const ZENDESK_INVALID_TOKEN = 'invalid_token';
 
-export const isInvalidOAuthToken = (status: number, body: unknown): boolean =>
-  status === 401 &&
+export const isInvalidOAuthToken = (body: unknown): boolean =>
   typeof body === 'object' &&
   body !== null &&
   'error' in body &&
@@ -41,13 +46,13 @@ export const createClient = (input: ZendeskInput): ZendeskClient => {
     ...getMarketplaceHeaders(version),
     Authorization: oauth
       ? `Bearer ${token}`
-      : `Basic ${Buffer.from(`${Config.email}/token:${Config.apiToken}`).toString('base64')}`,
+      : `Basic ${base64Convertor(`${Config.email}/token:${Config.apiToken}`)}`,
   };
-  const baseUrl: string = getBaseEndpoint(subdomain);
+  const baseUrl = baseUrlFor(subdomain);
   return {
     baseUrl,
     headers,
-    destinationId: ID,
+    destinationId: ID || input.metadata?.destinationId || '',
     subdomain,
     accountId: oauth ? Config.rudderAccountId : undefined,
     async request(method, path, body) {
@@ -65,16 +70,16 @@ export const createClient = (input: ZendeskInput): ZendeskClient => {
         body === undefined
           ? await handleHttpRequest(method, endpoint, { headers }, statTags)
           : await handleHttpRequest(method, endpoint, body, { headers }, statTags);
-      if (processedResponse.status >= 200 && processedResponse.status < 300) {
+      if (isHttpStatusSuccess(processedResponse.status)) {
         return processedResponse.response;
       }
       const { status, response } = processedResponse;
       const reason = `Zendesk ${method.toUpperCase()} ${path} failed with status ${status}`;
-      if (oauth && isInvalidOAuthToken(status, response)) {
-        throw new NetworkError(reason, status, {}, response, 'REFRESH_TOKEN');
+      if (oauth && status === 401 && isInvalidOAuthToken(response)) {
+        throw new NetworkError(reason, status, {}, response, REFRESH_TOKEN);
       }
-      if (status === 429) throw new ThrottledError(reason);
-      if (status >= 500) throw new RetryableError(reason, status);
+      if (isHttpStatusThrottled(status)) throw new ThrottledError(reason);
+      if (isHttpStatusRetryable(status)) throw new RetryableError(reason, status);
       throw new NetworkError(reason, status, {}, response);
     },
   };
@@ -102,6 +107,58 @@ export const zendeskPageUrl = (next: string, baseUrl: string, path: string): str
   }
 };
 
+export const paginate = async (
+  client: ZendeskClient,
+  path: string,
+  key: string,
+): Promise<Record<string, any>[]> => {
+  const items: Record<string, any>[] = [];
+  const seen = new Set<string>();
+  let next: string | null = `${client.baseUrl}${path}`;
+  while (next) {
+    if (seen.size >= MAX_FIELD_LIST_PAGES) {
+      logger.warn('Zendesk pagination cap exceeded', {
+        destinationId: client.destinationId,
+        type: key,
+      });
+      throw new RetryableError(`Zendesk ${key} exceeded ${MAX_FIELD_LIST_PAGES} pages`, 500);
+    }
+    const pageUrl = zendeskPageUrl(next, client.baseUrl, path);
+    if (!pageUrl || seen.has(pageUrl)) {
+      throw new RetryableError(`Invalid Zendesk ${key} pagination`, 500);
+    }
+    seen.add(pageUrl);
+    // eslint-disable-next-line no-await-in-loop -- pages depend on the previous next_page
+    const page = await client.request('get', pageUrl);
+    if (
+      !Array.isArray(page?.[key]) ||
+      !(
+        page.next_page === null ||
+        page.next_page === undefined ||
+        typeof page.next_page === 'string'
+      )
+    ) {
+      throw new RetryableError(`Malformed Zendesk ${key} response`, 500);
+    }
+    items.push(...page[key]);
+    next = page.next_page ?? null;
+  }
+  return items;
+};
+
+export const findMembership = async (
+  client: ZendeskClient,
+  userId: string | number,
+  organizationId: string | number,
+): Promise<Record<string, any> | undefined> => {
+  const memberships = await paginate(
+    client,
+    `users/${userId}/organization_memberships.json`,
+    'organization_memberships',
+  );
+  return memberships.find((item) => String(item.organization_id) === String(organizationId));
+};
+
 export const makeDeliveryRequest = (
   client: ZendeskClient,
   path: string,
@@ -114,12 +171,30 @@ export const makeDeliveryRequest = (
   headers: client.headers,
 });
 
-export const traitsOf = (message: ZendeskMessage): Record<string, any> =>
-  message.traits || message.context?.traits || {};
+export const getSourceName = (config: ZendeskInput['destination']['Config']): string => {
+  const { sourceName } = config;
+  if (sourceName?.trim()?.toLowerCase() === 'zendesk') {
+    throw new ConfigurationError('Invalid source name. The source name `zendesk` is not allowed.');
+  }
+  return sourceName || 'Rudder';
+};
 
-export const requireUserId = (message: ZendeskMessage): void => {
+export const requireUserId = (message: ZendeskMessage): string => {
   if (!message.userId)
     throw new InstrumentationError(`UserId is a mandatory field for ${message.type}`);
+  return message.userId;
+};
+
+export const getTrackUser = (
+  message: ZendeskMessage,
+): { userId: string; email: string; traits: Record<string, any> } => {
+  const userId = requireUserId(message);
+  const traits = getFieldValueFromMessage(message, 'traits') || {};
+  const { email } = traits;
+  if (typeof email !== 'string' || !email) {
+    throw new InstrumentationError('email not found in traits.');
+  }
+  return { userId, email, traits };
 };
 
 export const findUser = async (client: ZendeskClient, email?: string): Promise<any> => {
@@ -145,6 +220,14 @@ export const createUser = async (
       ...(config.createUsersAsVerified ? { verified: true } : {}),
     },
   });
-  if (!response?.user?.id) throw new NetworkError('Zendesk did not return a user ID', 500);
+  if (!response?.user?.id) {
+    if (message.type === 'track') {
+      throw new NetworkError(
+        `Failed to fetch user with email: ${traits.email} due to Couldn't find user: ${traits.name}`,
+        400,
+      );
+    }
+    throw new NetworkError('Zendesk did not return a user ID', 500);
+  }
   return response.user;
 };

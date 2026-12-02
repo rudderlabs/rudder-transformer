@@ -54,6 +54,7 @@ const run = (...events: RouterTransformationRequestData[]) =>
 
 describe('Zendesk framework router', () => {
   it('completes identify writes at transform time and emits exactly one request-free 299', async () => {
+    (ensureFields as jest.Mock).mockResolvedValueOnce(new Set(['custom']));
     request.mockResolvedValueOnce({ user: { id: 123 } });
     const event = input(1, {
       type: 'identify',
@@ -152,7 +153,7 @@ describe('Zendesk framework router', () => {
     expect(request).toHaveBeenCalledWith('post', 'organizations/create_or_update.json', {
       organization: { name: 'Org' },
     });
-    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(2);
     expect(response).toMatchObject({ statusCode: 422, metadata: [event.metadata] });
     expect(response).not.toHaveProperty('batchedRequest');
   });
@@ -225,7 +226,7 @@ describe('Zendesk framework router', () => {
         context: { traits: { email: 'n@example.com' } },
       }),
     );
-    expect(response.error).toBe('Invalid Zendesk memberships pagination');
+    expect(response.error).toBe('Invalid Zendesk organization_memberships pagination');
     expect(request).toHaveBeenCalledTimes(3);
   });
 

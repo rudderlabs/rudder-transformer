@@ -1,21 +1,9 @@
 import { z } from 'zod';
-import { makeRouterInputSchema } from '../../../services/destination/destinationIntegration/destinationIntegration';
 import { getDestinationVersion } from '../../../util/utils';
-import { OAUTH_ACCOUNT_DEFINITION } from './frameworkConfig';
+import { OAUTH_ACCOUNT_DEFINITION } from './constants';
 
 const V1_SUBDOMAIN_PATTERN = /^[\da-z](?:[\da-z-]*[\da-z])?$/i;
 const OAUTH_SUBDOMAIN_PATTERN = /^[\dA-Za-z](?:[\dA-Za-z-]{0,61}[\dA-Za-z])?$/;
-
-type ZendeskDeliveryAccount = {
-  id?: string;
-  accountDefinitionName?: string;
-  options?: { subdomain?: string };
-};
-
-type ZendeskDestination = {
-  version?: number;
-  deliveryAccount?: ZendeskDeliveryAccount;
-};
 
 const config = z
   .object({
@@ -31,71 +19,86 @@ const config = z
   })
   .passthrough();
 
-export const zendeskInputSchema = makeRouterInputSchema({
-  destinationConfig: config,
-  message: z.object({ type: z.enum(['identify', 'group', 'track']) }).passthrough(),
-}).superRefine((input, ctx) => {
-  const { Config, version, deliveryAccount } = input.destination as typeof input.destination &
-    ZendeskDestination;
-  const metadata = input as typeof input & { metadata?: { secret?: { accessToken?: string } } };
-  if (getDestinationVersion(version) >= 2) {
-    if (
-      !Config.rudderAccountId ||
-      !deliveryAccount ||
-      deliveryAccount.accountDefinitionName !== OAUTH_ACCOUNT_DEFINITION ||
-      deliveryAccount.id !== Config.rudderAccountId
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['destination', 'Config', 'rudderAccountId'],
-        message: 'Zendesk v2 requires a linked OAuth account',
-      });
-    }
-    const subdomain = deliveryAccount?.options?.subdomain;
-    if (typeof subdomain !== 'string' || !OAUTH_SUBDOMAIN_PATTERN.test(subdomain)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['destination', 'deliveryAccount', 'options', 'subdomain'],
-        message: 'Zendesk v2 requires a valid OAuth account subdomain',
-      });
-    }
-    if (
-      typeof metadata.metadata?.secret?.accessToken !== 'string' ||
-      metadata.metadata.secret.accessToken.length === 0
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['destination', 'Config', 'rudderAccountId'],
-        message: 'Zendesk OAuth access token is unavailable',
-      });
-    }
-  } else {
-    if (!Config.domain || !V1_SUBDOMAIN_PATTERN.test(Config.domain)) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['destination', 'Config', 'domain'],
-        message: 'Invalid Zendesk subdomain',
-      });
-    }
-    if (!Config.email || !Config.apiToken) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ['destination', 'Config'],
-        message: 'Zendesk email and API token are required',
-      });
-    }
-  }
-});
+const message = z
+  .object({
+    type: z.string(),
+    userId: z.string().optional(),
+    groupId: z.string().optional(),
+    event: z.string().optional(),
+    properties: z.record(z.string(), z.unknown()).optional(),
+    traits: z.record(z.string(), z.any()).optional(),
+    context: z
+      .object({ traits: z.record(z.string(), z.any()).optional() })
+      .passthrough()
+      .optional(),
+  })
+  .passthrough();
 
-export type ZendeskInput = z.infer<typeof zendeskInputSchema> & {
-  destination: { ID: string } & ZendeskDestination;
-  metadata: { jobId?: number; secret?: { accessToken?: string } };
-};
-export type ZendeskMessage = ZendeskInput['message'] & {
-  userId?: string;
-  groupId?: string;
-  event?: string;
-  properties?: Record<string, unknown>;
-  traits?: Record<string, any>;
-  context?: { traits?: Record<string, any> };
-};
+export const zendeskInputSchema = z
+  .object({
+    message,
+    destination: z
+      .object({
+        ID: z.string().optional(),
+        Config: config,
+        version: z.number().optional(),
+        deliveryAccount: z
+          .object({
+            id: z.string().optional(),
+            accountDefinitionName: z.string().optional(),
+            options: z.object({ subdomain: z.string().optional() }).passthrough().optional(),
+          })
+          .passthrough()
+          .optional(),
+      })
+      .passthrough(),
+    metadata: z
+      .object({
+        jobId: z.number().optional(),
+        destinationId: z.string().optional(),
+        secret: z.object({ accessToken: z.string().optional() }).passthrough().optional(),
+      })
+      .passthrough()
+      .optional(),
+  })
+  .passthrough()
+  .superRefine((input, ctx) => {
+    const { Config, version, deliveryAccount } = input.destination;
+    const fail = (path: (string | number)[], errorMessage: string): void => {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: errorMessage });
+    };
+    if (getDestinationVersion(version) >= 2) {
+      if (
+        !Config.rudderAccountId ||
+        deliveryAccount?.accountDefinitionName !== OAUTH_ACCOUNT_DEFINITION ||
+        deliveryAccount?.id !== Config.rudderAccountId
+      )
+        fail(
+          ['destination', 'Config', 'rudderAccountId'],
+          'Zendesk v2 requires a linked OAuth account',
+        );
+      const subdomain = deliveryAccount?.options?.subdomain;
+      if (!subdomain || !OAUTH_SUBDOMAIN_PATTERN.test(subdomain)) {
+        fail(
+          ['destination', 'deliveryAccount', 'options', 'subdomain'],
+          'Zendesk v2 requires a valid OAuth account subdomain',
+        );
+      }
+      if (!input.metadata?.secret?.accessToken) {
+        fail(
+          ['destination', 'Config', 'rudderAccountId'],
+          'Zendesk OAuth access token is unavailable',
+        );
+      }
+    } else {
+      if (!Config.domain || !V1_SUBDOMAIN_PATTERN.test(Config.domain)) {
+        fail(['destination', 'Config', 'domain'], 'Invalid Zendesk subdomain');
+      }
+      if (!Config.email || !Config.apiToken) {
+        fail(['destination', 'Config'], 'Zendesk email and API token are required');
+      }
+    }
+  });
+
+export type ZendeskInput = z.infer<typeof zendeskInputSchema>;
+export type ZendeskMessage = ZendeskInput['message'];

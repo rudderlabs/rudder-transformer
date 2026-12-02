@@ -1,8 +1,8 @@
 import { NetworkError } from '@rudderstack/integrations-lib';
-import { constructPayload, setValueForUntrustedPath } from '../../util';
-import { FIELD_DEFAULTS, MAPPINGS, USER_FIELDS } from './frameworkConfig';
+import { constructPayload, getFieldValueFromMessage, setValueForUntrustedPath } from '../../util';
+import { MAPPINGS, USER_FIELDS } from './constants';
 import { ensureFields } from './lookup';
-import { findUser, requireUserId, traitsOf, type ZendeskClient } from './utils';
+import { findMembership, requireUserId, type ZendeskClient } from './utils';
 import type { ZendeskInput, ZendeskMessage } from './types';
 
 export const identify = async (
@@ -11,21 +11,15 @@ export const identify = async (
   config: ZendeskInput['destination']['Config'],
 ): Promise<{ alreadyDelivered: true }> => {
   requireUserId(message);
-  const traits = traitsOf(message);
-  const skippedFields = await ensureFields(client, USER_FIELDS, traits);
+  const traits = getFieldValueFromMessage(message, 'traits') || {};
+  const acceptedFields = await ensureFields(client, USER_FIELDS, traits);
   const payload = constructPayload(traits, MAPPINGS.identify) as Record<string, any>;
   payload.user ??= {};
   const externalId = traits.userId || traits.id || message.userId;
   payload.user.external_id = externalId;
-  if (externalId) setValueForUntrustedPath(payload, 'user.user_fields.id', externalId);
-  Object.keys(traits).forEach((field) => {
-    if (
-      !FIELD_DEFAULTS[USER_FIELDS].includes(field) &&
-      !skippedFields.has(field) &&
-      typeof traits[field] !== 'object'
-    ) {
-      setValueForUntrustedPath(payload, `user.user_fields.${field}`, traits[field]);
-    }
+  setValueForUntrustedPath(payload, 'user.user_fields.id', externalId);
+  acceptedFields.forEach((field) => {
+    setValueForUntrustedPath(payload, `user.user_fields.${field}`, traits[field]);
   });
   if (config.createUsersAsVerified) payload.user.verified = true;
   const response = await client.request('post', 'users/create_or_update.json', payload);
@@ -54,21 +48,12 @@ export const identify = async (
   }
 
   if (config.removeUsersFromOrganization && traits.company?.remove && traits.company.id) {
-    const user = await findUser(client, traits.email || traits.primaryEmail);
-    if (user?.id) {
-      const memberships = await client.request(
-        'get',
-        `users/${user.id}/organization_memberships.json`,
+    const membership = await findMembership(client, userId, traits.company.id);
+    if (membership?.id) {
+      await client.request(
+        'delete',
+        `users/${userId}/organization_memberships/${membership.id}.json`,
       );
-      const membership = memberships?.organization_memberships?.find(
-        (item: any) => item.organization_id === traits.company.id,
-      );
-      if (membership?.id) {
-        await client.request(
-          'delete',
-          `users/${user.id}/organization_memberships/${membership.id}.json`,
-        );
-      }
     }
   }
   return { alreadyDelivered: true };

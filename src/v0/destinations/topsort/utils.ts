@@ -119,10 +119,17 @@ export const buildTopsortEvents = (
     );
   }
 
+  // Topsort rejects a placement without a `path` (`Placement.Path failed on the 'required' tag`),
+  // and the placement itself is optional, so it is only sent when the page path is known. Mobile
+  // events carry no `context.page.path`, so they go without one.
   const placementPayload = mapFields(message, placementMapping);
+  const withPlacement = (source: unknown) =>
+    placementPayload.path
+      ? { placement: { ...placementPayload, ...mapFields(source, itemMapping) } }
+      : {};
+
   if (!products) {
-    const placement = { ...placementPayload, ...mapFields(message, itemMapping) };
-    return [{ type, event: { ...basePayload, placement, id: eventId } }];
+    return [{ type, event: { ...basePayload, ...withPlacement(message), id: eventId } }];
   }
 
   // Topsort dedupes on `id`, and the messageId alone would repeat across the fanned-out events,
@@ -131,7 +138,7 @@ export const buildTopsortEvents = (
     type,
     event: {
       ...basePayload,
-      placement: { ...placementPayload, ...mapFields(product, itemMapping) },
+      ...withPlacement(product),
       id: `${eventId}-${index}`,
     },
   }));

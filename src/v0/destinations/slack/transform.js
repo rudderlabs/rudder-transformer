@@ -61,8 +61,6 @@ const processIdentify = (message, destination) => {
   // helps the user to build additional handlebar expressions
   const identityTraits = getFieldValueFromMessage(message, 'traits') || {};
 
-  logger.debug('identifyTemplateConfig: ', identifyTemplateConfig);
-
   const templateInput = {
     name: uName,
     ...identityTraits,

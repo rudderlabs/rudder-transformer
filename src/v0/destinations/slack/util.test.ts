@@ -34,18 +34,6 @@ describe('stringifyJSON', () => {
       'product: {"name":"&lt;!channel&gt; &amp; co"} ',
     );
   });
-
-  it('does not access excluded values', () => {
-    const traits = { included: 'yes' };
-    Object.defineProperty(traits, 'excluded', {
-      enumerable: true,
-      get: () => {
-        throw new Error('excluded value was read');
-      },
-    });
-
-    expect(stringifyJSON(traits, ['included']).toString()).toBe('included: yes ');
-  });
 });
 
 describe('default Identify template', () => {

@@ -294,4 +294,147 @@ export const data: ProcessorTestData[] = [
       },
     },
   },
+  {
+    id: 'slack-track-object-properties-and-traits',
+    name: 'slack',
+    description:
+      'Track message renders object properties and traits that cannot be converted to text as JSON',
+    feature: 'processor',
+    module: 'destination',
+    version: 'v0',
+    scenario: 'Sending a track call whose properties and traits contain such objects',
+    successCriteria:
+      'Those values appear as JSON, and every other value renders as before ([object Object] for a plain object)',
+    input: {
+      request: {
+        method: 'POST',
+        body: [
+          {
+            destination: overrideDestination(baseDestination, {
+              eventTemplateSettings: [
+                {
+                  eventName: 'is',
+                  eventRegex: false,
+                  eventTemplate: '{{name}} did {{event}} with {{propertiesList}} and {{traits}}',
+                },
+              ],
+            }),
+            message: generateCommonMessage('track', '12345', 'anonymous-1', 'slack-object-track', {
+              event: 'is',
+              properties: {
+                product: { toString: 'lamp' },
+                details: { size: 'L' },
+                quantity: 2,
+                gift: null,
+              },
+              context: {
+                traits: { name: 'Test User', hiji: { toString: 'gold' }, excluded: 'private' },
+              },
+            }),
+            metadata: generateCommonMetadata(778, '12345', 'slack-object-track'),
+          },
+        ],
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: [
+          {
+            output: {
+              version: '1',
+              type: 'REST',
+              method: 'POST',
+              endpoint: 'https://hooks.slack.com/services/THZM86VSS/BV9HZ2UN6/demo',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              params: {},
+              body: {
+                JSON: {},
+                JSON_ARRAY: {},
+                XML: {},
+                FORM: {
+                  payload: JSON.stringify({
+                    text: 'Test User did is with product: {&quot;toString&quot;:&quot;lamp&quot;} details: [object Object] quantity: 2 gift: null  and hiji: {&quot;toString&quot;:&quot;gold&quot;} ',
+                    username: 'RudderStack',
+                    icon_url: 'https://cdn.rudderlabs.com/rudderstack.png',
+                  }),
+                },
+              },
+              files: {},
+              userId: '12345',
+            },
+            metadata: generateCommonMetadata(778, '12345', 'slack-object-track'),
+            statusCode: 200,
+          },
+        ],
+      },
+    },
+  },
+  {
+    id: 'slack-identify-object-trait',
+    name: 'slack',
+    description:
+      'Default Identify template renders an allowlisted trait that cannot be converted to text as JSON',
+    feature: 'processor',
+    module: 'destination',
+    version: 'v0',
+    scenario: 'Sending an identify call with such an object-valued trait',
+    successCriteria:
+      'The allowlisted trait that cannot be converted to text renders as JSON instead of failing',
+    input: {
+      request: {
+        method: 'POST',
+        body: [
+          {
+            destination: baseDestination,
+            message: generateCommonMessage(
+              'identify',
+              '12345',
+              'anonymous-1',
+              'slack-object-identify',
+              {
+                context: {
+                  traits: { name: 'Test User', hiji: { toString: 'gold' }, excluded: 'private' },
+                },
+              },
+            ),
+            metadata: generateCommonMetadata(779, '12345', 'slack-object-identify'),
+          },
+        ],
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: [
+          {
+            output: {
+              version: '1',
+              type: 'REST',
+              method: 'POST',
+              endpoint: 'https://hooks.slack.com/services/THZM86VSS/BV9HZ2UN6/demo',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+              params: {},
+              body: {
+                JSON: {},
+                JSON_ARRAY: {},
+                XML: {},
+                FORM: {
+                  payload: JSON.stringify({
+                    text: 'Identified Test Userhiji: {&quot;toString&quot;:&quot;gold&quot;} ',
+                    username: 'RudderStack',
+                    icon_url: 'https://cdn.rudderlabs.com/rudderstack.png',
+                  }),
+                },
+              },
+              files: {},
+              userId: '12345',
+            },
+            metadata: generateCommonMetadata(779, '12345', 'slack-object-identify'),
+            statusCode: 200,
+          },
+        ],
+      },
+    },
+  },
 ];

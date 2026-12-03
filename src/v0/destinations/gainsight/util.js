@@ -28,16 +28,18 @@ const throwRetryableError = (errMsg, response) => {
 
 const getRecordsOrThrow = (processedResponse, action, requireGsid = false) => {
   const { response } = processedResponse;
-  const records = response?.data?.records;
+  const data = response?.data;
+  const records = action === 'search' && Array.isArray(data) ? data : data?.records;
   if (response?.result === false || !Array.isArray(records) || (requireGsid && !records[0]?.Gsid)) {
     let status = 400;
     if (response?.errorCode === 'GU_2400') status = 429;
-    else if (response?.errorCode === 'GU_1101') status = 500;
-    throwNetworkError(
-      `failed to ${action} group: unexpected response ${JSON.stringify(response)}`,
-      status,
-      processedResponse,
-    );
+    else if (['GU_1101', 'GSOBJ_1009', 'GSOBJ_1013', 'GSOBJ_1017'].includes(response?.errorCode)) {
+      status = 500;
+    }
+    throwNetworkError(`failed to ${action} group: unexpected response`, status, {
+      response,
+      status: processedResponse.status,
+    });
   }
   return records;
 };
@@ -83,7 +85,7 @@ const searchGroup = async (groupName, Config, metadata) => {
     );
   }
 
-  if (processedResponse.status !== 200) {
+  if (!processedResponse?.response || processedResponse.status !== 200) {
     throwRetryableError('failed to search group', processedResponse);
   }
 
@@ -112,7 +114,7 @@ const createGroup = async (payload, Config, metadata) => {
     );
   }
 
-  if (processedResponse.status !== 200) {
+  if (!processedResponse?.response || processedResponse.status !== 200) {
     throwRetryableError('failed to create group', processedResponse);
   }
 
@@ -146,7 +148,7 @@ const updateGroup = async (payload, Config, metadata) => {
     );
   }
 
-  if (processedResponse.status !== 200) {
+  if (!processedResponse?.response || processedResponse.status !== 200) {
     throwRetryableError('failed to update group', processedResponse);
   }
 

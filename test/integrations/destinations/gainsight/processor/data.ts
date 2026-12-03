@@ -438,7 +438,7 @@ export const data = [
   },
   {
     name: 'gainsight',
-    description: 'Test 4',
+    description: 'Group create with array search data',
     feature: 'processor',
     module: 'destination',
     version: 'v0',
@@ -1176,7 +1176,7 @@ export const data = [
   },
   {
     name: 'gainsight',
-    description: 'group call when we need to update the existing group',
+    description: 'Group update with array search data',
     feature: 'processor',
     module: 'destination',
     version: 'v0',

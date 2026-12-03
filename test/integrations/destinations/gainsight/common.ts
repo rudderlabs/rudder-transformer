@@ -5,24 +5,24 @@ export const malformedGroupResponses = [
     name: 'Search null body',
     accessKey: 'search-null-body-access-key',
     response: null,
-    statusCode: 400,
-    errorType: 'aborted',
+    statusCode: 500,
+    errorType: 'retryable',
   },
   {
     action: 'create',
     name: 'Create empty body',
     accessKey: 'create-empty-body-access-key',
     response: '',
-    statusCode: 400,
-    errorType: 'aborted',
+    statusCode: 500,
+    errorType: 'retryable',
   },
   {
     action: 'update',
     name: 'Update null body',
     accessKey: 'update-null-body-access-key',
     response: null,
-    statusCode: 400,
-    errorType: 'aborted',
+    statusCode: 500,
+    errorType: 'retryable',
   },
   {
     action: 'search',
@@ -61,6 +61,23 @@ export const malformedGroupResponses = [
     name: 'Search missing data',
     accessKey: 'search-null-data-access-key',
     response: { data: null },
+    statusCode: 400,
+    errorType: 'aborted',
+  },
+  {
+    action: 'search',
+    name: 'Search missing records after data object',
+    accessKey: 'search-missing-records-access-key',
+    response: { data: {} },
+    statusCode: 400,
+    errorType: 'aborted',
+  },
+  {
+    action: 'search',
+    name: 'Search response with headers',
+    accessKey: 'search-response-headers-access-key',
+    response: { data: {} },
+    responseHeaders: { 'set-cookie': 'private-session=secret', 'x-request-id': 'request-123' },
     statusCode: 400,
     errorType: 'aborted',
   },
@@ -152,6 +169,14 @@ export const malformedGroupResponses = [
     statusCode: 400,
     errorType: 'aborted',
   },
+  ...['GSOBJ_1009', 'GSOBJ_1013', 'GSOBJ_1017'].map((errorCode) => ({
+    action: 'create',
+    name: `Create server error ${errorCode}`,
+    accessKey: `create-${errorCode}-access-key`,
+    response: { result: false, errorCode, errorDesc: 'Server error' },
+    statusCode: 500,
+    errorType: 'retryable',
+  })),
 ];
 
 export const groupProcessorInput = (name: string, accessKey: string) => ({
@@ -182,7 +207,9 @@ export const groupError = (
   feature: 'processor' | 'router',
 ) => ({
   error: JSON.stringify({
-    message: `failed to ${action} group: unexpected response ${JSON.stringify(response || '')}`,
+    message: response
+      ? `failed to ${action} group: unexpected response`
+      : `failed to ${action} group`,
     destinationResponse: { response: response || '', status: 200 },
   }),
   statTags: {

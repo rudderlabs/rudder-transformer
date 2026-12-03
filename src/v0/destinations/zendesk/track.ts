@@ -24,6 +24,10 @@ export const track = async (
       source,
       properties: message.properties,
     },
-    profile: { type: message.event, source, identifiers: [{ type: 'email', value: email }] },
+    profile: {
+      type: message.event,
+      source,
+      identifiers: [{ type: 'email', value: user.email ?? email }],
+    },
   });
 };

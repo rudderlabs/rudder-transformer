@@ -45,10 +45,6 @@ const deviations: Record<string, string> = {
     'The legacy mock already contains the membership; a replay now returns request-free 299.',
   'router-1':
     'The legacy mock already contains the membership; a replay now returns request-free 299.',
-  'processor-10': 'Track uses the event email directly, as required for the framework path.',
-  'processor-11': 'Track uses the event email directly, as required for the framework path.',
-  'processor-14': 'Malformed organization-field pagination is retryable instead of ignored.',
-  'processor-24': 'Malformed user-field pagination is retryable instead of ignored.',
 };
 
 const parityCase = (source: any, kind: 'processor' | 'router', index: number) => {
@@ -75,22 +71,6 @@ const parityCase = (source: any, kind: 'processor' | 'router', index: number) =>
         statusCode: 299,
       };
     }
-    if (kind === 'processor' && [14, 24].includes(index)) {
-      return projectError(
-        {
-          error: `Malformed Zendesk ${index === 14 ? 'organization_fields' : 'user_fields'} response`,
-          statusCode: 500,
-          statTags: {
-            destType: 'ZENDESK',
-            errorCategory: 'network',
-            errorType: 'retryable',
-            implementation: 'native',
-            module: 'destination',
-          },
-        },
-        input,
-      );
-    }
     if (input.message.type === 'identify') {
       return {
         metadata: [input.metadata],
@@ -101,9 +81,6 @@ const parityCase = (source: any, kind: 'processor' | 'router', index: number) =>
     }
     const request = legacy.batchedRequest?.[0] || legacy.batchedRequest || legacy.output;
     const projected = projectRequest(request);
-    if (kind === 'processor' && [10, 11].includes(index)) {
-      projected.body.JSON.profile.identifiers[0].value = input.message.context.traits.email;
-    }
     return {
       batchedRequest: projected,
       metadata: [input.metadata],
@@ -131,6 +108,30 @@ const parityCase = (source: any, kind: 'processor' | 'router', index: number) =>
         }
       });
       const domain = inputs[0]?.destination?.Config?.domain;
+      if (kind === 'processor' && index === 24) {
+        // The processor fixture asserts the emitted upsert request, so its empty 200 mock
+        // has no user ID. A request-free Identify consumes that response during transform.
+        const successfulUpsert = networkCallsData.find(
+          (call) =>
+            call.httpReq.method === 'POST' &&
+            call.httpReq.url.endsWith('/users/create_or_update.json') &&
+            call.httpRes.data?.user?.id,
+        );
+        if (!successfulUpsert) throw new Error('Missing captured Zendesk user-upsert response');
+        const url = `https://${domain}.zendesk.com/api/v2/users/create_or_update.json`;
+        const handlers = (
+          mock as unknown as {
+            handlers: { post: Parameters<MockAxiosAdapter['onPost']>[] };
+          }
+        ).handlers.post;
+        const existing = handlers.find((handler) => handler[0] === url);
+        if (!existing) throw new Error('Missing legacy Zendesk user-upsert mock');
+        // Match the registered request exactly so axios-mock-adapter replaces its
+        // empty response for this case, while keeping the legacy request fixture.
+        mock
+          .onPost(existing[0], existing[1], existing[2])
+          .reply(successfulUpsert.httpRes.status || 200, successfulUpsert.httpRes.data);
+      }
       if (
         domain &&
         inputs[0]?.message?.type === 'identify' &&

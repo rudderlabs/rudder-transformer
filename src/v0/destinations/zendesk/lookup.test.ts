@@ -1,4 +1,5 @@
 import { NetworkError, RetryableError, ThrottledError } from '@rudderstack/integrations-lib';
+import logger from '../../../logger';
 import { group } from './group';
 import { identify } from './identify';
 import { ensureFields, fieldKeysCache } from './lookup';
@@ -207,12 +208,53 @@ describe('Zendesk custom field cache', () => {
       next: 'https://example.zendesk.com.evil/api/v2/user_fields.json',
     },
     { name: 'pagination cycle', next: `${baseUrl}user_fields.json` },
-  ])('rejects $name rather than fetching outside the expected pages', async ({ next, name }) => {
+  ])('ignores $name and refetches on the next event', async ({ next, name }) => {
     const current = client(`malformed-${name}`);
+    const warn = jest.spyOn(logger, 'warn');
     request.mockResolvedValueOnce({ user_fields: [], next_page: next });
-    await expect(ensureFields(current, 'user_fields', {})).rejects.toThrow(
-      'Invalid Zendesk user_fields pagination',
-    );
+    await expect(ensureFields(current, 'user_fields', {})).resolves.toEqual(new Set());
     expect(request).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      'Zendesk field list is malformed; continuing without a cache entry',
+      {
+        destinationId: `malformed-${name}`,
+        type: 'user_fields',
+        error: 'Invalid Zendesk user_fields pagination',
+      },
+    );
+    request.mockReset().mockResolvedValueOnce(fields);
+    await ensureFields(current, 'user_fields', {});
+    expect(request).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it('upserts the user with valid traits after a malformed field list and leaves the cache empty', async () => {
+    const current = client('malformed-field-list');
+    const warn = jest.spyOn(logger, 'warn');
+    request
+      .mockResolvedValueOnce({ user_fields: 'invalid', next_page: null })
+      .mockResolvedValueOnce({ user: { id: 123 } });
+    const result = await identify(
+      current,
+      { type: 'identify', userId: 'uid', traits: { name: 'N', custom: 'v' } },
+      {},
+    );
+    expect(result).toEqual({ alreadyDelivered: true });
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request).toHaveBeenNthCalledWith(2, 'post', 'users/create_or_update.json', {
+      user: { name: 'N', external_id: 'uid', user_fields: { id: 'uid', custom: 'v' } },
+    });
+    expect(warn).toHaveBeenCalledWith(
+      'Zendesk field list is malformed; continuing without a cache entry',
+      {
+        destinationId: 'malformed-field-list',
+        type: 'user_fields',
+        error: 'Malformed Zendesk user_fields response',
+      },
+    );
+    request.mockReset().mockResolvedValueOnce(fields);
+    await ensureFields(current, 'user_fields', {});
+    expect(request).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 });

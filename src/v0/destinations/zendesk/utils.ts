@@ -107,6 +107,8 @@ export const zendeskPageUrl = (next: string, baseUrl: string, path: string): str
   }
 };
 
+export class InvalidZendeskPageError extends RetryableError {}
+
 export const paginate = async (
   client: ZendeskClient,
   path: string,
@@ -125,7 +127,7 @@ export const paginate = async (
     }
     const pageUrl = zendeskPageUrl(next, client.baseUrl, path);
     if (!pageUrl || seen.has(pageUrl)) {
-      throw new RetryableError(`Invalid Zendesk ${key} pagination`, 500);
+      throw new InvalidZendeskPageError(`Invalid Zendesk ${key} pagination`, 500);
     }
     seen.add(pageUrl);
     // eslint-disable-next-line no-await-in-loop -- pages depend on the previous next_page
@@ -138,7 +140,7 @@ export const paginate = async (
         typeof page.next_page === 'string'
       )
     ) {
-      throw new RetryableError(`Malformed Zendesk ${key} response`, 500);
+      throw new InvalidZendeskPageError(`Malformed Zendesk ${key} response`, 500);
     }
     items.push(...page[key]);
     next = page.next_page ?? null;

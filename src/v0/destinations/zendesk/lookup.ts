@@ -1,10 +1,9 @@
-import { RetryableError } from '@rudderstack/integrations-lib';
 import logger from '../../../logger';
 import { statusClassOf } from '../../../services/destination/destinationIntegration/delivery';
 import { isHttpStatusThrottled } from '../../util';
 import Cache from '../../util/cache';
 import { FIELD_DEFAULTS, ORGANIZATION_FIELDS, USER_FIELDS } from './constants';
-import { paginate, type ZendeskClient } from './utils';
+import { InvalidZendeskPageError, paginate, type ZendeskClient } from './utils';
 
 const CUSTOM_FIELD_KEY = /^(?!\d+$)\w+$/;
 const RESERVED_FIELD_KEYS = new Set(['id', 'name', 'tags', 'details', 'role', 'notes']);
@@ -13,12 +12,22 @@ export const fieldKeysCache = new Cache('ZENDESK_FIELD_KEYS', 3600);
 const fetchFieldKeys = async (
   client: ZendeskClient,
   type: typeof USER_FIELDS | typeof ORGANIZATION_FIELDS,
-): Promise<Set<string>> => {
-  const fields = await paginate(client, `${type}.json`, type);
-  if (!fields.every((field) => typeof field?.key === 'string')) {
-    throw new RetryableError('Malformed Zendesk field-list response', 500);
+): Promise<Set<string> | undefined> => {
+  try {
+    const fields = await paginate(client, `${type}.json`, type);
+    if (!fields.every((field) => typeof field?.key === 'string')) {
+      throw new InvalidZendeskPageError('Malformed Zendesk field-list response', 500);
+    }
+    return new Set([...FIELD_DEFAULTS[type], ...fields.map((field) => field.key)]);
+  } catch (error) {
+    if (!(error instanceof InvalidZendeskPageError)) throw error;
+    logger.warn('Zendesk field list is malformed; continuing without a cache entry', {
+      destinationId: client.destinationId,
+      type,
+      error: error.message,
+    });
+    return undefined;
   }
-  return new Set([...FIELD_DEFAULTS[type], ...fields.map((field) => field.key)]);
 };
 
 export const ensureFields = async (
@@ -27,7 +36,9 @@ export const ensureFields = async (
   traits: Record<string, any>,
 ): Promise<Set<string>> => {
   const key = JSON.stringify([client.destinationId, client.subdomain, client.accountId, type]);
-  const keys: Set<string> = await fieldKeysCache.get(key, () => fetchFieldKeys(client, type));
+  const keys: Set<string> | undefined = await fieldKeysCache.get(key, () =>
+    fetchFieldKeys(client, type),
+  );
   const accepted = new Set<string>();
   for (const field of Object.keys(traits)) {
     const eligible =
@@ -37,7 +48,7 @@ export const ensureFields = async (
       !RESERVED_FIELD_KEYS.has(field);
     if (eligible) {
       let rejected = false;
-      if (!keys.has(field)) {
+      if (keys && !keys.has(field)) {
         const singular = type.slice(0, -1);
         const body = { [singular]: { title: field, active: true, key: field, description: field } };
         try {

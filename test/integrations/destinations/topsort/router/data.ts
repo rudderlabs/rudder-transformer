@@ -226,6 +226,71 @@ export const data: RouterTestData[] = [
     },
   },
   {
+    id: 'topsort-router-placement-without-path',
+    name: 'topsort',
+    description:
+      'A mobile click without a page path is sent without a placement, alongside a purchase in the same request',
+    scenario: 'Business',
+    successCriteria:
+      'The click carries no placement, since Topsort rejects one without a path, and the request is not rejected',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: {
+          input: [
+            {
+              message: {
+                ...trackMessage('Product Clicked', 'msg-1'),
+                channel: 'mobile',
+                context: { os: { name: 'Android' } },
+              },
+              metadata: generateMetadata(1),
+              destination,
+            },
+            {
+              message: {
+                ...trackMessage('Order Completed', 'msg-2'),
+                channel: 'mobile',
+                context: { os: { name: 'Android' } },
+              },
+              metadata: generateMetadata(2),
+              destination,
+            },
+          ],
+          destType: 'topsort',
+        },
+        method: 'POST',
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              batchedRequest: batchedRequest({
+                clicks: [{ ...baseEvent, id: 'android-msg-1' }],
+                purchases: [
+                  {
+                    ...baseEvent,
+                    items: [{ productId: 'product-top', unitPrice: 49.99, quantity: 5 }],
+                    id: 'android-msg-2',
+                  },
+                ],
+              }),
+              metadata: [generateMetadata(1), generateMetadata(2)],
+              batched: true,
+              statusCode: 200,
+              destination,
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
     id: 'topsort-router-product-array-fan-out',
     name: 'topsort',
     description:

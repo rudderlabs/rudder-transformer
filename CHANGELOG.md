@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.172.2](https://github.com/rudderlabs/rudder-transformer/compare/v1.172.1...v1.172.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **active_campaign:** bound partner response in surfaced errors ([#5824](https://github.com/rudderlabs/rudder-transformer/issues/5824)) ([45f4896](https://github.com/rudderlabs/rudder-transformer/commit/45f48963b3089ff53a613d9a6dc0db3c3016cd11))
+* **slack:** safely stringify object-valued properties and traits ([#5832](https://github.com/rudderlabs/rudder-transformer/issues/5832)) ([2ec96b8](https://github.com/rudderlabs/rudder-transformer/commit/2ec96b8e48abda315020dd78eca477c3c9d9d8a3))
+* **topsort:** send a placement only when it has a path ([#5841](https://github.com/rudderlabs/rudder-transformer/issues/5841)) ([f3004d2](https://github.com/rudderlabs/rudder-transformer/commit/f3004d2f6e45915e511e023ea3c151099058ac21))
+* **topsort:** send a placement only when it has a path ([#5846](https://github.com/rudderlabs/rudder-transformer/issues/5846)) ([3620688](https://github.com/rudderlabs/rudder-transformer/commit/36206882221b917a0d2d09202b501e2df6f735ca)), closes [#5841](https://github.com/rudderlabs/rudder-transformer/issues/5841)
+* **ut-image:** use curl in the healthcheck instead of wget ([#5855](https://github.com/rudderlabs/rudder-transformer/issues/5855)) ([1efffa7](https://github.com/rudderlabs/rudder-transformer/commit/1efffa7df89427b727f74873a7226784fa938118))
+
 ### [1.172.1](https://github.com/rudderlabs/rudder-transformer/compare/v1.172.0...v1.172.1) (2026-12-02)
 
 

@@ -30,7 +30,7 @@ export type TopsortMessage = z.infer<typeof TopsortMessageSchema>;
 // `opaqueUserId` on an event, `productId` on a placement or purchase item.
 type MappedFields = Record<string, unknown>;
 
-type TopsortImpressionOrClick = MappedFields & { id: string; placement: MappedFields };
+type TopsortImpressionOrClick = MappedFields & { id: string; placement?: MappedFields };
 type TopsortPurchase = MappedFields & { id: string; items: MappedFields[] };
 
 /**

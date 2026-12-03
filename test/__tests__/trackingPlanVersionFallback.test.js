@@ -1,9 +1,12 @@
 jest.mock('../../src/util/fetch', () => ({ fetchWithProxy: jest.fn() }));
 
 const { fetchWithProxy } = require('../../src/util/fetch');
-const { getTrackingPlan, getEventSchemaWithVersion } = require('../../src/util/trackingPlan');
+const trackingPlanModule = require('../../src/util/trackingPlan');
+
+const { getTrackingPlan, getEventSchemaWithVersion } = trackingPlanModule;
 const { validate } = require('../../src/util/eventValidation');
 const { RespStatusError } = require('../../src/util/utils');
+const stats = require('../../src/util/stats');
 
 const respond = (status, body = {}) => ({ status, json: async () => body });
 const urlOf = (call) => call[0];
@@ -57,6 +60,8 @@ describe('tracking plan: version that does not exist', () => {
     await expect(getTrackingPlan('tp-gone', 275, 'ws1')).rejects.toMatchObject({
       constructor: RespStatusError,
       statusCode: 404,
+      // The original error, which names the version that was asked for.
+      message: expect.stringContaining('version=275'),
     });
     // The versioned fetch and the latest fetch, so the fallback did run.
     expect(fetchWithProxy).toHaveBeenCalledTimes(2);
@@ -73,6 +78,27 @@ describe('tracking plan: version that does not exist', () => {
     await expect(getTrackingPlan(`tp-latest-${status}`, 275, 'ws1')).rejects.toMatchObject({
       statusCode: want,
     });
+  });
+
+  it('counts a failed latest fetch while the missing version is cached', async () => {
+    let latestStatus = 200;
+    fetchWithProxy.mockImplementation(async (url) =>
+      url.endsWith('?version=275') ? respond(404) : respond(latestStatus, { version: 246 }),
+    );
+    await getTrackingPlan('tp-counted', 275, 'ws1');
+    latestStatus = 503;
+    const errors = jest.spyOn(stats, 'increment');
+    // The latest plan is cached for a minute, so move the clock past that.
+    const now = Date.now();
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(now + 2 * 60 * 1000);
+
+    await expect(getTrackingPlan('tp-counted', 275, 'ws1')).rejects.toMatchObject({
+      statusCode: 809,
+    });
+
+    expect(errors).toHaveBeenCalledWith('get_tracking_plan_error');
+    clock.mockRestore();
+    errors.mockRestore();
   });
 
   it('keeps the missing-version cache apart per workspace', async () => {
@@ -114,9 +140,9 @@ describe('event schema: version that does not exist', () => {
 describe('event validation: version that does not exist', () => {
   beforeEach(() => fetchWithProxy.mockReset());
 
-  const eventFor = (trackingPlanVersion) => ({
+  const eventFor = (trackingPlanVersion, trackingPlanId = 'tp-validate') => ({
     metadata: {
-      trackingPlanId: 'tp-validate',
+      trackingPlanId,
       trackingPlanVersion,
       workspaceId: 'ws1',
       sourceTpConfig: { track: {} },
@@ -141,6 +167,30 @@ describe('event validation: version that does not exist', () => {
 
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatchObject({ type: 'Required-Missing', property: 'url' });
+  });
+
+  it('takes the rules and their version from one plan fetch', async () => {
+    const rules = {
+      type: 'object',
+      $schema: 'http://json-schema.org/draft-07/schema#',
+      required: ['properties'],
+      properties: {
+        properties: { type: 'object', required: ['url'], properties: { url: { type: 'string' } } },
+      },
+    };
+    fetchWithProxy.mockImplementation(async (url) =>
+      url.endsWith('?version=275') ? respond(404) : respond(200, latestPlan(246, rules)),
+    );
+    // A second read of the plan could land after the latest plan moved on, and key the compiled
+    // rules under a version that did not supply them.
+    const planReads = jest.spyOn(trackingPlanModule, 'getTrackingPlan');
+    const schemaReads = jest.spyOn(trackingPlanModule, 'getEventSchemaWithVersion');
+
+    await validate(eventFor(275, 'tp-one-read'));
+
+    expect(schemaReads).toHaveBeenCalledTimes(1);
+    expect(planReads).not.toHaveBeenCalled();
+    jest.restoreAllMocks();
   });
 
   it('compiles again when the latest version changes', async () => {

@@ -3,6 +3,7 @@ import { processDestinationIntegration } from '../../../services/destination/des
 import type { RouterTransformationRequestData } from '../../../types';
 import { Integration } from './routerTransform';
 import { ensureFields } from './lookup';
+import { zendeskInputSchema } from './types';
 
 jest.mock('./lookup', () => ({ ensureFields: jest.fn().mockResolvedValue(new Set()) }));
 
@@ -153,7 +154,7 @@ describe('Zendesk framework router', () => {
     expect(request).toHaveBeenCalledWith('post', 'organizations/create_or_update.json', {
       organization: { name: 'Org' },
     });
-    expect(request).toHaveBeenCalledTimes(2);
+    expect(request).toHaveBeenCalledTimes(1);
     expect(response).toMatchObject({ statusCode: 400, metadata: [event.metadata] });
     expect(response.error).toBe(
       "Couldn't create user membership for user having external id uid as Organization Org wasn't created",
@@ -440,7 +441,7 @@ describe('Zendesk framework router', () => {
       }),
     );
     expect(trackResponse.statusCode).toBe(200);
-    expect((trackResponse.batchedRequest as any).body.JSON.event.type).toBe('123');
+    expect((trackResponse.batchedRequest as any).body.JSON.event.type).toBe(123);
     const [groupResponse] = await run(
       input(
         28,
@@ -451,12 +452,12 @@ describe('Zendesk framework router', () => {
       ),
     );
     expect(groupResponse.statusCode).toBe(200);
-    expect((groupResponse.batchedRequest as any).body.JSON.organization.external_id).toBe('123');
+    expect((groupResponse.batchedRequest as any).body.JSON.organization.external_id).toBe(123);
     const [nullTraits] = await run(input(29, { type: 'group', userId: 'uid', traits: null }));
     expect(nullTraits.error).toBe('Organisation Traits are missing. Aborting.');
   });
 
-  it('completes identify after a 2xx upsert without an id, without follow-up calls', async () => {
+  it('still searches for organization removal after a 2xx upsert without an id', async () => {
     request.mockResolvedValueOnce({ user: {} });
     const [response] = await run(
       input(
@@ -476,7 +477,8 @@ describe('Zendesk framework router', () => {
       ),
     );
     expect(response.statusCode).toBe(299);
-    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(request).toHaveBeenNthCalledWith(2, 'get', 'users/search.json?query=e%40example.com');
   });
 
   it('skips identity updates when the identity GET fails', async () => {
@@ -682,5 +684,117 @@ describe('Zendesk framework router', () => {
     expect(response.error).toBe(
       "Couldn't create user membership for user having external id uid as Organization Org wasn't created",
     );
+  });
+
+  it.each([
+    [
+      'delete',
+      { id: 5, type: 'email', value: 'e@example.com', primary: false },
+      '[Zendesk]: unable to remove email from user',
+    ],
+    [
+      'put',
+      { id: 6, type: 'email', value: 'old@example.com', primary: true },
+      '[Zendesk]: unable to update primary email of the user',
+    ],
+  ])(
+    'keeps the legacy %s identity error message and status',
+    async (method, identity, errorMessage) => {
+      request
+        .mockResolvedValueOnce({ user: { id: 22 } })
+        .mockResolvedValueOnce({ identities: [identity] })
+        .mockRejectedValueOnce(new NetworkError('denied', 403));
+      const [response] = await run(
+        input(
+          40,
+          {
+            type: 'identify',
+            userId: 'uid',
+            traits: { email: 'e@example.com', name: 'N' },
+          },
+          { Config: { ...destination.Config, searchByExternalId: true } },
+        ),
+      );
+      expect(response).toMatchObject({ statusCode: 403, error: errorMessage });
+      expect(request).toHaveBeenNthCalledWith(
+        3,
+        method,
+        `users/22/identities/${identity.id}`,
+        ...(method === 'put' ? [expect.anything()] : []),
+      );
+    },
+  );
+
+  it('keeps raw type in missing user ID errors while dispatching capitalized types', async () => {
+    const [response] = await run(
+      input(41, { type: 'Track', event: 'Bought', traits: { email: 'e@example.com' } }),
+    );
+    expect(response).toMatchObject({
+      statusCode: 400,
+      error: 'UserId is a mandatory field for Track',
+    });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('reports missing group user ID before missing traits', async () => {
+    const [response] = await run(input(42, { type: 'group' }));
+    expect(response).toMatchObject({
+      statusCode: 400,
+      error: 'UserId is a mandatory field for group',
+    });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('routes a missing type through legacy unsupported-event validation', async () => {
+    const [response] = await run(input(43, { userId: 'uid' }));
+    expect(response).toMatchObject({
+      statusCode: 400,
+      error: 'Event type undefined is not supported',
+    });
+  });
+
+  it('uses legacy search count and accepts a truthy numeric track email', async () => {
+    request
+      .mockResolvedValueOnce({ count: 0, users: [{ id: 11, email: 'old@example.com' }] })
+      .mockResolvedValueOnce({ user: { id: 22, email: 'created@example.com' } });
+    const [response] = await run(
+      input(44, {
+        type: 'track',
+        userId: 'uid',
+        event: 123,
+        context: { traits: { email: 777, name: 'N' } },
+      }),
+    );
+    expect(response.statusCode).toBe(200);
+    expect((response.batchedRequest as any).body.JSON).toMatchObject({
+      event: { type: 123, description: 123 },
+      profile: { identifiers: [{ type: 'email', value: 'created@example.com' }] },
+    });
+    expect(request).toHaveBeenNthCalledWith(1, 'get', 'users/search.json?query=777');
+    expect(request).toHaveBeenNthCalledWith(
+      2,
+      'post',
+      'users/create_or_update.json',
+      expect.anything(),
+    );
+  });
+
+  it.each([
+    { traits: [], properties: 'text', context: { traits: 'text' } },
+    { traits: 'text', properties: [], context: { traits: [] } },
+  ])('accepts legacy non-object message fields in the input schema', (values) => {
+    const parsed = zendeskInputSchema.safeParse(
+      input(45, { type: 'track', userId: 'uid', ...values }),
+    );
+    expect(parsed.success).toBe(true);
+  });
+
+  it('treats numeric zero user ID as absent', async () => {
+    const [response] = await run(input(46, { type: 'identify', userId: 0, traits: { name: 'N' } }));
+    expect(response).toMatchObject({
+      statusCode: 400,
+      error: 'UserId is a mandatory field for identify',
+    });
+    expect(request).not.toHaveBeenCalled();
   });
 });

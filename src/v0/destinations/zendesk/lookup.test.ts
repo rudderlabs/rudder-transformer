@@ -108,7 +108,7 @@ describe('Zendesk custom field cache', () => {
       .mockResolvedValueOnce(fields)
       .mockRejectedValueOnce(new NetworkError('invalid custom field', 422));
     await expect(ensureFields(current, 'user_fields', { invalid: 'v' })).resolves.toEqual(
-      new Set(),
+      new Set(['invalid']),
     );
     request.mockResolvedValueOnce({ user_field: { key: 'invalid' } });
     await ensureFields(current, 'user_fields', { invalid: 'v' });
@@ -131,21 +131,24 @@ describe('Zendesk custom field cache', () => {
     },
   );
 
-  it.each([400, 403, 422])('skips field-create %i and still upserts the user', async (status) => {
-    request
-      .mockResolvedValueOnce(fields)
-      .mockRejectedValueOnce(new NetworkError('invalid custom field', status))
-      .mockResolvedValueOnce({ user: { id: 123 } });
-    await identify(
-      client(`permanent-${status}`),
-      { type: 'identify', userId: 'uid', traits: { name: 'N', denied: 'value' } },
-      {},
-    );
-    expect(request).toHaveBeenNthCalledWith(2, 'post', 'user_fields.json', expect.anything());
-    expect(request).toHaveBeenNthCalledWith(3, 'post', 'users/create_or_update.json', {
-      user: { name: 'N', external_id: 'uid', user_fields: { id: 'uid' } },
-    });
-  });
+  it.each([400, 403, 422])(
+    'keeps the trait after field-create %i and upserts the user',
+    async (status) => {
+      request
+        .mockResolvedValueOnce(fields)
+        .mockRejectedValueOnce(new NetworkError('invalid custom field', status))
+        .mockResolvedValueOnce({ user: { id: 123 } });
+      await identify(
+        client(`permanent-${status}`),
+        { type: 'identify', userId: 'uid', traits: { name: 'N', denied: 'value' } },
+        {},
+      );
+      expect(request).toHaveBeenNthCalledWith(2, 'post', 'user_fields.json', expect.anything());
+      expect(request).toHaveBeenNthCalledWith(3, 'post', 'users/create_or_update.json', {
+        user: { name: 'N', external_id: 'uid', user_fields: { id: 'uid', denied: 'value' } },
+      });
+    },
+  );
 
   it.each(['invalid key'])(
     'omits invalid organization field %s from a group delivery request',
@@ -176,7 +179,19 @@ describe('Zendesk custom field cache', () => {
       },
       { sendGroupCallsWithoutUserId: true },
     );
-    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledTimes(5);
+    expect(request.mock.calls.slice(1).map((call) => call[1])).toEqual([
+      'organization_fields.json',
+      'organization_fields.json',
+      'organization_fields.json',
+      'organization_fields.json',
+    ]);
+    expect(request.mock.calls.slice(1).map((call) => call[2].organization_field.key)).toEqual([
+      'id',
+      'details',
+      'notes',
+      'role',
+    ]);
     expect(result).toMatchObject({
       body: {
         organization: {
@@ -209,7 +224,12 @@ describe('Zendesk custom field cache', () => {
       },
       {},
     );
-    expect(request).toHaveBeenNthCalledWith(2, 'post', 'users/create_or_update.json', {
+    expect(request.mock.calls.slice(1, 4).map((call) => call[2].user_field.key)).toEqual([
+      'details',
+      'notes',
+      'role',
+    ]);
+    expect(request).toHaveBeenNthCalledWith(5, 'post', 'users/create_or_update.json', {
       user: {
         name: 'N',
         external_id: 'uid',
@@ -235,9 +255,16 @@ describe('Zendesk custom field cache', () => {
         { sendGroupCallsWithoutUserId: true },
       );
       expect(request).toHaveBeenCalledTimes(2);
+      expect(request).toHaveBeenNthCalledWith(2, 'post', 'organization_fields.json', {
+        organization_field: { title: 'denied', active: true, key: 'denied', description: 'denied' },
+      });
       expect(result).toMatchObject({
         body: {
-          organization: { name: 'Org', external_id: 'org', organization_fields: { id: 'org' } },
+          organization: {
+            name: 'Org',
+            external_id: 'org',
+            organization_fields: { id: 'org', denied: 'value' },
+          },
         },
       });
     },
@@ -353,7 +380,7 @@ describe('Zendesk custom field cache', () => {
       {},
     );
     expect(request).toHaveBeenNthCalledWith(3, 'post', 'users/create_or_update.json', {
-      user: { name: 'N', external_id: 'uid', user_fields: { id: 'uid' } },
+      user: { name: 'N', external_id: 'uid', user_fields: { id: 'uid', custom: 'v' } },
     });
   });
 });

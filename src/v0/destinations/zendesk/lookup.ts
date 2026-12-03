@@ -9,7 +9,6 @@ import {
 } from './utils';
 
 const CUSTOM_FIELD_KEY = /^(?!\d+$)\w+$/;
-const LEGACY_PAYLOAD_FIELDS = new Set(['id', 'details', 'notes', 'role', 'tags']);
 export const fieldKeysCache = new Cache('ZENDESK_FIELD_KEYS', 3600);
 
 const fetchFieldKeys = async (
@@ -18,10 +17,10 @@ const fetchFieldKeys = async (
 ): Promise<Set<string> | undefined> => {
   try {
     const fields = await paginate(client, `${type}.json`, type);
-    if (!fields.every((field) => typeof field?.key === 'string')) {
-      throw new InvalidZendeskPageError('Malformed Zendesk field-list response', 500);
-    }
-    return new Set([...FIELD_DEFAULTS[type], ...fields.map((field) => field.key)]);
+    return new Set([
+      ...FIELD_DEFAULTS[type],
+      ...fields.filter((field) => typeof field?.key === 'string').map((field) => field.key),
+    ]);
   } catch (error) {
     if (!(error instanceof InvalidZendeskPageError) && !isPermanentZendeskError(error)) throw error;
     logger.warn('Zendesk field list unavailable; continuing without a cache entry', {
@@ -47,10 +46,9 @@ export const ensureFields = async (
     const eligible =
       typeof traits[field] !== 'object' &&
       !FIELD_DEFAULTS[type].includes(field) &&
-      (CUSTOM_FIELD_KEY.test(field) || LEGACY_PAYLOAD_FIELDS.has(field));
+      CUSTOM_FIELD_KEY.test(field);
     if (eligible) {
-      let rejected = false;
-      if (keys && !keys.has(field) && !LEGACY_PAYLOAD_FIELDS.has(field)) {
+      if (keys && !keys.has(field)) {
         const singular = type.slice(0, -1);
         const body = { [singular]: { title: field, active: true, key: field, description: field } };
         try {
@@ -74,18 +72,17 @@ export const ensureFields = async (
             keys.add(field);
             fieldKeysCache.set(key, keys);
           } else if (isPermanentZendeskError(error)) {
-            logger.warn('Zendesk custom field creation failed; skipping field', {
+            logger.warn('Zendesk custom field creation failed; continuing with field value', {
               type,
               field,
               status,
             });
-            rejected = true;
           } else {
             throw error;
           }
         }
       }
-      if (!rejected) accepted.add(field);
+      accepted.add(field);
     }
   }
   return accepted;

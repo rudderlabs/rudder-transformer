@@ -37,13 +37,12 @@ export const identify = async (
   }
   const userId = response?.user?.id;
   if (!userId) {
-    logger.warn('Zendesk user upsert returned no user ID; skipping follow-up writes', {
+    logger.warn('Zendesk user upsert returned no user ID; skipping identity update', {
       destinationId: client.destinationId,
     });
-    return { alreadyDelivered: true };
   }
 
-  if (config.searchByExternalId && traits.email) {
+  if (userId && config.searchByExternalId && traits.email) {
     let identities;
     try {
       identities = await client.request('get', `users/${userId}/identities`);
@@ -63,15 +62,38 @@ export const identify = async (
       (identity: any) =>
         identity.type === 'email' && identity.value !== traits.email && identity.primary,
     );
-    if (duplicate?.id) await client.request('delete', `users/${userId}/identities/${duplicate.id}`);
-    if (primary?.id)
-      await client.request('put', `users/${userId}/identities/${primary.id}`, {
-        identity: {
-          type: 'email',
-          value: String(traits.email),
-          verified: !!config.createUsersAsVerified,
-        },
-      });
+    if (duplicate?.id) {
+      try {
+        await client.request('delete', `users/${userId}/identities/${duplicate.id}`);
+      } catch (error) {
+        if (!isPermanentZendeskError(error)) throw error;
+        throw new NetworkError(
+          '[Zendesk]: unable to remove email from user',
+          error.status,
+          {},
+          error.destinationResponse,
+        );
+      }
+    }
+    if (primary?.id) {
+      try {
+        await client.request('put', `users/${userId}/identities/${primary.id}`, {
+          identity: {
+            type: 'email',
+            value: String(traits.email),
+            verified: !!config.createUsersAsVerified,
+          },
+        });
+      } catch (error) {
+        if (!isPermanentZendeskError(error)) throw error;
+        throw new NetworkError(
+          '[Zendesk]: unable to update primary email of the user',
+          error.status,
+          {},
+          error.destinationResponse,
+        );
+      }
+    }
   }
 
   if (config.removeUsersFromOrganization && traits.company?.remove && traits.company.id) {

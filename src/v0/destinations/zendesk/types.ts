@@ -5,7 +5,7 @@ import { OAUTH_ACCOUNT_DEFINITION } from './constants';
 const V1_SUBDOMAIN_PATTERN = /^[\da-z](?:[\da-z-]*[\da-z])?$/i;
 const OAUTH_SUBDOMAIN_PATTERN = /^[\dA-Za-z](?:[\dA-Za-z-]{0,61}[\dA-Za-z])?$/;
 const id = z.union([z.string(), z.number(), z.null()]).optional();
-const nullableRecord = z.record(z.string(), z.any()).nullable().optional();
+const legacyValue = z.any().optional();
 const legacyFlag = z.union([z.boolean(), z.string(), z.null()]).optional();
 
 const config = z
@@ -24,13 +24,13 @@ const config = z
 
 const message = z
   .object({
-    type: z.string(),
+    type: z.string().optional(),
     userId: id,
     groupId: id,
     event: z.union([z.string(), z.number()]).optional(),
-    properties: nullableRecord,
-    traits: nullableRecord,
-    context: z.object({ traits: nullableRecord }).passthrough().optional(),
+    properties: legacyValue,
+    traits: legacyValue,
+    context: z.object({ traits: legacyValue }).passthrough().optional(),
   })
   .passthrough();
 

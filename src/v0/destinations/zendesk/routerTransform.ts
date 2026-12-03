@@ -7,7 +7,7 @@ import {
   type BatchStrategy,
 } from '../../../services/destination/destinationIntegration/destinationIntegration';
 import { zendeskInputSchema, type ZendeskInput } from './types';
-import { createClient } from './utils';
+import { createClient, requireUserId } from './utils';
 import { identify } from './identify';
 import { group } from './group';
 import { track } from './track';
@@ -31,16 +31,11 @@ class ZendeskIntegration extends DestinationIntegration<
       message,
       destination: { Config },
     } = input;
-    const normalizedMessage = {
-      ...message,
-      userId: typeof message.userId === 'number' ? String(message.userId) : message.userId,
-      groupId: typeof message.groupId === 'number' ? String(message.groupId) : message.groupId,
-      event: typeof message.event === 'number' ? String(message.event) : message.event,
-    };
-    const type = normalizedMessage.type.toLowerCase();
-    const handler = handlers.get(type);
+    const type = message.type?.toLowerCase();
+    const handler = handlers.get(type || '');
     if (!handler) throw new InstrumentationError(`Event type ${type} is not supported`);
-    return handler(client, normalizedMessage, Config);
+    if (type !== 'group' || !Config.sendGroupCallsWithoutUserId) requireUserId(message);
+    return handler(client, { ...message, type }, Config);
   }
 
   getBatchStrategy(): BatchStrategy<Record<string, unknown>> {

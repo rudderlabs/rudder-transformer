@@ -21,8 +21,8 @@ export const group = async (
   message: ZendeskMessage,
   config: ZendeskInput['destination']['Config'],
 ) => {
-  if (!message.traits) throw new InstrumentationError('Organisation Traits are missing. Aborting.');
   if (!config.sendGroupCallsWithoutUserId) requireUserId(message);
+  if (!message.traits) throw new InstrumentationError('Organisation Traits are missing. Aborting.');
   const acceptedFields = await ensureFields(client, ORGANIZATION_FIELDS, message.traits);
   const payload = constructPayload(message, MAPPINGS.group) as Record<string, any>;
   payload.organization ??= {};
@@ -45,23 +45,23 @@ export const group = async (
     return makeDeliveryRequest(client, path, payload);
   }
   const traits = message.context?.traits || {};
-  const [result, foundUser] = await Promise.all([
-    client.request('post', path, payload).catch((error: unknown) => {
-      if (isPermanentZendeskError(error)) return undefined;
-      throw error;
-    }),
-    findUser(client, traits.email || traits.primaryEmail).catch((error: unknown) => {
-      if (isPermanentZendeskError(error) || error instanceof ZendeskTransportError)
-        return undefined;
-      throw error;
-    }),
-  ]);
+  const result = await client.request('post', path, payload).catch((error: unknown) => {
+    if (isPermanentZendeskError(error)) return undefined;
+    throw error;
+  });
   const organizationId = result?.organization?.id;
   if (!organizationId) {
     throw new NetworkInstrumentationError(
       `Couldn't create user membership for user having external id ${message.userId} as Organization ${message.traits.name} wasn't created`,
     );
   }
+  const foundUser = await findUser(client, traits.email || traits.primaryEmail).catch(
+    (error: unknown) => {
+      if (isPermanentZendeskError(error) || error instanceof ZendeskTransportError)
+        return undefined;
+      throw error;
+    },
+  );
   let user = foundUser;
   if (!user?.id) {
     if (!traits.name || !traits.email) throw new InstrumentationError('User not found');

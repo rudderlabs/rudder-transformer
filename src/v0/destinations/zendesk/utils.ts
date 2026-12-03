@@ -203,31 +203,31 @@ export const getSourceName = (config: ZendeskInput['destination']['Config']): st
   return sourceName || 'Rudder';
 };
 
-export const requireUserId = (message: ZendeskMessage): string => {
+export const requireUserId = (message: ZendeskMessage): string | number => {
   if (!message.userId)
     throw new InstrumentationError(`UserId is a mandatory field for ${message.type}`);
-  return String(message.userId);
+  return message.userId;
 };
 
 export const getTrackUser = (
   message: ZendeskMessage,
-): { userId: string; email: string; traits: Record<string, any> } => {
+): { userId: string | number; email: unknown; traits: Record<string, any> } => {
   const userId = requireUserId(message);
   const traits = getFieldValueFromMessage(message, 'traits') || {};
   const { email } = traits;
-  if (typeof email !== 'string' || !email) {
+  if (!email) {
     throw new InstrumentationError('email not found in traits.');
   }
   return { userId, email, traits };
 };
 
-export const findUser = async (client: ZendeskClient, email?: string): Promise<any> => {
+export const findUser = async (client: ZendeskClient, email?: unknown): Promise<any> => {
   if (!email) return undefined;
   const result = await client.request(
     'get',
-    `users/search.json?query=${encodeURIComponent(email)}`,
+    `users/search.json?query=${encodeURIComponent(String(email))}`,
   );
-  return result?.users?.[0];
+  return result?.count === 0 ? undefined : result?.users?.[0];
 };
 
 export const createUser = async (

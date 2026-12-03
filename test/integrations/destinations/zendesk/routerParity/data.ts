@@ -4,6 +4,28 @@ import { frameworkCase, frameworkData, workspaceId } from '../router/frameworkDa
 import { networkCallsData } from '../network';
 import type MockAxiosAdapter from 'axios-mock-adapter';
 import { registerAxiosMocks } from '../../../testUtils';
+import { fieldKeysCache } from '../../../../../src/v0/destinations/zendesk/lookup';
+import { expectedCalls } from './expectedCalls';
+
+const callsMade = (adapters: MockAxiosAdapter[]) =>
+  adapters.flatMap((adapter) => Object.values(adapter.history).flatMap((history) => history));
+const callPaths = (adapters: MockAxiosAdapter[]) =>
+  callsMade(adapters).map((call) => `${call.method?.toUpperCase()} ${call.url}`);
+
+const rejectUnmatched = (mock: MockAxiosAdapter, unmatched: string[]) => {
+  mock.onAny().reply((request) => {
+    unmatched.push(`${request.method?.toUpperCase()} ${request.url}`);
+    return [404, { error: 'Unmatched Zendesk request' }];
+  });
+};
+
+const clearFieldKeys = (input: any) => {
+  for (const type of ['user_fields', 'organization_fields']) {
+    fieldKeysCache.del(
+      JSON.stringify([input.destination.ID, input.destination.Config.domain, null, type]),
+    );
+  }
+};
 
 const searchCalls = networkCallsData.filter(
   (call) => call.httpReq.method === 'GET' && call.httpReq.url.includes('/users/search.json?query='),
@@ -58,6 +80,7 @@ const deviations = {
 };
 
 const parityCase = (source: any, kind: 'processor' | 'router', index: number) => {
+  const unmatched: string[] = [];
   const sourceInputs =
     kind === 'processor' ? source.input.request.body : source.input.request.body.input;
   const sourceOutputs =
@@ -99,6 +122,7 @@ const parityCase = (source: any, kind: 'processor' | 'router', index: number) =>
     output: expected,
     mockFns: (mock: MockAxiosAdapter) => {
       mock.resetHistory();
+      inputs.forEach(clearFieldKeys);
       // Legacy search fixtures use literal @ in query strings. The framework encodes
       // it, so replay the same legacy responses against the encoded URL.
       searchCalls.forEach((call) => {
@@ -176,32 +200,31 @@ const parityCase = (source: any, kind: 'processor' | 'router', index: number) =>
           );
         }
       }
-      if (kind === 'processor' && [21, 22, 23].includes(index)) {
-        const identityUrls = [
-          '/users/911113780483/identities',
-          '/users/911113781483/identities',
-          '/users/911113781481/identities',
-        ];
+      if (kind === 'processor' && [21, 22].includes(index)) {
+        const identityUrls = ['/users/911113781483/identities', '/users/911113781481/identities'];
+        const actualIds = [9111137804831, 8111137804831];
         const identity = networkCallsData.find(
           (call) =>
             call.httpReq.method === 'GET' && call.httpReq.url.endsWith(identityUrls[index - 21]),
         );
         if (identity) {
-          overrideGet(mock, identity.httpReq.url, identity.httpRes);
+          const actualUrl = `https://${domain}.zendesk.com/api/v2/users/${actualIds[index - 21]}/identities`;
+          overrideGet(mock, actualUrl, identity.httpRes);
           const identityIds =
             identity.httpRes.data?.identities?.map((item: { id: number }) => item.id) || [];
           identityIds.forEach((id: number) => {
             mock
-              .onPut(`${identity.httpReq.url}/${id}`)
+              .onPut(`${actualUrl}/${id}`)
               .reply(identityUpdate?.httpRes.status || 200, identityUpdate?.httpRes.data);
           });
         }
       }
+      rejectUnmatched(mock, unmatched);
     },
     assertMockCalls: (adapters: MockAxiosAdapter[]) => {
-      const calls = adapters.flatMap((adapter) =>
-        Object.values(adapter.history).flatMap((history) => history),
-      );
+      const calls = callsMade(adapters);
+      expect(unmatched).toEqual([]);
+      expect(callPaths(adapters)).toEqual(expectedCalls[`zendesk-parity-${kind}-${index}`]);
       if (kind === 'processor' && index === 15) {
         expect(calls.filter((call) => call.method?.toLowerCase() === 'delete')).toHaveLength(0);
       }
@@ -231,6 +254,11 @@ const variant = (source: any, id: string, description: string, mutate: (message:
   result.input = fixture.input;
   result.output = fixture.output;
   mutate(result.input.request.body.input[0].message);
+  const originalAssert = result.assertMockCalls;
+  result.assertMockCalls = (adapters: MockAxiosAdapter[]) => {
+    originalAssert?.(adapters);
+    expect(callPaths(adapters)).toEqual(expectedCalls[id]);
+  };
   return result;
 };
 
@@ -321,6 +349,7 @@ const frameworkVariant = ({
   mockFns?: (mock: MockAxiosAdapter) => void;
   assertMockCalls?: (adapters: MockAxiosAdapter[]) => void;
 }) => {
+  const unmatched: string[] = [];
   const template = frameworkData[templateIndex];
   const input = structuredClone(template.input.request.body.input[0]);
   const output = structuredClone(template.output.response.body.output[0]);
@@ -338,10 +367,16 @@ const frameworkVariant = ({
     output: [output],
     mockFns: (mock) => {
       mock.resetHistory();
+      clearFieldKeys(input);
       template.mockFns?.(mock);
       mockFns?.(mock);
+      rejectUnmatched(mock, unmatched);
     },
-    assertMockCalls,
+    assertMockCalls: (adapters) => {
+      expect(unmatched).toEqual([]);
+      expect(callPaths(adapters)).toEqual(expectedCalls[id]);
+      assertMockCalls?.(adapters);
+    },
     teardownFns: (adapters, baselineMocks) => {
       adapters.forEach((adapter) => {
         adapter.resetHandlers();
@@ -352,6 +387,28 @@ const frameworkVariant = ({
 };
 
 const url = 'https://rudderlabshelp.zendesk.com/api/v2/';
+const expectedError = (
+  output: any,
+  error: string,
+  category: 'network' | 'dataValidation',
+  instrumentation = false,
+) => {
+  delete output.batchedRequest;
+  output.batched = false;
+  output.statusCode = 400;
+  output.error = error;
+  output.statTags = {
+    destType: 'ZENDESK',
+    destinationId: output.metadata[0].destinationId,
+    workspaceId,
+    errorCategory: category,
+    errorType: category === 'network' ? 'aborted' : 'instrumentation',
+    feature: 'router',
+    implementation: 'native',
+    ...(instrumentation ? { meta: 'instrumentation' } : {}),
+    module: 'destination',
+  };
+};
 data.push(
   frameworkVariant({
     templateIndex: 0,
@@ -371,6 +428,265 @@ data.push(
 
 data.push(
   frameworkVariant({
+    templateIndex: 0,
+    id: 'zendesk-parity-numeric-identify',
+    description: 'numeric identify user ID stays numeric in both external ID fields',
+    mutateInput: (input) => {
+      input.message.userId = 123;
+    },
+    assertMockCalls: (adapters) => {
+      const upsert = callsMade(adapters).find(
+        (call) => call.method === 'post' && call.url === `${url}users/create_or_update.json`,
+      );
+      expect(JSON.parse(upsert?.data).user).toMatchObject({
+        external_id: 123,
+        user_fields: { id: 123 },
+      });
+    },
+  }),
+);
+
+data.push(
+  frameworkVariant({
+    templateIndex: 1,
+    id: 'zendesk-parity-zero-user-group',
+    description: 'zero user ID takes the organization-only group path',
+    mutateInput: (input) => {
+      input.message.userId = 0;
+      input.destination.Config.sendGroupCallsWithoutUserId = true;
+    },
+    mutateOutput: (output) => {
+      output.batchedRequest.endpoint = `${url}organizations/create_or_update.json`;
+      output.batchedRequest.endpointPath = '/organizations/create_or_update.json';
+      output.batchedRequest.body.JSON = {
+        organization: {
+          name: 'Org',
+          external_id: 'group-124',
+          organization_fields: { id: 'group-124' },
+        },
+      };
+    },
+    assertMockCalls: (adapters) =>
+      expect(callsMade(adapters).map((call) => `${call.method} ${call.url}`)).toEqual([
+        `get ${url}organization_fields.json`,
+      ]),
+  }),
+);
+
+data.push(
+  frameworkVariant({
+    templateIndex: 1,
+    id: 'zendesk-parity-org-upsert-failure',
+    description: 'failed organization upsert stops before user search or create',
+    mockFns: (mock) =>
+      mock
+        .onPost(`${url}organizations/create_or_update.json`)
+        .reply(422, { error: 'Duplicate name' }),
+    mutateOutput: (output) =>
+      expectedError(
+        output,
+        "Couldn't create user membership for user having external id abcd-124 as Organization Org wasn't created",
+        'network',
+        true,
+      ),
+    assertMockCalls: (adapters) => {
+      expect(callsMade(adapters).map((call) => `${call.method} ${call.url}`)).toEqual([
+        `get ${url}organization_fields.json`,
+        `post ${url}organizations/create_or_update.json`,
+      ]);
+    },
+  }),
+);
+
+data.push(
+  frameworkVariant({
+    templateIndex: 1,
+    id: 'zendesk-parity-search-403-creates-user',
+    description: 'group treats a 403 user search as not found and creates the user',
+    mutateInput: (input) => {
+      input.message.context.traits.name = 'New User';
+    },
+    mockFns: (mock) => {
+      overrideGet(mock, `${url}users/search.json?query=example124%40email.com`, {
+        status: 403,
+        data: { error: 'Denied' },
+      });
+      mock
+        .onPost(`${url}users/create_or_update.json`)
+        .reply(200, { user: { id: 900113780483, email: 'example124@email.com' } });
+    },
+    assertMockCalls: (adapters) => {
+      const calls = callsMade(adapters);
+      expect(calls.filter((call) => call.url === `${url}users/create_or_update.json`)).toHaveLength(
+        1,
+      );
+    },
+  }),
+);
+
+data.push(
+  frameworkVariant({
+    templateIndex: 1,
+    id: 'zendesk-parity-user-not-found',
+    description: 'group without a found user or create traits returns User not found',
+    mutateInput: (input) => {
+      input.message.context.traits = {};
+    },
+    mutateOutput: (output) => expectedError(output, 'User not found', 'dataValidation'),
+  }),
+);
+
+data.push(
+  frameworkVariant({
+    templateIndex: 1,
+    id: 'zendesk-parity-create-user-failure',
+    description: 'group user creation failure keeps legacy 400 message',
+    mutateInput: (input) => {
+      input.message.context.traits.name = 'New User';
+    },
+    mockFns: (mock) => {
+      overrideGet(mock, `${url}users/search.json?query=example124%40email.com`, {
+        status: 200,
+        data: { count: 0, users: [] },
+      });
+      mock.onPost(`${url}users/create_or_update.json`).reply(422, { error: 'Invalid' });
+    },
+    mutateOutput: (output) =>
+      expectedError(output, "Couldn't find user: New User", 'network', true),
+  }),
+);
+
+data.push(
+  frameworkVariant({
+    templateIndex: 1,
+    id: 'zendesk-parity-group-field-create',
+    description: 'group creates id and details fields and trait id overrides group id',
+    mutateInput: (input) => {
+      input.message.traits.id = 'trait-org-id';
+      input.message.traits.details = 'detail value';
+    },
+    mockFns: (mock) => mock.onPost(`${url}organization_fields.json`).reply(200, {}),
+    assertMockCalls: (adapters) => {
+      const calls = callsMade(adapters);
+      expect(
+        calls.filter(
+          (call) => call.url === `${url}organization_fields.json` && call.method === 'post',
+        ),
+      ).toHaveLength(2);
+      const org = calls.find((call) => call.url === `${url}organizations/create_or_update.json`);
+      expect(JSON.parse(org?.data).organization.organization_fields).toEqual({
+        id: 'trait-org-id',
+        details: 'detail value',
+      });
+    },
+  }),
+);
+
+data.push(
+  frameworkVariant({
+    templateIndex: 0,
+    id: 'zendesk-parity-identify-field-create-403',
+    description: 'field create 403 still includes the trait in user upsert',
+    mutateInput: (input) => {
+      input.message.traits.custom = 'retained';
+    },
+    mockFns: (mock) => mock.onPost(`${url}user_fields.json`).reply(403, { error: 'Denied' }),
+    assertMockCalls: (adapters) => {
+      const calls = callsMade(adapters);
+      expect(
+        calls.filter((call) => call.url === `${url}user_fields.json` && call.method === 'post'),
+      ).toHaveLength(1);
+      const user = calls.find((call) => call.url === `${url}users/create_or_update.json`);
+      expect(JSON.parse(user?.data).user.user_fields.custom).toBe('retained');
+    },
+  }),
+);
+
+data.push(
+  frameworkVariant({
+    templateIndex: 0,
+    id: 'zendesk-parity-malformed-field-entry',
+    description: 'field list ignores an entry with no key and still creates the missing field',
+    mutateInput: (input) => {
+      input.message.traits.custom = 'value';
+    },
+    mockFns: (mock) => {
+      overrideGet(mock, `${url}user_fields.json`, {
+        status: 200,
+        data: { user_fields: [{}], next_page: null },
+      });
+      mock.onPost(`${url}user_fields.json`).reply(200, {});
+    },
+    assertMockCalls: (adapters) =>
+      expect(
+        callsMade(adapters).filter(
+          (call) => call.method === 'post' && call.url === `${url}user_fields.json`,
+        ),
+      ).toHaveLength(1),
+  }),
+);
+
+data.push(
+  frameworkVariant({
+    templateIndex: 0,
+    id: 'zendesk-parity-no-upsert-id-org-removal',
+    description: 'organization removal still runs after a user upsert with no id',
+    mutateInput: (input) => {
+      input.message.traits.company = { id: 98, remove: true };
+      input.destination.Config.removeUsersFromOrganization = true;
+      input.destination.Config.searchByExternalId = true;
+    },
+    mockFns: (mock) => {
+      mock.onPost(`${url}users/create_or_update.json`).reply(200, { user: {} });
+      mock
+        .onGet(`${url}users/search.json?query=n%40example.com`)
+        .reply(200, { users: [{ id: 900113780483 }], count: 1 });
+      overrideGet(mock, `${url}users/900113780483/organization_memberships.json`, {
+        status: 200,
+        data: { organization_memberships: [{ id: 123, organization_id: 98 }] },
+      });
+      mock.onDelete(`${url}users/900113780483/organization_memberships/123.json`).reply(200, {});
+    },
+    assertMockCalls: (adapters) => {
+      const calls = callsMade(adapters);
+      expect(calls.filter((call) => call.url?.includes('/identities'))).toHaveLength(0);
+      expect(
+        calls.filter(
+          (call) =>
+            call.method === 'delete' && call.url?.includes('organization_memberships/123.json'),
+        ),
+      ).toHaveLength(1);
+    },
+  }),
+);
+
+data.push(
+  frameworkVariant({
+    templateIndex: 2,
+    id: 'zendesk-parity-capitalized-track-create-failure',
+    description: 'capitalized Track uses track user-create error message',
+    mutateInput: (input) => {
+      input.message.type = 'Track';
+      input.message.context.traits.name = 'New User';
+    },
+    mockFns: (mock) => {
+      overrideGet(mock, `${url}users/search.json?query=example124%40email.com`, {
+        status: 200,
+        data: { count: 0, users: [] },
+      });
+      mock.onPost(`${url}users/create_or_update.json`).reply(422, { error: 'Invalid' });
+    },
+    mutateOutput: (output) =>
+      expectedError(
+        output,
+        "Failed to fetch user with email: example124@email.com due to Couldn't find user: New User",
+        'network',
+      ),
+  }),
+);
+
+data.push(
+  frameworkVariant({
     templateIndex: 1,
     id: 'zendesk-parity-numeric-group',
     description: 'numeric group ID and null user ID take the organization-only path',
@@ -384,7 +700,7 @@ data.push(
       output.batchedRequest.endpoint = `${url}organizations/create_or_update.json`;
       output.batchedRequest.endpointPath = '/organizations/create_or_update.json';
       output.batchedRequest.body.JSON = {
-        organization: { name: 'Org', external_id: '123', organization_fields: { id: '123' } },
+        organization: { name: 'Org', external_id: 123, organization_fields: { id: 123 } },
       };
     },
     assertMockCalls: (adapters) => {
@@ -465,10 +781,10 @@ data.push(
       input.message.properties = null;
     },
     mutateOutput: (output) => {
-      output.batchedRequest.body.JSON.event.description = '123';
-      output.batchedRequest.body.JSON.event.type = '123';
+      output.batchedRequest.body.JSON.event.description = 123;
+      output.batchedRequest.body.JSON.event.type = 123;
       output.batchedRequest.body.JSON.event.properties = null;
-      output.batchedRequest.body.JSON.profile.type = '123';
+      output.batchedRequest.body.JSON.profile.type = 123;
       output.batchedRequest.body.JSON.profile.identifiers[0].value = 'secondary-parity@example.com';
     },
     mockFns: (mock) =>
@@ -511,6 +827,67 @@ data.push(
       expect(posts.filter((call) => call.url === `${url}users/create_or_update.json`)).toHaveLength(
         1,
       );
+    },
+  }),
+);
+
+const missingType = variant(
+  parityCase(processorCases[13], 'processor', 13),
+  'zendesk-parity-missing-type',
+  'missing event type has the legacy unsupported-event error',
+  (message) => {
+    delete message.type;
+  },
+);
+missingType.output.response.body.output[0].error = 'Event type undefined is not supported';
+data.push(missingType);
+
+data.push(
+  frameworkVariant({
+    templateIndex: 1,
+    id: 'zendesk-parity-group-field-create-403',
+    description: 'organization field create 403 retains its trait value',
+    mutateInput: (input) => {
+      input.message.traits.denied = 'retained';
+    },
+    mockFns: (mock) =>
+      mock.onPost(`${url}organization_fields.json`).reply(403, { error: 'Denied' }),
+    assertMockCalls: (adapters) => {
+      const calls = callsMade(adapters);
+      expect(
+        calls.filter(
+          (call) => call.method === 'post' && call.url === `${url}organization_fields.json`,
+        ),
+      ).toHaveLength(1);
+      const org = calls.find((call) => call.url === `${url}organizations/create_or_update.json`);
+      expect(JSON.parse(org?.data).organization.organization_fields.denied).toBe('retained');
+    },
+  }),
+);
+
+data.push(
+  frameworkVariant({
+    templateIndex: 2,
+    id: 'zendesk-parity-track-count-zero',
+    description: 'track creates a user when count is zero even if users has a first entry',
+    mutateInput: (input) => {
+      input.message.context.traits.email = 777;
+    },
+    mutateOutput: (output) => {
+      output.batchedRequest.body.JSON.profile.identifiers[0].value = 'created@example.com';
+    },
+    mockFns: (mock) => {
+      mock.onGet(`${url}users/search.json?query=777`).reply(200, { count: 0, users: [{ id: 11 }] });
+      mock
+        .onPost(`${url}users/create_or_update.json`)
+        .reply(200, { user: { id: 900113780483, email: 'created@example.com' } });
+    },
+    assertMockCalls: (adapters) => {
+      expect(
+        callsMade(adapters).filter(
+          (call) => call.method === 'post' && call.url === `${url}users/create_or_update.json`,
+        ),
+      ).toHaveLength(1);
     },
   }),
 );

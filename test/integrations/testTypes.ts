@@ -64,7 +64,7 @@ export interface TestCaseData extends BaseTestCase {
   overrideRequestIP?: string;
   mockFns?: (mockAdapter: MockAdapter) => {};
   assertMockCalls?: (adapters: MockAdapter[]) => void;
-  teardownFns?: (adapters: MockAdapter[]) => void;
+  teardownFns?: (adapters: MockAdapter[], baselineMocks: MockHttpCallsData[]) => void;
   envOverrides?: EnvOverride;
 }
 
@@ -158,7 +158,7 @@ export type RouterTestData = {
   };
   mockFns?: (mockAdapter: MockAdapter) => void;
   assertMockCalls?: (adapters: MockAdapter[]) => void;
-  teardownFns?: (adapters: MockAdapter[]) => void;
+  teardownFns?: (adapters: MockAdapter[], baselineMocks: MockHttpCallsData[]) => void;
   envOverrides?: EnvOverride;
 };
 

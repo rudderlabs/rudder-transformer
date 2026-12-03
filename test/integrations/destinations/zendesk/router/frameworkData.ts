@@ -1,4 +1,5 @@
 import type MockAxiosAdapter from 'axios-mock-adapter';
+import type { MockHttpCallsData } from '../../../testTypes';
 import { authHeader1, secret1, secret2 } from '../maskedSecrets';
 
 export const workspaceId = 'zendesk-framework-fixture';
@@ -112,7 +113,7 @@ export const frameworkCase = ({
   description: string;
   mockFns?: (mock: MockAxiosAdapter) => void;
   assertMockCalls?: (adapters: MockAxiosAdapter[]) => void;
-  teardownFns?: (adapters: MockAxiosAdapter[]) => void;
+  teardownFns?: (adapters: MockAxiosAdapter[], baselineMocks: MockHttpCallsData[]) => void;
   inputs: any[];
   output: any[];
   comment?: string;

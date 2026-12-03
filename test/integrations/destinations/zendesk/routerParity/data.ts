@@ -3,9 +3,7 @@ import { data as routerCases } from '../router/data';
 import { frameworkCase, frameworkData, workspaceId } from '../router/frameworkData';
 import { networkCallsData } from '../network';
 import type MockAxiosAdapter from 'axios-mock-adapter';
-import { getTestMockData, registerAxiosMocks } from '../../../testUtils';
-
-const baselineMocks = getTestMockData('zendesk');
+import { registerAxiosMocks } from '../../../testUtils';
 
 const searchCalls = networkCallsData.filter(
   (call) => call.httpReq.method === 'GET' && call.httpReq.url.includes('/users/search.json?query='),
@@ -213,7 +211,7 @@ const parityCase = (source: any, kind: 'processor' | 'router', index: number) =>
         ).toHaveLength(1);
       }
     },
-    teardownFns: (adapters: MockAxiosAdapter[]) => {
+    teardownFns: (adapters: MockAxiosAdapter[], baselineMocks) => {
       adapters.forEach((adapter) => {
         adapter.resetHandlers();
         registerAxiosMocks(adapter, baselineMocks);
@@ -344,7 +342,7 @@ const frameworkVariant = ({
       mockFns?.(mock);
     },
     assertMockCalls,
-    teardownFns: (adapters) => {
+    teardownFns: (adapters, baselineMocks) => {
       adapters.forEach((adapter) => {
         adapter.resetHandlers();
         registerAxiosMocks(adapter, baselineMocks);

@@ -226,11 +226,12 @@ const sourceTestHandler = async (tcData) => {
   await testRoute(route, tcData);
 };
 
+const baselineMocks = getTestMockData(opts.destination || opts.source);
 const mockAdapter = new MockAxiosAdapter(axios as any, { onNoMatch: 'throwException' });
-registerAxiosMocks(mockAdapter, getTestMockData(opts.destination || opts.source));
+registerAxiosMocks(mockAdapter, baselineMocks);
 
 const mockAxiosFromLib = new MockAxiosAdapter(axiosFromLib as any, { onNoMatch: 'throwException' });
-registerAxiosMocks(mockAxiosFromLib, getTestMockData(opts.destination || opts.source));
+registerAxiosMocks(mockAxiosFromLib, baselineMocks);
 
 describe('Component Test Suite', () => {
   if (allTestDataFilePaths.length === 0) {
@@ -293,7 +294,7 @@ describe('Component Test Suite', () => {
                 }
                 tcData.assertMockCalls?.([mockAdapter, mockAxiosFromLib]);
               } finally {
-                tcData.teardownFns?.([mockAdapter, mockAxiosFromLib]);
+                tcData.teardownFns?.([mockAdapter, mockAxiosFromLib], baselineMocks);
                 // Always restore environment variables after the test
                 if (tcData.envOverrides) {
                   envManager.restoreSnapshot(testId);

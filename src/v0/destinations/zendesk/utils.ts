@@ -2,11 +2,13 @@ import {
   InstrumentationError,
   ConfigurationError,
   NetworkError,
+  NetworkInstrumentationError,
   RetryableError,
   ThrottledError,
 } from '@rudderstack/integrations-lib';
 import { handleHttpRequest } from '../../../adapters/network';
 import { REFRESH_TOKEN } from '../../../adapters/networkhandler/authConstants';
+import { statusClassOf } from '../../../services/destination/destinationIntegration/delivery';
 import { getDestinationVersion } from '../../../util/utils';
 import {
   base64Convertor,
@@ -18,6 +20,7 @@ import {
 import logger from '../../../logger';
 import { BASE_PATH, MAX_FIELD_LIST_PAGES, baseUrlFor, getMarketplaceHeaders } from './constants';
 import type { ZendeskInput, ZendeskMessage } from './types';
+import { ZendeskTransportError } from './transportError';
 
 const ZENDESK_INVALID_TOKEN = 'invalid_token';
 
@@ -35,6 +38,12 @@ export type ZendeskClient = {
   accountId?: string;
   request: (method: string, path: string, body?: Record<string, unknown>) => Promise<any>;
 };
+
+export const isPermanentZendeskError = (error: unknown): error is NetworkError =>
+  error instanceof NetworkError &&
+  error.authErrorCategory !== REFRESH_TOKEN &&
+  statusClassOf(error.status) === '4xx' &&
+  !isHttpStatusThrottled(error.status);
 
 export const createClient = (input: ZendeskInput): ZendeskClient => {
   const { Config, ID, version, deliveryAccount } = input.destination;
@@ -66,7 +75,7 @@ export const createClient = (input: ZendeskInput): ZendeskClient => {
         endpointPath: `${BASE_PATH}${relativePath.split('?')[0].replace(/\d+/g, ':id')}`,
         metadata: input.metadata,
       };
-      const { processedResponse } =
+      const { httpResponse, processedResponse } =
         body === undefined
           ? await handleHttpRequest(method, endpoint, { headers }, statTags)
           : await handleHttpRequest(method, endpoint, body, { headers }, statTags);
@@ -79,7 +88,17 @@ export const createClient = (input: ZendeskInput): ZendeskClient => {
         throw new NetworkError(reason, status, {}, response, REFRESH_TOKEN);
       }
       if (isHttpStatusThrottled(status)) throw new ThrottledError(reason);
-      if (isHttpStatusRetryable(status)) throw new RetryableError(reason, status);
+      if (isHttpStatusRetryable(status)) {
+        const raw = httpResponse as unknown as
+          | {
+              success: boolean;
+              response?: { response?: unknown };
+            }
+          | undefined;
+        if (raw && !raw.success && !raw.response?.response)
+          throw new ZendeskTransportError(reason, status);
+        throw new RetryableError(reason, status);
+      }
       throw new NetworkError(reason, status, {}, response);
     },
   };
@@ -158,6 +177,9 @@ export const findMembership = async (
     `users/${userId}/organization_memberships.json`,
     'organization_memberships',
   );
+  if (memberships.some((item) => !item || typeof item !== 'object')) {
+    throw new InvalidZendeskPageError('Malformed Zendesk organization_memberships response', 500);
+  }
   return memberships.find((item) => String(item.organization_id) === String(organizationId));
 };
 
@@ -184,7 +206,7 @@ export const getSourceName = (config: ZendeskInput['destination']['Config']): st
 export const requireUserId = (message: ZendeskMessage): string => {
   if (!message.userId)
     throw new InstrumentationError(`UserId is a mandatory field for ${message.type}`);
-  return message.userId;
+  return String(message.userId);
 };
 
 export const getTrackUser = (
@@ -214,14 +236,19 @@ export const createUser = async (
   config: ZendeskInput['destination']['Config'],
   traits: Record<string, any>,
 ): Promise<any> => {
-  const response = await client.request('post', 'users/create_or_update.json', {
-    user: {
-      name: traits.name,
-      email: traits.email,
-      external_id: message.userId,
-      ...(config.createUsersAsVerified ? { verified: true } : {}),
-    },
-  });
+  let response;
+  try {
+    response = await client.request('post', 'users/create_or_update.json', {
+      user: {
+        name: traits.name,
+        email: traits.email,
+        external_id: message.userId,
+        ...(config.createUsersAsVerified ? { verified: true } : {}),
+      },
+    });
+  } catch (error) {
+    if (!isPermanentZendeskError(error)) throw error;
+  }
   if (!response?.user?.id) {
     if (message.type === 'track') {
       throw new NetworkError(
@@ -229,7 +256,7 @@ export const createUser = async (
         400,
       );
     }
-    throw new NetworkError('Zendesk did not return a user ID', 500);
+    throw new NetworkInstrumentationError(`Couldn't find user: ${traits.name}`);
   }
   return response.user;
 };

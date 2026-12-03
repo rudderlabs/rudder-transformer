@@ -115,8 +115,8 @@ describe('Zendesk custom field cache', () => {
     expect(request).toHaveBeenCalledTimes(3);
   });
 
-  it.each(['first name', '123', 'bad-key', 'role', 'details', 'notes', 'tags'])(
-    'omits invalid or reserved user field %s and still upserts the user',
+  it.each(['first name', '123', 'bad-key'])(
+    'omits invalid user field %s and still upserts the user',
     async (field) => {
       request.mockResolvedValueOnce(fields).mockResolvedValueOnce({ user: { id: 123 } });
       await identify(
@@ -147,8 +147,8 @@ describe('Zendesk custom field cache', () => {
     });
   });
 
-  it.each(['invalid key', 'role'])(
-    'omits invalid or reserved organization field %s from a group delivery request',
+  it.each(['invalid key'])(
+    'omits invalid organization field %s from a group delivery request',
     async (field) => {
       request.mockResolvedValueOnce({ organization_fields: [], next_page: null });
       const result = await group(
@@ -164,6 +164,64 @@ describe('Zendesk custom field cache', () => {
       });
     },
   );
+
+  it('keeps legacy organization trait fields and lets traits.id override groupId', async () => {
+    request.mockResolvedValueOnce({ organization_fields: [], next_page: null });
+    const result = await group(
+      client('org-legacy-fields'),
+      {
+        type: 'group',
+        groupId: 'group-id',
+        traits: { name: 'Org', id: 'trait-id', details: 'D', notes: 'N', role: 'R' },
+      },
+      { sendGroupCallsWithoutUserId: true },
+    );
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({
+      body: {
+        organization: {
+          organization_fields: { id: 'trait-id', details: 'D', notes: 'N', role: 'R' },
+        },
+      },
+    });
+  });
+
+  it('sets organization_fields.id from traits even without groupId', async () => {
+    request.mockResolvedValueOnce({ organization_fields: [], next_page: null });
+    const result = await group(
+      client('org-trait-id'),
+      { type: 'group', traits: { name: 'Org', id: 'trait-id' } },
+      { sendGroupCallsWithoutUserId: true },
+    );
+    expect(result).toMatchObject({
+      body: { organization: { organization_fields: { id: 'trait-id' } } },
+    });
+  });
+
+  it('retains legacy user trait keys in the upsert payload', async () => {
+    request.mockResolvedValueOnce(fields).mockResolvedValueOnce({ user: { id: 123 } });
+    await identify(
+      client('user-legacy-fields'),
+      {
+        type: 'identify',
+        userId: 'uid',
+        traits: { name: 'N', details: 'D', notes: 'N', role: 'R' },
+      },
+      {},
+    );
+    expect(request).toHaveBeenNthCalledWith(2, 'post', 'users/create_or_update.json', {
+      user: {
+        name: 'N',
+        external_id: 'uid',
+        user_fields: {
+          id: 'uid',
+          details: 'D',
+          notes: 'N',
+          role: 'R',
+        },
+      },
+    });
+  });
 
   it.each([403, 422])(
     'skips organization field-create %i and still sends the group',
@@ -215,7 +273,7 @@ describe('Zendesk custom field cache', () => {
     await expect(ensureFields(current, 'user_fields', {})).resolves.toEqual(new Set());
     expect(request).toHaveBeenCalledTimes(1);
     expect(warn).toHaveBeenCalledWith(
-      'Zendesk field list is malformed; continuing without a cache entry',
+      'Zendesk field list unavailable; continuing without a cache entry',
       {
         destinationId: `malformed-${name}`,
         type: 'user_fields',
@@ -245,7 +303,7 @@ describe('Zendesk custom field cache', () => {
       user: { name: 'N', external_id: 'uid', user_fields: { id: 'uid', custom: 'v' } },
     });
     expect(warn).toHaveBeenCalledWith(
-      'Zendesk field list is malformed; continuing without a cache entry',
+      'Zendesk field list unavailable; continuing without a cache entry',
       {
         destinationId: 'malformed-field-list',
         type: 'user_fields',
@@ -256,5 +314,46 @@ describe('Zendesk custom field cache', () => {
     await ensureFields(current, 'user_fields', {});
     expect(request).toHaveBeenCalledTimes(1);
     warn.mockRestore();
+  });
+
+  it('upserts with custom traits after a field-list 403 and refetches next time', async () => {
+    const current = client('field-list-403');
+    const warn = jest.spyOn(logger, 'warn');
+    request
+      .mockRejectedValueOnce(new NetworkError('forbidden', 403))
+      .mockResolvedValueOnce({ user: { id: 123 } });
+    expect(
+      await identify(
+        current,
+        { type: 'identify', userId: 'uid', traits: { name: 'N', custom: 'v' } },
+        {},
+      ),
+    ).toEqual({ alreadyDelivered: true });
+    expect(request).toHaveBeenNthCalledWith(2, 'post', 'users/create_or_update.json', {
+      user: { name: 'N', external_id: 'uid', user_fields: { id: 'uid', custom: 'v' } },
+    });
+    expect(warn).toHaveBeenCalledWith(
+      'Zendesk field list unavailable; continuing without a cache entry',
+      expect.objectContaining({ destinationId: 'field-list-403', type: 'user_fields' }),
+    );
+    request.mockReset().mockResolvedValueOnce(fields);
+    await ensureFields(current, 'user_fields', {});
+    expect(request).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it.each([401, 408])('skips a v1 field-create %i and still upserts', async (status) => {
+    request
+      .mockResolvedValueOnce(fields)
+      .mockRejectedValueOnce(new NetworkError('field failed', status))
+      .mockResolvedValueOnce({ user: { id: 123 } });
+    await identify(
+      client(`field-create-${status}`),
+      { type: 'identify', userId: 'uid', traits: { name: 'N', custom: 'v' } },
+      {},
+    );
+    expect(request).toHaveBeenNthCalledWith(3, 'post', 'users/create_or_update.json', {
+      user: { name: 'N', external_id: 'uid', user_fields: { id: 'uid' } },
+    });
   });
 });

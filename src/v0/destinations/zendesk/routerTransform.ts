@@ -13,6 +13,12 @@ import { group } from './group';
 import { track } from './track';
 import { zendeskDelivery } from './delivery';
 
+const handlers = new Map<string, typeof identify | typeof group | typeof track>([
+  ['identify', identify],
+  ['group', group],
+  ['track', track],
+]);
+
 class ZendeskIntegration extends DestinationIntegration<
   Record<string, unknown>,
   typeof zendeskInputSchema
@@ -25,14 +31,16 @@ class ZendeskIntegration extends DestinationIntegration<
       message,
       destination: { Config },
     } = input;
-    const handlers: Record<string, typeof identify | typeof group | typeof track> = {
-      identify,
-      group,
-      track,
+    const normalizedMessage = {
+      ...message,
+      userId: typeof message.userId === 'number' ? String(message.userId) : message.userId,
+      groupId: typeof message.groupId === 'number' ? String(message.groupId) : message.groupId,
+      event: typeof message.event === 'number' ? String(message.event) : message.event,
     };
-    const handler = handlers[message.type];
-    if (!handler) throw new InstrumentationError(`Event type ${message.type} is not supported`);
-    return handler(client, message, Config);
+    const type = normalizedMessage.type.toLowerCase();
+    const handler = handlers.get(type);
+    if (!handler) throw new InstrumentationError(`Event type ${type} is not supported`);
+    return handler(client, normalizedMessage, Config);
   }
 
   getBatchStrategy(): BatchStrategy<Record<string, unknown>> {

@@ -4,6 +4,9 @@ import { OAUTH_ACCOUNT_DEFINITION } from './constants';
 
 const V1_SUBDOMAIN_PATTERN = /^[\da-z](?:[\da-z-]*[\da-z])?$/i;
 const OAUTH_SUBDOMAIN_PATTERN = /^[\dA-Za-z](?:[\dA-Za-z-]{0,61}[\dA-Za-z])?$/;
+const id = z.union([z.string(), z.number(), z.null()]).optional();
+const nullableRecord = z.record(z.string(), z.any()).nullable().optional();
+const legacyFlag = z.union([z.boolean(), z.string(), z.null()]).optional();
 
 const config = z
   .object({
@@ -11,10 +14,10 @@ const config = z
     email: z.string().optional(),
     apiToken: z.string().optional(),
     rudderAccountId: z.string().optional(),
-    createUsersAsVerified: z.boolean().optional(),
-    sendGroupCallsWithoutUserId: z.boolean().optional(),
-    removeUsersFromOrganization: z.boolean().optional(),
-    searchByExternalId: z.boolean().optional(),
+    createUsersAsVerified: legacyFlag,
+    sendGroupCallsWithoutUserId: legacyFlag,
+    removeUsersFromOrganization: legacyFlag,
+    searchByExternalId: legacyFlag,
     sourceName: z.string().optional(),
   })
   .passthrough();
@@ -22,15 +25,12 @@ const config = z
 const message = z
   .object({
     type: z.string(),
-    userId: z.string().optional(),
-    groupId: z.string().optional(),
-    event: z.string().optional(),
-    properties: z.record(z.string(), z.unknown()).optional(),
-    traits: z.record(z.string(), z.any()).optional(),
-    context: z
-      .object({ traits: z.record(z.string(), z.any()).optional() })
-      .passthrough()
-      .optional(),
+    userId: id,
+    groupId: id,
+    event: z.union([z.string(), z.number()]).optional(),
+    properties: nullableRecord,
+    traits: nullableRecord,
+    context: z.object({ traits: nullableRecord }).passthrough().optional(),
   })
   .passthrough();
 

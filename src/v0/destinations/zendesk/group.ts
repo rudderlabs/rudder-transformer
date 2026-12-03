@@ -1,11 +1,15 @@
-import { InstrumentationError, NetworkError } from '@rudderstack/integrations-lib';
+import { InstrumentationError, NetworkInstrumentationError } from '@rudderstack/integrations-lib';
+import logger from '../../../logger';
 import { constructPayload, setValueForUntrustedPath } from '../../util';
 import { MAPPINGS, ORGANIZATION_FIELDS } from './constants';
 import { ensureFields } from './lookup';
+import { ZendeskTransportError } from './transportError';
 import {
   createUser,
   findMembership,
   findUser,
+  InvalidZendeskPageError,
+  isPermanentZendeskError,
   makeDeliveryRequest,
   requireUserId,
   type ZendeskClient,
@@ -40,22 +44,47 @@ export const group = async (
   if (config.sendGroupCallsWithoutUserId && !message.userId) {
     return makeDeliveryRequest(client, path, payload);
   }
-  // A groupId supplies a stable external_id for replay-safe upserts. Without it,
-  // retain the legacy create_or_update request and propagate Zendesk's response.
   const traits = message.context?.traits || {};
   const [result, foundUser] = await Promise.all([
-    client.request('post', path, payload),
-    findUser(client, traits.email || traits.primaryEmail),
+    client.request('post', path, payload).catch((error: unknown) => {
+      if (isPermanentZendeskError(error)) return undefined;
+      throw error;
+    }),
+    findUser(client, traits.email || traits.primaryEmail).catch((error: unknown) => {
+      if (isPermanentZendeskError(error) || error instanceof ZendeskTransportError)
+        return undefined;
+      throw error;
+    }),
   ]);
   const organizationId = result?.organization?.id;
-  if (!organizationId) throw new NetworkError('Zendesk did not return an organization ID', 500);
+  if (!organizationId) {
+    throw new NetworkInstrumentationError(
+      `Couldn't create user membership for user having external id ${message.userId} as Organization ${message.traits.name} wasn't created`,
+    );
+  }
   let user = foundUser;
   if (!user?.id) {
     if (!traits.name || !traits.email) throw new InstrumentationError('User not found');
     user = await createUser(client, message, config, traits);
   }
-  if (await findMembership(client, user.id, organizationId))
-    return { alreadyDelivered: true as const };
+  let membership;
+  try {
+    membership = await findMembership(client, user.id, organizationId);
+  } catch (error) {
+    if (
+      !isPermanentZendeskError(error) &&
+      !(error instanceof InvalidZendeskPageError) &&
+      !(error instanceof ZendeskTransportError)
+    )
+      throw error;
+    logger.warn('Zendesk membership lookup failed; delivering membership', {
+      destinationId: client.destinationId,
+      userId: user.id,
+      organizationId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+  if (membership) return { alreadyDelivered: true as const };
   return makeDeliveryRequest(client, 'organization_memberships.json', {
     organization_membership: { user_id: user.id, organization_id: organizationId },
   });

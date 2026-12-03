@@ -1,8 +1,10 @@
+import { NetworkError } from '@rudderstack/integrations-lib';
 import {
   createUser,
   findUser,
   getSourceName,
   getTrackUser,
+  isPermanentZendeskError,
   makeDeliveryRequest,
   type ZendeskClient,
 } from './utils';
@@ -14,8 +16,25 @@ export const track = async (
   config: ZendeskInput['destination']['Config'],
 ) => {
   const { email, traits } = getTrackUser(message);
-  const user =
-    (await findUser(client, email)) ?? (await createUser(client, message, config, traits));
+  let foundUser;
+  try {
+    foundUser = await findUser(client, email);
+  } catch (error) {
+    if (!isPermanentZendeskError(error)) throw error;
+    const response = error.destinationResponse as unknown as { error?: string } | undefined;
+    throw new NetworkError(
+      `Failed to fetch user with email: ${email} due to ${response?.error}`,
+      error.status,
+    );
+  }
+  const created = !foundUser?.id;
+  const user = created ? await createUser(client, message, config, traits) : foundUser;
+  if (created && !user.email) {
+    throw new NetworkError(
+      `Failed to fetch user with email: ${email} due to User email not found`,
+      400,
+    );
+  }
   const source = getSourceName(config);
   return makeDeliveryRequest(client, `users/${user.id}/events`, {
     event: {
@@ -27,7 +46,7 @@ export const track = async (
     profile: {
       type: message.event,
       source,
-      identifiers: [{ type: 'email', value: user.email ?? email }],
+      identifiers: [{ type: 'email', value: created ? user.email : email }],
     },
   });
 };

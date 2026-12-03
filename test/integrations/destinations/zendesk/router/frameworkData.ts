@@ -102,6 +102,8 @@ export const frameworkCase = ({
   id,
   description,
   mockFns,
+  assertMockCalls,
+  teardownFns,
   inputs,
   output,
   comment,
@@ -109,6 +111,8 @@ export const frameworkCase = ({
   id: string;
   description: string;
   mockFns?: (mock: MockAxiosAdapter) => void;
+  assertMockCalls?: (adapters: MockAxiosAdapter[]) => void;
+  teardownFns?: (adapters: MockAxiosAdapter[]) => void;
   inputs: any[];
   output: any[];
   comment?: string;
@@ -124,6 +128,8 @@ export const frameworkCase = ({
   version: 'v0',
   envOverrides: { ZENDESK_BATCHING_FRAMEWORK_ENABLED_WORKSPACE_IDS: workspaceId },
   mockFns,
+  assertMockCalls,
+  teardownFns,
   input: { request: { method: 'POST', body: { destType: 'zendesk', input: inputs } } },
   output: { response: { status: 200, body: { output } } },
 });

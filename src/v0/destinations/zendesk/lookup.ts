@@ -1,12 +1,15 @@
 import logger from '../../../logger';
-import { statusClassOf } from '../../../services/destination/destinationIntegration/delivery';
-import { isHttpStatusThrottled } from '../../util';
 import Cache from '../../util/cache';
 import { FIELD_DEFAULTS, ORGANIZATION_FIELDS, USER_FIELDS } from './constants';
-import { InvalidZendeskPageError, paginate, type ZendeskClient } from './utils';
+import {
+  InvalidZendeskPageError,
+  isPermanentZendeskError,
+  paginate,
+  type ZendeskClient,
+} from './utils';
 
 const CUSTOM_FIELD_KEY = /^(?!\d+$)\w+$/;
-const RESERVED_FIELD_KEYS = new Set(['id', 'name', 'tags', 'details', 'role', 'notes']);
+const LEGACY_PAYLOAD_FIELDS = new Set(['id', 'details', 'notes', 'role', 'tags']);
 export const fieldKeysCache = new Cache('ZENDESK_FIELD_KEYS', 3600);
 
 const fetchFieldKeys = async (
@@ -20,8 +23,8 @@ const fetchFieldKeys = async (
     }
     return new Set([...FIELD_DEFAULTS[type], ...fields.map((field) => field.key)]);
   } catch (error) {
-    if (!(error instanceof InvalidZendeskPageError)) throw error;
-    logger.warn('Zendesk field list is malformed; continuing without a cache entry', {
+    if (!(error instanceof InvalidZendeskPageError) && !isPermanentZendeskError(error)) throw error;
+    logger.warn('Zendesk field list unavailable; continuing without a cache entry', {
       destinationId: client.destinationId,
       type,
       error: error.message,
@@ -44,11 +47,10 @@ export const ensureFields = async (
     const eligible =
       typeof traits[field] !== 'object' &&
       !FIELD_DEFAULTS[type].includes(field) &&
-      CUSTOM_FIELD_KEY.test(field) &&
-      !RESERVED_FIELD_KEYS.has(field);
+      (CUSTOM_FIELD_KEY.test(field) || LEGACY_PAYLOAD_FIELDS.has(field));
     if (eligible) {
       let rejected = false;
-      if (keys && !keys.has(field)) {
+      if (keys && !keys.has(field) && !LEGACY_PAYLOAD_FIELDS.has(field)) {
         const singular = type.slice(0, -1);
         const body = { [singular]: { title: field, active: true, key: field, description: field } };
         try {
@@ -71,13 +73,7 @@ export const ensureFields = async (
           if (status === 422 && duplicate) {
             keys.add(field);
             fieldKeysCache.set(key, keys);
-          } else if (
-            status &&
-            statusClassOf(status) === '4xx' &&
-            status !== 401 &&
-            status !== 408 &&
-            !isHttpStatusThrottled(status)
-          ) {
+          } else if (isPermanentZendeskError(error)) {
             logger.warn('Zendesk custom field creation failed; skipping field', {
               type,
               field,

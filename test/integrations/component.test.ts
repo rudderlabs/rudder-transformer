@@ -291,7 +291,9 @@ describe('Component Test Suite', () => {
                     expect(true).toEqual(false);
                     break;
                 }
+                tcData.assertMockCalls?.([mockAdapter, mockAxiosFromLib]);
               } finally {
+                tcData.teardownFns?.([mockAdapter, mockAxiosFromLib]);
                 // Always restore environment variables after the test
                 if (tcData.envOverrides) {
                   envManager.restoreSnapshot(testId);

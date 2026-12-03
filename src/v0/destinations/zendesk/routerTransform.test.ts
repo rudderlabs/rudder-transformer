@@ -88,7 +88,7 @@ describe('Zendesk framework router', () => {
     expect(responses[0]).not.toHaveProperty('batchedRequest');
   });
 
-  it('keeps a failed identify separate from a track request in a mixed batch', async () => {
+  it('keeps a no-id identify separate from a track request in a mixed batch', async () => {
     request.mockResolvedValueOnce({ user: {} }).mockResolvedValueOnce({ users: [{ id: 22 }] });
     const identify = input(1, { type: 'identify', userId: 'uid', traits: { name: 'N' } });
     const track = input(2, {
@@ -105,7 +105,7 @@ describe('Zendesk framework router', () => {
       expect.arrayContaining([
         expect.objectContaining({
           metadata: [identify.metadata],
-          error: 'Zendesk did not return a user ID',
+          statusCode: 299,
         }),
         expect.objectContaining({ metadata: [track.metadata], statusCode: 200 }),
       ]),
@@ -154,7 +154,10 @@ describe('Zendesk framework router', () => {
       organization: { name: 'Org' },
     });
     expect(request).toHaveBeenCalledTimes(2);
-    expect(response).toMatchObject({ statusCode: 422, metadata: [event.metadata] });
+    expect(response).toMatchObject({ statusCode: 400, metadata: [event.metadata] });
+    expect(response.error).toBe(
+      "Couldn't create user membership for user having external id uid as Organization Org wasn't created",
+    );
     expect(response).not.toHaveProperty('batchedRequest');
   });
 
@@ -209,7 +212,7 @@ describe('Zendesk framework router', () => {
     expect(request).toHaveBeenCalledTimes(4);
   });
 
-  it('rejects an invalid membership next page without posting a duplicate', async () => {
+  it('delivers a membership when the membership next page is invalid', async () => {
     request
       .mockResolvedValueOnce({ organization: { id: 99 } })
       .mockResolvedValueOnce({ users: [{ id: 12 }] })
@@ -226,7 +229,10 @@ describe('Zendesk framework router', () => {
         context: { traits: { email: 'n@example.com' } },
       }),
     );
-    expect(response.error).toBe('Invalid Zendesk organization_memberships pagination');
+    expect(response.statusCode).toBe(200);
+    expect((response.batchedRequest as any)?.endpoint).toBe(
+      `${baseUrl}organization_memberships.json`,
+    );
     expect(request).toHaveBeenCalledTimes(3);
   });
 
@@ -329,5 +335,352 @@ describe('Zendesk framework router', () => {
     expect(response.statusCode).toBe(400);
     expect(response.error).toContain('Zendesk v2 requires a linked OAuth account');
     expect(request).not.toHaveBeenCalled();
+  });
+
+  it.each(['Identify', 'Group', 'Track'])('dispatches capitalised %s', async (type) => {
+    const message =
+      type === 'Group'
+        ? { type, userId: null, traits: { name: 'Org' } }
+        : type === 'Track'
+          ? { type, userId: 'uid', event: 'Bought', traits: { email: 'e@example.com' } }
+          : { type, userId: 'uid', traits: { name: 'N' } };
+    if (type === 'Identify') request.mockResolvedValueOnce({ user: { id: 1 } });
+    if (type === 'Track') request.mockResolvedValueOnce({ users: [{ id: 1 }] });
+    const config =
+      type === 'Group'
+        ? { ...destination.Config, sendGroupCallsWithoutUserId: 'true' }
+        : destination.Config;
+    const [response] = await run(input(20, message, { Config: config }));
+    expect(response.statusCode).toBe(type === 'Identify' ? 299 : 200);
+  });
+
+  it.each(['constructor', 'toString', 'page'])(
+    'rejects unsupported event type %s with a per-job 400',
+    async (type) => {
+      const [response] = await run(input(21, { type }));
+      expect(response.statusCode).toBe(400);
+      expect(response.error).toBe(`Event type ${type.toLowerCase()} is not supported`);
+      expect(request).not.toHaveBeenCalled();
+    },
+  );
+
+  it('uses event email for a found track user even when Zendesk has a different email', async () => {
+    request.mockResolvedValueOnce({ users: [{ id: 22, email: 'primary@example.com' }] });
+    const [response] = await run(
+      input(22, {
+        type: 'track',
+        userId: 'uid',
+        event: 'Bought',
+        context: { traits: { email: 'secondary@example.com' } },
+      }),
+    );
+    expect((response.batchedRequest as any).body.JSON.profile.identifiers[0].value).toBe(
+      'secondary@example.com',
+    );
+  });
+
+  it('uses a newly created track user email and aborts when it is missing', async () => {
+    const message = {
+      type: 'track',
+      userId: 'uid',
+      event: 'Bought',
+      traits: { name: 'N', email: 'event@example.com' },
+    };
+    request
+      .mockResolvedValueOnce({ users: [] })
+      .mockResolvedValueOnce({ user: { id: 22, email: 'created@example.com' } });
+    const [created] = await run(input(23, message));
+    expect((created.batchedRequest as any).body.JSON.profile.identifiers[0].value).toBe(
+      'created@example.com',
+    );
+    request
+      .mockReset()
+      .mockResolvedValueOnce({ users: [] })
+      .mockResolvedValueOnce({ user: { id: 22 } });
+    const [missing] = await run(input(24, message));
+    expect(missing.statusCode).toBe(400);
+    expect(missing.error).toBe(
+      'Failed to fetch user with email: event@example.com due to User email not found',
+    );
+  });
+
+  it('keeps legacy 4xx messages for track search and identify upsert', async () => {
+    request.mockRejectedValueOnce(new NetworkError('raw', 403, {}, { error: 'Denied' }));
+    const [trackResponse] = await run(
+      input(25, {
+        type: 'track',
+        userId: 'uid',
+        event: 'Bought',
+        traits: { email: 'e@example.com' },
+      }),
+    );
+    expect(trackResponse).toMatchObject({
+      statusCode: 403,
+      error: 'Failed to fetch user with email: e@example.com due to Denied',
+    });
+    request.mockReset().mockRejectedValueOnce(new NetworkError('raw', 422));
+    const [identifyResponse] = await run(
+      input(26, { type: 'identify', userId: 'uid', traits: { name: 'N' } }),
+    );
+    expect(identifyResponse).toMatchObject({
+      statusCode: 422,
+      error: '[Zendesk]: unable to create or update user',
+    });
+  });
+
+  it('accepts numeric IDs, a numeric event, and nullable message values', async () => {
+    request.mockResolvedValueOnce({ users: [{ id: 22 }] });
+    const [trackResponse] = await run(
+      input(27, {
+        type: 'track',
+        userId: 42,
+        event: 123,
+        properties: null,
+        context: { traits: { email: 'e@example.com' } },
+      }),
+    );
+    expect(trackResponse.statusCode).toBe(200);
+    expect((trackResponse.batchedRequest as any).body.JSON.event.type).toBe('123');
+    const [groupResponse] = await run(
+      input(
+        28,
+        { type: 'group', userId: null, groupId: 123, traits: { name: 'Org' } },
+        {
+          Config: { ...destination.Config, sendGroupCallsWithoutUserId: 'true' },
+        },
+      ),
+    );
+    expect(groupResponse.statusCode).toBe(200);
+    expect((groupResponse.batchedRequest as any).body.JSON.organization.external_id).toBe('123');
+    const [nullTraits] = await run(input(29, { type: 'group', userId: 'uid', traits: null }));
+    expect(nullTraits.error).toBe('Organisation Traits are missing. Aborting.');
+  });
+
+  it('completes identify after a 2xx upsert without an id, without follow-up calls', async () => {
+    request.mockResolvedValueOnce({ user: {} });
+    const [response] = await run(
+      input(
+        30,
+        {
+          type: 'identify',
+          userId: 'uid',
+          traits: { name: 'N', email: 'e@example.com', company: { id: 99, remove: true } },
+        },
+        {
+          Config: {
+            ...destination.Config,
+            searchByExternalId: true,
+            removeUsersFromOrganization: true,
+          },
+        },
+      ),
+    );
+    expect(response.statusCode).toBe(299);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('skips identity updates when the identity GET fails', async () => {
+    request
+      .mockResolvedValueOnce({ user: { id: 22 } })
+      .mockRejectedValueOnce(new NetworkError('identities denied', 403));
+    const [response] = await run(
+      input(
+        31,
+        { type: 'identify', userId: 'uid', traits: { name: 'N', email: 'e@example.com' } },
+        {
+          Config: { ...destination.Config, searchByExternalId: true },
+        },
+      ),
+    );
+    expect(response.statusCode).toBe(299);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('skips organization removal without an email and never sends DELETE', async () => {
+    request.mockResolvedValueOnce({ user: { id: 22 } });
+    const [response] = await run(
+      input(
+        32,
+        {
+          type: 'identify',
+          userId: 'uid',
+          traits: { name: 'N', company: { id: 99, remove: true } },
+        },
+        {
+          Config: { ...destination.Config, removeUsersFromOrganization: true },
+        },
+      ),
+    );
+    expect(response.statusCode).toBe(299);
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request).not.toHaveBeenCalledWith('delete', expect.anything());
+  });
+
+  it('uses the searched user and only the first membership with a strict organization ID', async () => {
+    const event = input(
+      33,
+      {
+        type: 'identify',
+        userId: 'uid',
+        traits: { name: 'N', email: 'e@example.com', company: { id: '99', remove: true } },
+      },
+      { Config: { ...destination.Config, removeUsersFromOrganization: true } },
+    );
+    request
+      .mockResolvedValueOnce({ user: { id: 22 } })
+      .mockResolvedValueOnce({ users: [{ id: 77 }] })
+      .mockResolvedValueOnce({
+        organization_memberships: [
+          { id: 1, organization_id: 99 },
+          { id: 2, organization_id: '99' },
+        ],
+      });
+    expect((await run(event))[0].statusCode).toBe(299);
+    expect(request).toHaveBeenNthCalledWith(3, 'get', 'users/77/organization_memberships.json');
+    expect(request).toHaveBeenCalledTimes(3);
+    request
+      .mockReset()
+      .mockResolvedValueOnce({ user: { id: 22 } })
+      .mockResolvedValueOnce({ users: [{ id: 77 }] })
+      .mockResolvedValueOnce({ organization_memberships: [{ id: 1, organization_id: 99 }] })
+      .mockResolvedValueOnce({});
+    event.message.traits = {
+      name: 'N',
+      email: 'e@example.com',
+      company: { id: 99, remove: true },
+    };
+    expect((await run(event))[0].statusCode).toBe(299);
+    expect(request).toHaveBeenNthCalledWith(
+      4,
+      'delete',
+      'users/77/organization_memberships/1.json',
+    );
+  });
+
+  it('swallows a failed organization-removal search and still completes identify', async () => {
+    request
+      .mockResolvedValueOnce({ user: { id: 22 } })
+      .mockRejectedValueOnce(new NetworkError('search denied', 403));
+    const [response] = await run(
+      input(
+        34,
+        {
+          type: 'identify',
+          userId: 'uid',
+          traits: { name: 'N', email: 'e@example.com', company: { id: 99, remove: true } },
+        },
+        { Config: { ...destination.Config, removeUsersFromOrganization: true } },
+      ),
+    );
+    expect(response.statusCode).toBe(299);
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('creates a group user after search 403 and uses legacy 400 when creation fails', async () => {
+    const event = input(35, {
+      type: 'group',
+      userId: 'uid',
+      groupId: 'org',
+      traits: { name: 'Org' },
+      context: { traits: { name: 'User', email: 'e@example.com' } },
+    });
+    request
+      .mockResolvedValueOnce({ organization: { id: 99 } })
+      .mockRejectedValueOnce(new NetworkError('search denied', 403))
+      .mockResolvedValueOnce({ user: { id: 22 } })
+      .mockResolvedValueOnce({ organization_memberships: [] });
+    const [response] = await run(event);
+    expect(response.statusCode).toBe(200);
+    expect(request).toHaveBeenNthCalledWith(
+      3,
+      'post',
+      'users/create_or_update.json',
+      expect.anything(),
+    );
+    request
+      .mockReset()
+      .mockResolvedValueOnce({ organization: { id: 99 } })
+      .mockResolvedValueOnce({ users: [] })
+      .mockRejectedValueOnce(new NetworkError('create denied', 403));
+    const [failed] = await run(event);
+    expect(failed.statusCode).toBe(400);
+    expect(failed.error).toBe("Couldn't find user: User");
+  });
+
+  it('uses legacy 400 when group search fails without create-user traits', async () => {
+    request
+      .mockResolvedValueOnce({ organization: { id: 99 } })
+      .mockRejectedValueOnce(new NetworkError('search denied', 403));
+    const [response] = await run(
+      input(38, {
+        type: 'group',
+        userId: 'uid',
+        traits: { name: 'Org' },
+        context: { traits: { email: 'e@example.com' } },
+      }),
+    );
+    expect(response.statusCode).toBe(400);
+    expect(response.error).toBe('User not found');
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it('uses legacy 400 when a group user create returns 2xx without an id', async () => {
+    request
+      .mockResolvedValueOnce({ organization: { id: 99 } })
+      .mockResolvedValueOnce({ users: [] })
+      .mockResolvedValueOnce({ user: {} });
+    const [response] = await run(
+      input(39, {
+        type: 'group',
+        userId: 'uid',
+        traits: { name: 'Org' },
+        context: { traits: { name: 'User', email: 'e@example.com' } },
+      }),
+    );
+    expect(response.statusCode).toBe(400);
+    expect(response.error).toBe("Couldn't find user: User");
+  });
+
+  it('delivers group membership after a failed or malformed membership lookup', async () => {
+    const event = input(36, {
+      type: 'group',
+      userId: 'uid',
+      groupId: 'org',
+      traits: { name: 'Org' },
+      context: { traits: { email: 'e@example.com' } },
+    });
+    for (const last of [
+      new NetworkError('denied', 403),
+      { organization_memberships: 'bad' },
+      { organization_memberships: [null] },
+    ]) {
+      request
+        .mockReset()
+        .mockResolvedValueOnce({ organization: { id: 99 } })
+        .mockResolvedValueOnce({ users: [{ id: 22 }] });
+      if (last instanceof Error) request.mockRejectedValueOnce(last);
+      else request.mockResolvedValueOnce(last);
+      const [response] = await run(event);
+      expect(response.statusCode).toBe(200);
+      expect((response.batchedRequest as any).endpoint).toBe(
+        `${baseUrl}organization_memberships.json`,
+      );
+    }
+  });
+
+  it('maps a successful organization upsert without an id to legacy 400', async () => {
+    request.mockResolvedValueOnce({ organization: {} }).mockResolvedValueOnce({ users: [] });
+    const [response] = await run(
+      input(37, {
+        type: 'group',
+        userId: 'uid',
+        traits: { name: 'Org' },
+        context: { traits: { email: 'e@example.com' } },
+      }),
+    );
+    expect(response.statusCode).toBe(400);
+    expect(response.error).toBe(
+      "Couldn't create user membership for user having external id uid as Organization Org wasn't created",
+    );
   });
 });

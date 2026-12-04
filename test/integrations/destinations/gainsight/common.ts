@@ -199,6 +199,14 @@ export const groupRouterInput = (name: string, accessKey: string) => ({
   metadata: { jobId: 1, userId: 'group-user' },
 });
 
+// The error carries only errorCode, errorDesc and requestId, never the rest of the body.
+const errorDetails = (response: unknown) => {
+  if (!response) return response;
+  const { errorCode, errorDesc, requestId } =
+    typeof response === 'object' ? (response as Record<string, unknown>) : {};
+  return { errorCode, errorDesc, requestId };
+};
+
 export const groupError = (
   action: string,
   response: unknown,
@@ -210,7 +218,7 @@ export const groupError = (
     message: response
       ? `failed to ${action} group: unexpected response`
       : `failed to ${action} group`,
-    destinationResponse: { response: response || '', status: 200 },
+    destinationResponse: { response: errorDetails(response) || '', status: 200 },
   }),
   statTags: {
     destType: 'GAINSIGHT',

@@ -43,10 +43,14 @@ const getRecordsOrThrow = ({ response, status }, action, requireGsid = false) =>
     Array.isArray(records) &&
     (!requireGsid || Boolean(records[0]?.Gsid));
   if (!isValid) {
+    // Attach only what identifies the failure; the rest of the body (data, message) can carry
+    // company records or field values.
+    const { errorCode, errorDesc, requestId } =
+      response && typeof response === 'object' ? response : {};
     throwNetworkError(
       `failed to ${action} group: unexpected response`,
-      RETRYABLE_ERROR_STATUS.get(response?.errorCode) ?? 400,
-      { response, status },
+      RETRYABLE_ERROR_STATUS.get(errorCode) ?? 400,
+      { response: { errorCode, errorDesc, requestId }, status },
     );
   }
   return records;

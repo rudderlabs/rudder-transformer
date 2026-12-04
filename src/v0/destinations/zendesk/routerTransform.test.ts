@@ -500,6 +500,33 @@ describe('Zendesk framework router', () => {
     expect(request).toHaveBeenNthCalledWith(2, 'get', 'users/search.json?query=e%40example.com');
   });
 
+  it('removes the membership after an upsert without an id', async () => {
+    request
+      .mockResolvedValueOnce({ user: {} })
+      .mockResolvedValueOnce({ users: [{ id: 77 }] })
+      .mockResolvedValueOnce({ organization_memberships: [{ id: 5, organization_id: 99 }] })
+      .mockResolvedValueOnce({});
+    const [response] = await run(
+      input(
+        50,
+        {
+          type: 'identify',
+          userId: 'uid',
+          traits: { name: 'N', email: 'e@example.com', company: { id: 99, remove: true } },
+        },
+        { Config: { ...destination.Config, removeUsersFromOrganization: true } },
+      ),
+    );
+
+    expect(response.statusCode).toBe(299);
+    expect(request).toHaveBeenNthCalledWith(
+      4,
+      'delete',
+      'users/77/organization_memberships/5.json',
+    );
+    expect(request).toHaveBeenCalledTimes(4);
+  });
+
   it('skips identity updates when the identity GET fails', async () => {
     request
       .mockResolvedValueOnce({ user: { id: 22 } })
@@ -822,6 +849,32 @@ describe('Zendesk framework router', () => {
       error: 'UserId is a mandatory field for Track',
     });
     expect(request).not.toHaveBeenCalled();
+  });
+
+  it('uses the track error for a capitalized Track when user creation fails', async () => {
+    request
+      .mockResolvedValueOnce({ users: [] })
+      .mockRejectedValueOnce(new NetworkError('create denied', 403));
+    const [response] = await run(
+      input(51, {
+        type: 'Track',
+        userId: 'uid',
+        event: 'Bought',
+        traits: { name: 'N', email: 'e@example.com' },
+      }),
+    );
+
+    expect(response).toMatchObject({
+      statusCode: 400,
+      error: "Failed to fetch user with email: e@example.com due to Couldn't find user: N",
+    });
+    expect(request).toHaveBeenNthCalledWith(
+      2,
+      'post',
+      'users/create_or_update.json',
+      expect.anything(),
+    );
+    expect(request).toHaveBeenCalledTimes(2);
   });
 
   it('reports missing group user ID before missing traits', async () => {

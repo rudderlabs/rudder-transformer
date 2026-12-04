@@ -285,12 +285,9 @@ describe('constructProfile null custom properties', () => {
     '$name retains only the intended changes',
     ({ flattenProperties, unsetNulls, properties, unset }) => {
       expect(
-        constructProfile(
-          message,
-          { Config: { ...destination.Config, flattenProperties } },
-          true,
-          unsetNulls,
-        ),
+        constructProfile(message, { Config: { ...destination.Config, flattenProperties } }, true, {
+          unsetNullCustomProperties: unsetNulls,
+        }),
       ).toEqual({
         data: {
           type: 'profile',
@@ -318,7 +315,7 @@ describe('constructProfile null custom properties', () => {
         },
         destination,
         true,
-        true,
+        { unsetNullCustomProperties: true },
       ),
     ).toEqual({
       data: {
@@ -350,7 +347,7 @@ describe('constructProfile null custom properties', () => {
         },
         { Config: { enforceEmailAsPrimary: true, flattenProperties: false } },
         true,
-        true,
+        { unsetNullCustomProperties: true },
       ),
     ).toEqual({
       data: {

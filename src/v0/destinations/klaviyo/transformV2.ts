@@ -42,15 +42,14 @@ const identifyRequestHandler = (message, category, destination) => {
   const { listId } = destination.Config;
   let traitsInfo = getFieldValueFromMessage(message, 'traits');
   const mappedToDestination = get(message, MappedToDestinationKey);
-  const isRetl =
-    mappedToDestination != null && GENERIC_TRUE_VALUES.includes(mappedToDestination.toString());
+  const isRetl = GENERIC_TRUE_VALUES.includes(String(mappedToDestination));
   if (isRetl) {
     addExternalIdToTraits(message);
     adduserIdFromExternalId(message);
     traitsInfo = addSubscribeFlagToTraits(traitsInfo);
   }
   const payload = removeUndefinedAndNullValues(
-    constructProfile(message, destination, true, isRetl),
+    constructProfile(message, destination, true, { unsetNullCustomProperties: isRetl }),
   );
   const response: { profile: unknown; subscription?: unknown } = { profile: payload };
   // check if user wants to subscribe/unsubscribe profile or do nothing and listId is present or not

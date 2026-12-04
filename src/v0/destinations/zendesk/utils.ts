@@ -19,7 +19,13 @@ import {
 } from '../../util';
 import logger from '../../../logger';
 import { BASE_PATH, MAX_FIELD_LIST_PAGES, baseUrlFor, getMarketplaceHeaders } from './constants';
-import type { ZendeskInput, ZendeskMessage } from './types';
+import type {
+  ZendeskInput,
+  ZendeskMessage,
+  ZendeskRecord,
+  ZendeskResponse,
+  ZendeskUser,
+} from './types';
 import { ZendeskTransportError } from './transportError';
 
 const ZENDESK_INVALID_TOKEN = 'invalid_token';
@@ -30,13 +36,30 @@ export const isInvalidOAuthToken = (body: unknown): boolean =>
   'error' in body &&
   body.error === ZENDESK_INVALID_TOKEN;
 
+export const isRecord = (value: unknown): value is ZendeskRecord =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+export const recordOf = (value: unknown): ZendeskResponse => (isRecord(value) ? value : {});
+
+export const fieldsOf = (value: unknown): ZendeskRecord => {
+  if (isRecord(value)) return value;
+  if (typeof value === 'string' || Array.isArray(value))
+    return Object.fromEntries(Object.entries(value));
+  return {};
+};
+
+export const userOf = (response: unknown): ZendeskUser | undefined => {
+  const { user } = recordOf(response);
+  return isRecord(user) ? user : undefined;
+};
+
 export type ZendeskClient = {
   baseUrl: string;
   headers: Record<string, string>;
   destinationId: string;
   subdomain: string;
   accountId?: string;
-  request: (method: string, path: string, body?: Record<string, unknown>) => Promise<any>;
+  request: (method: string, path: string, body?: Record<string, unknown>) => Promise<unknown>;
 };
 
 export const isPermanentZendeskError = (error: unknown): error is NetworkError =>
@@ -48,7 +71,11 @@ export const isPermanentZendeskError = (error: unknown): error is NetworkError =
 export const createClient = (input: ZendeskInput): ZendeskClient => {
   const { Config, ID, version, deliveryAccount } = input.destination;
   const oauth = getDestinationVersion(version) >= 2;
-  const subdomain = (oauth ? deliveryAccount?.options?.subdomain : Config.domain)!;
+  const subdomain = oauth ? deliveryAccount?.options?.subdomain : Config.domain;
+  if (!subdomain)
+    throw new ConfigurationError(
+      oauth ? 'Zendesk v2 requires a valid OAuth account subdomain' : 'Invalid Zendesk subdomain',
+    );
   const token = input.metadata?.secret?.accessToken;
   const headers = {
     'Content-Type': 'application/json',
@@ -89,13 +116,9 @@ export const createClient = (input: ZendeskInput): ZendeskClient => {
       }
       if (isHttpStatusThrottled(status)) throw new ThrottledError(reason);
       if (isHttpStatusRetryable(status)) {
-        const raw = httpResponse as unknown as
-          | {
-              success: boolean;
-              response?: { response?: unknown };
-            }
-          | undefined;
-        if (raw && !raw.success && !raw.response?.response)
+        const raw: unknown = httpResponse;
+        const envelope = recordOf(raw);
+        if (envelope.success === false && !recordOf(envelope.response).response)
           throw new ZendeskTransportError(reason, status);
         throw new RetryableError(reason, status);
       }
@@ -132,8 +155,8 @@ export const paginate = async (
   client: ZendeskClient,
   path: string,
   key: string,
-): Promise<Record<string, any>[]> => {
-  const items: Record<string, any>[] = [];
+): Promise<unknown[]> => {
+  const items: unknown[] = [];
   const seen = new Set<string>();
   let next: string | null = `${client.baseUrl}${path}`;
   while (next) {
@@ -150,7 +173,7 @@ export const paginate = async (
     }
     seen.add(pageUrl);
     // eslint-disable-next-line no-await-in-loop -- pages depend on the previous next_page
-    const page = await client.request('get', pageUrl);
+    const page = recordOf(await client.request('get', pageUrl));
     if (
       !Array.isArray(page?.[key]) ||
       !(
@@ -162,25 +185,28 @@ export const paginate = async (
       throw new InvalidZendeskPageError(`Malformed Zendesk ${key} response`, 500);
     }
     items.push(...page[key]);
-    next = page.next_page ?? null;
+    next = typeof page.next_page === 'string' ? page.next_page : null;
   }
   return items;
 };
 
 export const findMembership = async (
   client: ZendeskClient,
-  userId: string | number,
-  organizationId: string | number,
-): Promise<Record<string, any> | undefined> => {
+  userId: unknown,
+  organizationId: unknown,
+): Promise<ZendeskRecord | undefined> => {
   const memberships = await paginate(
     client,
     `users/${userId}/organization_memberships.json`,
     'organization_memberships',
   );
-  if (memberships.some((item) => !item || typeof item !== 'object')) {
+  if (memberships.some((item) => !isRecord(item))) {
     throw new InvalidZendeskPageError('Malformed Zendesk organization_memberships response', 500);
   }
-  return memberships.find((item) => String(item.organization_id) === String(organizationId));
+  const membership = memberships.find(
+    (item) => isRecord(item) && String(item.organization_id) === String(organizationId),
+  );
+  return isRecord(membership) ? membership : undefined;
 };
 
 export const makeDeliveryRequest = (
@@ -197,6 +223,8 @@ export const makeDeliveryRequest = (
 
 export const getSourceName = (config: ZendeskInput['destination']['Config']): string => {
   const { sourceName } = config;
+  if (sourceName != null && typeof sourceName !== 'string')
+    throw new TypeError('sourceName?.trim is not a function');
   if (sourceName?.trim()?.toLowerCase() === 'zendesk') {
     throw new ConfigurationError('Invalid source name. The source name `zendesk` is not allowed.');
   }
@@ -211,9 +239,9 @@ export const requireUserId = (message: ZendeskMessage): string | number => {
 
 export const getTrackUser = (
   message: ZendeskMessage,
-): { userId: string | number; email: unknown; traits: Record<string, any> } => {
+): { userId: string | number; email: unknown; traits: ZendeskRecord } => {
   const userId = requireUserId(message);
-  const traits = getFieldValueFromMessage(message, 'traits') || {};
+  const traits = fieldsOf(getFieldValueFromMessage(message, 'traits'));
   const { email } = traits;
   if (!email) {
     throw new InstrumentationError('email not found in traits.');
@@ -221,22 +249,27 @@ export const getTrackUser = (
   return { userId, email, traits };
 };
 
-export const findUser = async (client: ZendeskClient, email?: unknown): Promise<any> => {
+export const findUser = async (
+  client: ZendeskClient,
+  email?: unknown,
+): Promise<ZendeskUser | undefined> => {
   if (!email) return undefined;
   const result = await client.request(
     'get',
     `users/search.json?query=${encodeURIComponent(String(email))}`,
   );
-  return result?.count === 0 ? undefined : result?.users?.[0];
+  const response = recordOf(result);
+  const first = Array.isArray(response.users) ? response.users[0] : undefined;
+  return response.count === 0 || !isRecord(first) ? undefined : first;
 };
 
 export const createUser = async (
   client: ZendeskClient,
   message: ZendeskMessage,
   config: ZendeskInput['destination']['Config'],
-  traits: Record<string, any>,
-): Promise<any> => {
-  let response;
+  traits: ZendeskRecord,
+): Promise<ZendeskUser> => {
+  let response: unknown;
   try {
     response = await client.request('post', 'users/create_or_update.json', {
       user: {
@@ -249,7 +282,8 @@ export const createUser = async (
   } catch (error) {
     if (!isPermanentZendeskError(error)) throw error;
   }
-  if (!response?.user?.id) {
+  const user = userOf(response);
+  if (!user?.id) {
     if (message.type === 'track') {
       throw new NetworkError(
         `Failed to fetch user with email: ${traits.email} due to Couldn't find user: ${traits.name}`,
@@ -258,5 +292,5 @@ export const createUser = async (
     }
     throw new NetworkInstrumentationError(`Couldn't find user: ${traits.name}`);
   }
-  return response.user;
+  return user;
 };

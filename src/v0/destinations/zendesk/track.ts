@@ -6,6 +6,7 @@ import {
   getTrackUser,
   isPermanentZendeskError,
   makeDeliveryRequest,
+  recordOf,
   type ZendeskClient,
 } from './utils';
 import type { ZendeskInput, ZendeskMessage } from './types';
@@ -21,7 +22,7 @@ export const track = async (
     foundUser = await findUser(client, email);
   } catch (error) {
     if (!isPermanentZendeskError(error)) throw error;
-    const response = error.destinationResponse as unknown as { error?: string } | undefined;
+    const response = recordOf(error.destinationResponse);
     throw new NetworkError(
       `Failed to fetch user with email: ${email} due to ${response?.error}`,
       error.status,

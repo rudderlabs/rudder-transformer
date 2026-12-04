@@ -54,6 +54,24 @@ const run = (...events: RouterTransformationRequestData[]) =>
   processDestinationIntegration(events, Integration, {});
 
 describe('Zendesk framework router', () => {
+  it('keeps the legacy track request when event is absent and sourceName is null', async () => {
+    request.mockResolvedValueOnce({ users: [{ id: 22 }] });
+    const event = input(
+      47,
+      { type: 'track', userId: 'uid', context: { traits: { email: 'n@example.com' } } },
+      { Config: { ...destination.Config, sourceName: null } },
+    );
+    event.metadata.secret = null;
+
+    const [response] = await run(event);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.batchedRequest).toMatchObject({
+      body: { JSON: { event: { source: 'Rudder' }, profile: { source: 'Rudder' } } },
+    });
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
   it('completes identify writes at transform time and emits exactly one request-free 299', async () => {
     (ensureFields as jest.Mock).mockResolvedValueOnce(new Set(['custom']));
     request.mockResolvedValueOnce({ user: { id: 123 } });

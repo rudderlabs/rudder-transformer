@@ -3,8 +3,17 @@ import logger from '../../../logger';
 import { constructPayload, getFieldValueFromMessage, setValueForUntrustedPath } from '../../util';
 import { MAPPINGS, USER_FIELDS } from './constants';
 import { ensureFields } from './lookup';
-import { findUser, isPermanentZendeskError, requireUserId, type ZendeskClient } from './utils';
-import type { ZendeskInput, ZendeskMessage } from './types';
+import {
+  fieldsOf,
+  findUser,
+  isPermanentZendeskError,
+  isRecord,
+  recordOf,
+  requireUserId,
+  userOf,
+  type ZendeskClient,
+} from './utils';
+import type { ZendeskIdentity, ZendeskInput, ZendeskMessage } from './types';
 
 export const identify = async (
   client: ZendeskClient,
@@ -12,18 +21,19 @@ export const identify = async (
   config: ZendeskInput['destination']['Config'],
 ): Promise<{ alreadyDelivered: true }> => {
   requireUserId(message);
-  const traits = getFieldValueFromMessage(message, 'traits') || {};
+  const traits = fieldsOf(getFieldValueFromMessage(message, 'traits'));
   const acceptedFields = await ensureFields(client, USER_FIELDS, traits);
-  const payload = constructPayload(traits, MAPPINGS.identify) as Record<string, any>;
-  payload.user ??= {};
+  const payload = recordOf(constructPayload(traits, MAPPINGS.identify));
+  const user = recordOf(payload.user);
+  payload.user = user;
   const externalId = traits.userId || traits.id || message.userId;
-  payload.user.external_id = externalId;
+  user.external_id = externalId;
   setValueForUntrustedPath(payload, 'user.user_fields.id', externalId);
   acceptedFields.forEach((field) => {
     setValueForUntrustedPath(payload, `user.user_fields.${field}`, traits[field]);
   });
-  if (config.createUsersAsVerified) payload.user.verified = true;
-  let response;
+  if (config.createUsersAsVerified) user.verified = true;
+  let response: unknown;
   try {
     response = await client.request('post', 'users/create_or_update.json', payload);
   } catch (error) {
@@ -35,7 +45,7 @@ export const identify = async (
       error.destinationResponse,
     );
   }
-  const userId = response?.user?.id;
+  const userId = userOf(response)?.id;
   if (!userId) {
     logger.warn('Zendesk user upsert returned no user ID; skipping identity update', {
       destinationId: client.destinationId,
@@ -43,7 +53,7 @@ export const identify = async (
   }
 
   if (userId && config.searchByExternalId && traits.email) {
-    let identities;
+    let identities: unknown;
     try {
       identities = await client.request('get', `users/${userId}/identities`);
     } catch (error) {
@@ -53,13 +63,14 @@ export const identify = async (
         error: error instanceof Error ? error.message : String(error),
       });
     }
-    const entries = Array.isArray(identities?.identities) ? identities.identities : [];
+    const rawEntries = recordOf(identities).identities;
+    const entries: ZendeskIdentity[] = Array.isArray(rawEntries) ? rawEntries.filter(isRecord) : [];
     const duplicate = entries.find(
-      (identity: any) =>
+      (identity) =>
         identity.type === 'email' && identity.value === traits.email && !identity.primary,
     );
     const primary = entries.find(
-      (identity: any) =>
+      (identity) =>
         identity.type === 'email' && identity.value !== traits.email && identity.primary,
     );
     if (duplicate?.id) {
@@ -96,18 +107,20 @@ export const identify = async (
     }
   }
 
-  if (config.removeUsersFromOrganization && traits.company?.remove && traits.company.id) {
+  const company = isRecord(traits.company) ? traits.company : undefined;
+  if (config.removeUsersFromOrganization && company?.remove && company.id) {
     const email = traits.email || traits.primaryEmail;
     if (email) {
       try {
         const foundUser = await findUser(client, email);
         if (foundUser?.id) {
-          const memberships = await client.request(
-            'get',
-            `users/${foundUser.id}/organization_memberships.json`,
+          const memberships = recordOf(
+            await client.request('get', `users/${foundUser.id}/organization_memberships.json`),
           );
-          const first = memberships?.organization_memberships?.[0];
-          if (first?.organization_id === traits.company.id) {
+          const first = Array.isArray(memberships.organization_memberships)
+            ? memberships.organization_memberships[0]
+            : undefined;
+          if (isRecord(first) && first.organization_id === company.id) {
             await client.request(
               'delete',
               `users/${foundUser.id}/organization_memberships/${first.id}.json`,

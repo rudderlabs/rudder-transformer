@@ -1,12 +1,16 @@
+import { NetworkError } from '@rudderstack/integrations-lib';
 import logger from '../../../logger';
 import Cache from '../../util/cache';
 import { FIELD_DEFAULTS, ORGANIZATION_FIELDS, USER_FIELDS } from './constants';
 import {
   InvalidZendeskPageError,
   isPermanentZendeskError,
+  isRecord,
   paginate,
+  recordOf,
   type ZendeskClient,
 } from './utils';
+import type { ZendeskRecord } from './types';
 
 const CUSTOM_FIELD_KEY = /^(?!\d+$)\w+$/;
 export const fieldKeysCache = new Cache('ZENDESK_FIELD_KEYS', 3600);
@@ -19,7 +23,10 @@ const fetchFieldKeys = async (
     const fields = await paginate(client, `${type}.json`, type);
     return new Set([
       ...FIELD_DEFAULTS[type],
-      ...fields.filter((field) => typeof field?.key === 'string').map((field) => field.key),
+      ...fields
+        .filter(isRecord)
+        .map((field) => field.key)
+        .filter((field): field is string => typeof field === 'string'),
     ]);
   } catch (error) {
     if (!(error instanceof InvalidZendeskPageError) && !isPermanentZendeskError(error)) throw error;
@@ -35,7 +42,7 @@ const fetchFieldKeys = async (
 export const ensureFields = async (
   client: ZendeskClient,
   type: typeof USER_FIELDS | typeof ORGANIZATION_FIELDS,
-  traits: Record<string, any>,
+  traits: ZendeskRecord,
 ): Promise<Set<string>> => {
   const key = JSON.stringify([client.destinationId, client.subdomain, client.accountId, type]);
   const keys: Set<string> | undefined = await fieldKeysCache.get(key, () =>
@@ -57,17 +64,19 @@ export const ensureFields = async (
           keys.add(field);
           fieldKeysCache.set(key, keys);
         } catch (error) {
-          const { status, destinationResponse } = error as {
-            status?: number;
-            destinationResponse?: { errors?: { field?: string; description?: string }[] };
-          };
+          const status = error instanceof NetworkError ? error.status : undefined;
+          const destinationResponse =
+            error instanceof NetworkError ? recordOf(error.destinationResponse) : {};
           const duplicate =
             Array.isArray(destinationResponse?.errors) &&
-            destinationResponse.errors.some(
-              (item) =>
+            destinationResponse.errors.some((item: unknown) => {
+              if (!isRecord(item)) return false;
+              return (
                 item.field === 'key' &&
-                item.description?.toLowerCase().includes('already been taken'),
-            );
+                typeof item.description === 'string' &&
+                item.description.toLowerCase().includes('already been taken')
+              );
+            });
           if (status === 422 && duplicate) {
             keys.add(field);
             fieldKeysCache.set(key, keys);

@@ -5,7 +5,7 @@ import { OAUTH_ACCOUNT_DEFINITION } from './constants';
 const V1_SUBDOMAIN_PATTERN = /^[\da-z](?:[\da-z-]*[\da-z])?$/i;
 const OAUTH_SUBDOMAIN_PATTERN = /^[\dA-Za-z](?:[\dA-Za-z-]{0,61}[\dA-Za-z])?$/;
 const id = z.union([z.string(), z.number(), z.null()]).optional();
-const legacyValue = z.any().optional();
+const legacyValue = z.unknown().optional();
 const legacyFlag = z.union([z.boolean(), z.string(), z.null()]).optional();
 
 const config = z
@@ -18,7 +18,6 @@ const config = z
     sendGroupCallsWithoutUserId: legacyFlag,
     removeUsersFromOrganization: legacyFlag,
     searchByExternalId: legacyFlag,
-    sourceName: z.string().optional(),
   })
   .passthrough();
 
@@ -27,10 +26,8 @@ const message = z
     type: z.string().optional(),
     userId: id,
     groupId: id,
-    event: z.union([z.string(), z.number()]).optional(),
     properties: legacyValue,
     traits: legacyValue,
-    context: z.object({ traits: legacyValue }).passthrough().optional(),
   })
   .passthrough();
 
@@ -56,7 +53,7 @@ export const zendeskInputSchema = z
       .object({
         jobId: z.number().optional(),
         destinationId: z.string().optional(),
-        secret: z.object({ accessToken: z.string().optional() }).passthrough().optional(),
+        secret: z.object({ accessToken: z.string().optional() }).passthrough().nullish(),
       })
       .passthrough()
       .optional(),
@@ -102,3 +99,21 @@ export const zendeskInputSchema = z
 
 export type ZendeskInput = z.infer<typeof zendeskInputSchema>;
 export type ZendeskMessage = ZendeskInput['message'];
+
+export type ZendeskRecord = Record<string, unknown>;
+export type ZendeskUser = ZendeskRecord & { id?: unknown; email?: unknown };
+export type ZendeskIdentity = ZendeskRecord & {
+  id?: unknown;
+  type?: unknown;
+  value?: unknown;
+  primary?: unknown;
+};
+export type ZendeskResponse = ZendeskRecord & {
+  user?: unknown;
+  organization?: unknown;
+  users?: unknown;
+  identities?: unknown;
+  organization_memberships?: unknown;
+  count?: unknown;
+  next_page?: unknown;
+};

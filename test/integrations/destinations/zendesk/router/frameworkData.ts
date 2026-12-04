@@ -51,7 +51,7 @@ const message = {
   type: 'track',
   userId: 'abcd-124',
 };
-const metadataV1 = { jobId: 101, userId: 'u1', destinationId, workspaceId };
+const metadataV1 = { jobId: 101, userId: 'u1', destinationId, workspaceId, secret: null };
 const metadataV2 = { ...metadataV1, jobId: 102, secret: { accessToken: oauthToken } };
 const messageV2 = {
   ...message,
@@ -312,6 +312,78 @@ export const frameworkData = [
           module: 'destination',
         },
       },
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-framework-v1-null-optional-identify',
+    description: 'Enrolled v1 identify accepts null secret, event, context, and source name',
+    mockFns: mockIdentify,
+    inputs: [
+      {
+        message: {
+          type: 'identify',
+          userId: 'abcd-124',
+          traits: { name: 'N', email: 'n@example.com' },
+          event: null,
+          context: null,
+        },
+        metadata: metadataV1,
+        destination: { ...destinationV1, Config: { ...destinationV1.Config, sourceName: null } },
+      },
+    ],
+    output: [
+      response(
+        { ...destinationV1, Config: { ...destinationV1.Config, sourceName: null } },
+        metadataV1,
+      ),
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-framework-v1-null-optional-group',
+    description: 'Enrolled v1 org-only group accepts null secret, event, context, and source name',
+    mockFns: mockFields('organization_fields'),
+    inputs: [
+      {
+        message: {
+          type: 'group',
+          userId: null,
+          groupId: 'group-124',
+          traits: { name: 'Org' },
+          event: null,
+          context: null,
+        },
+        metadata: metadataV1,
+        destination: {
+          ...destinationV1,
+          Config: { ...destinationV1.Config, sourceName: null, sendGroupCallsWithoutUserId: true },
+        },
+      },
+    ],
+    output: [
+      response(
+        {
+          ...destinationV1,
+          Config: { ...destinationV1.Config, sourceName: null, sendGroupCallsWithoutUserId: true },
+        },
+        metadataV1,
+        {
+          ...expectedRequest({ authorization: authHeader1, email: 'example124@email.com' }),
+          endpoint: 'https://rudderlabshelp.zendesk.com/api/v2/organizations/create_or_update.json',
+          endpointPath: '/organizations/create_or_update.json',
+          body: {
+            JSON: {
+              organization: {
+                name: 'Org',
+                external_id: 'group-124',
+                organization_fields: { id: 'group-124' },
+              },
+            },
+            XML: {},
+            JSON_ARRAY: {},
+            FORM: {},
+          },
+        },
+      ),
     ],
   }),
 ];

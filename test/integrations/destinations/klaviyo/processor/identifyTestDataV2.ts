@@ -134,6 +134,68 @@ const unsubscribeEndpoint = 'https://a.klaviyo.com/api/profile-subscription-bulk
 
 export const identifyData: ProcessorTestData[] = [
   {
+    id: 'klaviyo-processor-v2-retl-null-unsets',
+    name: 'klaviyo',
+    description: 'Mapped identify clears null custom properties on profile-import',
+    scenario: 'Business',
+    successCriteria: 'Full v2 profile-import request has unset metadata for the null custom field',
+    feature: 'processor',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: [
+          {
+            destination,
+            metadata: generateMetadata(1),
+            message: {
+              type: 'identify',
+              userId: 'retl-user',
+              traits: {
+                email: 'retl@example.com',
+                firstName: null,
+                most_common_store_all_time: null,
+                active: false,
+                visits: 0,
+              },
+              context: { mappedToDestination: 'true' },
+            },
+          },
+        ],
+        method: 'POST',
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: [
+          {
+            output: transformResultBuilder({
+              method: 'POST',
+              endpoint: userProfileCommonEndpoint,
+              endpointPath: '/api/profile-import',
+              headers: commonOutputHeaders,
+              userId: '',
+              JSON: {
+                data: {
+                  type: 'profile',
+                  attributes: {
+                    external_id: 'retl-user',
+                    email: 'retl@example.com',
+                    properties: { active: false, visits: 0 },
+                  },
+                  meta: { patch_properties: { unset: ['most_common_store_all_time'] } },
+                },
+              },
+            }),
+            statusCode: 200,
+            metadata: generateMetadata(1),
+          },
+        ],
+      },
+    },
+  },
+  {
     id: 'klaviyo-identify-150624-test-1',
     name: 'klaviyo',
     description:

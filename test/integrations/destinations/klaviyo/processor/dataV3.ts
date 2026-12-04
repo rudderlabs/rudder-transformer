@@ -103,6 +103,62 @@ const identifyListRelations = {
 
 export const dataV3: ProcessorTestData[] = [
   {
+    id: 'klaviyo-processor-v3-retl-null-unsets',
+    name: 'klaviyo',
+    description: 'v3 mapped identify clears a null custom property on profile-import',
+    scenario: 'Business',
+    successCriteria: 'Full v3 profile-import request has unset metadata for the null custom field',
+    feature: 'processor',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: [
+          {
+            destination,
+            metadata: generateMetadata(1),
+            message: {
+              type: 'identify',
+              userId: 'v3-user',
+              traits: { email: 'v3@example.com', firstName: null, store: null, active: false },
+              context: { mappedToDestination: true },
+            },
+          },
+        ],
+        method: 'POST',
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: [
+          {
+            output: transformResultBuilder({
+              method: 'POST',
+              endpoint: profileImportEndpoint,
+              endpointPath: '/api/profile-import',
+              headers,
+              userId: '',
+              JSON: {
+                data: {
+                  type: 'profile',
+                  attributes: {
+                    external_id: 'v3-user',
+                    email: 'v3@example.com',
+                    properties: { active: false },
+                  },
+                  meta: { patch_properties: { unset: ['store'] } },
+                },
+              },
+            }),
+            statusCode: 200,
+            metadata: generateMetadata(1),
+          },
+        ],
+      },
+    },
+  },
+  {
     id: 'klaviyo-group-v3-test-1',
     name: 'klaviyo',
     description:

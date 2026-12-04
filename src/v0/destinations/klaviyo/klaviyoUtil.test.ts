@@ -1,5 +1,6 @@
 import {
   addSubscribeFlagToTraits,
+  constructProfile,
   getProfileMetadataAndMetadataFields,
   subscribeOrUnsubscribeUserToListV2,
 } from './util';
@@ -225,6 +226,139 @@ describe('getProfileMetadataAndMetadataFields', () => {
 
     result = getProfileMetadataAndMetadataFields(undefined);
     expect(result).toEqual({ meta: { patch_properties: {} }, metadataFields: [] });
+  });
+});
+
+describe('constructProfile null custom properties', () => {
+  const destination = { Config: { enforceEmailAsPrimary: false, flattenProperties: false } };
+  const message = {
+    type: 'identify',
+    userId: 'user-1',
+    traits: {
+      email: 'user@example.com',
+      first_name: null,
+      phone: null,
+      external_id: null,
+      _id: null,
+      most_common_store_all_time: null,
+      loyalty: null,
+      active: false,
+      visits: 0,
+      nested: { store: null, region: 'East' },
+    },
+    context: { traits: { loyalty: 'gold', most_common_store_all_time: null } },
+  };
+
+  it.each([
+    {
+      name: 'rETL identify with unflattened properties',
+      flattenProperties: false,
+      unsetNulls: true,
+      properties: {
+        active: false,
+        visits: 0,
+        loyalty: 'gold',
+        nested: { store: null, region: 'East' },
+      },
+      unset: ['most_common_store_all_time'],
+    },
+    {
+      name: 'rETL identify with flattened properties',
+      flattenProperties: true,
+      unsetNulls: true,
+      properties: { active: false, visits: 0, loyalty: 'gold', 'nested.region': 'East' },
+      unset: ['most_common_store_all_time', 'nested.store'],
+    },
+    {
+      name: 'event-stream identify',
+      flattenProperties: false,
+      unsetNulls: false,
+      properties: {
+        active: false,
+        visits: 0,
+        loyalty: 'gold',
+        nested: { store: null, region: 'East' },
+      },
+      unset: undefined,
+    },
+  ])(
+    '$name retains only the intended changes',
+    ({ flattenProperties, unsetNulls, properties, unset }) => {
+      expect(
+        constructProfile(
+          message,
+          { Config: { ...destination.Config, flattenProperties } },
+          true,
+          unsetNulls,
+        ),
+      ).toEqual({
+        data: {
+          type: 'profile',
+          attributes: { external_id: 'user-1', email: 'user@example.com', properties },
+          meta: { patch_properties: unset ? { unset } : {} },
+        },
+      });
+    },
+  );
+
+  it('merges nulls with explicit unsets without losing append or unappend', () => {
+    expect(
+      constructProfile(
+        {
+          ...message,
+          context: { traits: { most_common_store_all_time: null } },
+          integrations: {
+            Klaviyo: {
+              fieldsToUnset: ['loyalty', 'most_common_store_all_time'],
+              fieldsToAppend: ['appendList'],
+              fieldsToUnappend: ['unappendList'],
+            },
+          },
+          traits: { ...message.traits, appendList: 'new', unappendList: 'old' },
+        },
+        destination,
+        true,
+        true,
+      ),
+    ).toEqual({
+      data: {
+        type: 'profile',
+        attributes: {
+          external_id: 'user-1',
+          email: 'user@example.com',
+          properties: { active: false, visits: 0, nested: { store: null, region: 'East' } },
+        },
+        meta: {
+          patch_properties: {
+            unset: ['loyalty', 'most_common_store_all_time'],
+            append: { appendList: 'new' },
+            unappend: { unappendList: 'old' },
+          },
+        },
+      },
+    });
+  });
+
+  it('does not unset the synthetic _id when email is primary', () => {
+    expect(
+      constructProfile(
+        {
+          ...message,
+          userId: null,
+          traits: { email: 'user@example.com', _id: null, store: null },
+          context: {},
+        },
+        { Config: { enforceEmailAsPrimary: true, flattenProperties: false } },
+        true,
+        true,
+      ),
+    ).toEqual({
+      data: {
+        type: 'profile',
+        attributes: { email: 'user@example.com', properties: {} },
+        meta: { patch_properties: { unset: ['store'] } },
+      },
+    });
   });
 });
 

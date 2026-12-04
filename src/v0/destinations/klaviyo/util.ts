@@ -427,7 +427,12 @@ const getProfileMetadataAndMetadataFields = (message) => {
  * @returns profile object
  * https://developers.klaviyo.com/en/reference/create_or_update_profile
  */
-const constructProfile = (message, destination, isIdentifyCall) => {
+const constructProfile = (
+  message,
+  destination,
+  isIdentifyCall,
+  unsetNullCustomProperties = false,
+) => {
   const profileAttributes = constructPayload(
     message,
     MAPPING_CONFIG[CONFIG_CATEGORIES.PROFILEV2.name],
@@ -453,6 +458,19 @@ const constructProfile = (message, destination, isIdentifyCall) => {
   customPropertyPayload = flattenProperties
     ? flattenJson(customPropertyPayload, '.', 'normal', false)
     : customPropertyPayload;
+  if (unsetNullCustomProperties) {
+    // Only top-level custom keys (or flattened leaf keys) can be safely unset.
+    // A nested null in an unflattened object must not remove the entire parent.
+    const nullKeys = Object.keys(customPropertyPayload).filter(
+      (key) =>
+        customPropertyPayload[key] === null &&
+        !['id', '_id', 'external_id', 'anonymous_id', 'phone_number'].includes(key),
+    );
+    if (nullKeys.length > 0) {
+      const existingUnsets = (meta.patch_properties.unset as string[] | undefined) ?? [];
+      meta.patch_properties.unset = [...new Set([...existingUnsets, ...nullKeys])];
+    }
+  }
   if (enforceEmailAsPrimary) {
     delete profileAttributes.external_id; // so that multiple profiles are not found, one w.r.t email and one for external_id
     customPropertyPayload = {

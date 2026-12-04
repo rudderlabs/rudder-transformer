@@ -51,6 +51,7 @@ const DEFAULT_HEADERS = {
   'X-Zendesk-Marketplace-Organization-Id': ZENDESK_MARKETPLACE_ORG_ID,
   'X-Zendesk-Marketplace-App-Id': ZENDESK_MARKETPLACE_APP_ID,
 };
+
 module.exports = {
   getBaseEndpoint,
   ConfigCategory,

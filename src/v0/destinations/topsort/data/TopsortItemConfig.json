@@ -3,7 +3,7 @@
     "destKey": "position",
     "sourceKeys": ["properties.position", "position"],
     "metadata": {
-      "toInt": true
+      "type": "toInt"
     },
     "required": false
   },

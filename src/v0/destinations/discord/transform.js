@@ -13,9 +13,9 @@ const {
 } = require('../../util');
 const {
   stringifyJSON,
+  renderDefaultIdentify,
   getName,
   getWhiteListedTraits,
-  buildDefaultTraitTemplate,
 } = require('../slack/util');
 const { JSON_MIME_TYPE } = require('../../util/constant');
 
@@ -88,9 +88,12 @@ const processIdentify = (message, destination) => {
 
   const resultText = identifyTemplateConfig
     ? compileAndRenderUserTemplate(identifyTemplateConfig, templateInput, 'identifyTemplate')
-    : Handlebars.compile(
-        buildDefaultTraitTemplate(whiteTraitsList, identityTraits, defaultIdentifyTemplate),
-      )(templateInput);
+    : renderDefaultIdentify(
+        defaultIdentifyTemplate,
+        whiteTraitsList,
+        identityTraits,
+        templateInput,
+      );
   //  constructing embed message
   if (destination?.Config?.embedFlag) {
     const embedMessage = getEmbed(templateInput, destination, 'Identify');

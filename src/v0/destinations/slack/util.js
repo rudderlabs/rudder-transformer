@@ -1,5 +1,21 @@
 /* eslint-disable no-nested-ternary */
+const Handlebars = require('handlebars');
+const { isNil, mapValues } = require('lodash');
 const { getFieldValueFromMessage } = require('../../util');
+
+/**
+ * Converts a value to a string, or to its JSON when that conversion throws (an object without a
+ * usable toString/valueOf, e.g. a payload value like { "toString": "x" }).
+ * @param {*} value
+ * @returns {string}
+ */
+const toText = (value) => {
+  try {
+    return `${value}`;
+  } catch {
+    return JSON.stringify(value);
+  }
+};
 
 /**
  * get the name value from following heirarchy
@@ -52,22 +68,18 @@ const getWhiteListedTraits = (destination) => {
 };
 
 /**
- * Stringifying json for traits
- * Not using JSON.stringify() since we forst want to check for whiteListedTraits
+ * Formats selected traits and properties as key/value text.
  * @param {*} json input json to be stringified
- * @param {*} whiteListedTraits
- * @returns Stringified Json
+ * @param {string[]} [whiteListedTraits]
+ * @returns {string} key/value text
  */
 const stringifyJSON = (json, whiteListedTraits) => {
   let output = '';
   Object.keys(json).forEach((key) => {
-    if (whiteListedTraits && whiteListedTraits.length > 0) {
-      if (whiteListedTraits.includes(key)) {
-        output += `${key}: ${json[key]} `;
-      }
-    } else {
-      output += `${key}: ${json[key]} `;
+    if (whiteListedTraits?.length > 0 && !whiteListedTraits.includes(key)) {
+      return;
     }
+    output += `${key}: ${toText(json[key])} `;
   });
   return output;
 };
@@ -83,7 +95,7 @@ const buildDefaultTraitTemplate = (traitsList, traits, template) => {
     generatedStringFromTemplate += `${trait}: {{"${trait}"}} `;
   });
   // else with all traits
-  if (traitsList.length === 0 && !!traits) {
+  if (traitsList.length === 0) {
     Object.keys(traits).forEach((traitKey) => {
       generatedStringFromTemplate += `${traitKey}: {{"${traitKey}"}} `;
     });
@@ -91,9 +103,26 @@ const buildDefaultTraitTemplate = (traitsList, traits, template) => {
   return generatedStringFromTemplate;
 };
 
+/**
+ * Renders the default identify text. If rendering throws because a value can't be converted to a
+ * string, renders again with values converted by toText (null/undefined stay empty).
+ * @param {string} prefix
+ * @param {string[]} traitsList
+ * @param {*} traits
+ * @param {*} templateInput
+ */
+const renderDefaultIdentify = (prefix, traitsList, traits, templateInput) => {
+  const template = Handlebars.compile(buildDefaultTraitTemplate(traitsList, traits, prefix));
+  try {
+    return template(templateInput);
+  } catch {
+    return template(mapValues(templateInput, (value) => (isNil(value) ? value : toText(value))));
+  }
+};
+
 module.exports = {
   stringifyJSON,
+  renderDefaultIdentify,
   getName,
   getWhiteListedTraits,
-  buildDefaultTraitTemplate,
 };

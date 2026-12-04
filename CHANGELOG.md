@@ -2,6 +2,63 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.173.0](https://github.com/rudderlabs/rudder-transformer/compare/v1.172.2...v1.173.0) (2026-12-04)
+
+
+### Features
+
+* Remove Accoil destination ([#5837](https://github.com/rudderlabs/rudder-transformer/issues/5837)) ([3b80312](https://github.com/rudderlabs/rudder-transformer/commit/3b803127d408673fdb3c5b357ff98c9219a42499))
+* remove Accoil destination ([#5837](https://github.com/rudderlabs/rudder-transformer/issues/5837)) ([#5858](https://github.com/rudderlabs/rudder-transformer/issues/5858)) ([945fe5b](https://github.com/rudderlabs/rudder-transformer/commit/945fe5b32e618e415896ada6c5902da9cc6dde87))
+* **zendesk:** migrate enrolled identify, group, and track to batching framework ([#5835](https://github.com/rudderlabs/rudder-transformer/issues/5835)) ([ce1caa1](https://github.com/rudderlabs/rudder-transformer/commit/ce1caa1b836f505bfd92be7ac436311ba2b452c0)), closes [#5830](https://github.com/rudderlabs/rudder-transformer/issues/5830)
+
+
+### Bug Fixes
+
+* **active_campaign:** bound partner response in surfaced errors ([#5824](https://github.com/rudderlabs/rudder-transformer/issues/5824)) ([45f4896](https://github.com/rudderlabs/rudder-transformer/commit/45f48963b3089ff53a613d9a6dc0db3c3016cd11))
+* **gaoc:** gate Google email normalization by workspace ([#5859](https://github.com/rudderlabs/rudder-transformer/issues/5859)) ([d869551](https://github.com/rudderlabs/rudder-transformer/commit/d869551a7426b1788146f949c3d6cc5364c155a7))
+* **slack:** safely stringify object-valued properties and traits ([#5832](https://github.com/rudderlabs/rudder-transformer/issues/5832)) ([2ec96b8](https://github.com/rudderlabs/rudder-transformer/commit/2ec96b8e48abda315020dd78eca477c3c9d9d8a3))
+* **topsort:** send a placement only when it has a path ([#5841](https://github.com/rudderlabs/rudder-transformer/issues/5841)) ([f3004d2](https://github.com/rudderlabs/rudder-transformer/commit/f3004d2f6e45915e511e023ea3c151099058ac21))
+* **topsort:** send a placement only when it has a path ([#5846](https://github.com/rudderlabs/rudder-transformer/issues/5846)) ([3620688](https://github.com/rudderlabs/rudder-transformer/commit/36206882221b917a0d2d09202b501e2df6f735ca)), closes [#5841](https://github.com/rudderlabs/rudder-transformer/issues/5841)
+* **ut-image:** use curl in the healthcheck instead of wget ([#5855](https://github.com/rudderlabs/rudder-transformer/issues/5855)) ([1efffa7](https://github.com/rudderlabs/rudder-transformer/commit/1efffa7df89427b727f74873a7226784fa938118))
+
+### [1.172.2](https://github.com/rudderlabs/rudder-transformer/compare/v1.172.1...v1.172.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **active_campaign:** bound partner response in surfaced errors ([#5824](https://github.com/rudderlabs/rudder-transformer/issues/5824)) ([45f4896](https://github.com/rudderlabs/rudder-transformer/commit/45f48963b3089ff53a613d9a6dc0db3c3016cd11))
+* **slack:** safely stringify object-valued properties and traits ([#5832](https://github.com/rudderlabs/rudder-transformer/issues/5832)) ([2ec96b8](https://github.com/rudderlabs/rudder-transformer/commit/2ec96b8e48abda315020dd78eca477c3c9d9d8a3))
+* **topsort:** send a placement only when it has a path ([#5841](https://github.com/rudderlabs/rudder-transformer/issues/5841)) ([f3004d2](https://github.com/rudderlabs/rudder-transformer/commit/f3004d2f6e45915e511e023ea3c151099058ac21))
+* **topsort:** send a placement only when it has a path ([#5846](https://github.com/rudderlabs/rudder-transformer/issues/5846)) ([3620688](https://github.com/rudderlabs/rudder-transformer/commit/36206882221b917a0d2d09202b501e2df6f735ca)), closes [#5841](https://github.com/rudderlabs/rudder-transformer/issues/5841)
+* **ut-image:** use curl in the healthcheck instead of wget ([#5855](https://github.com/rudderlabs/rudder-transformer/issues/5855)) ([1efffa7](https://github.com/rudderlabs/rudder-transformer/commit/1efffa7df89427b727f74873a7226784fa938118))
+
+### [1.172.1](https://github.com/rudderlabs/rudder-transformer/compare/v1.172.0...v1.172.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **active_campaign:** bound partner response in surfaced errors ([#5824](https://github.com/rudderlabs/rudder-transformer/issues/5824)) ([45f4896](https://github.com/rudderlabs/rudder-transformer/commit/45f48963b3089ff53a613d9a6dc0db3c3016cd11))
+* **slack:** safely stringify object-valued properties and traits ([#5832](https://github.com/rudderlabs/rudder-transformer/issues/5832)) ([2ec96b8](https://github.com/rudderlabs/rudder-transformer/commit/2ec96b8e48abda315020dd78eca477c3c9d9d8a3))
+
+## [1.172.0](https://github.com/rudderlabs/rudder-transformer/compare/v1.171.1...v1.172.0) (2026-12-02)
+
+
+### Features
+
+* **destination-integration:** support already-delivered transform results ([#5830](https://github.com/rudderlabs/rudder-transformer/issues/5830)) ([1c9004f](https://github.com/rudderlabs/rudder-transformer/commit/1c9004f56a90ddccb0cc99ce741de08c30d7e78b))
+
+
+### Bug Fixes
+
+* **am:** pace Amplitude deleteUsers requests to stay under 1 request/second ([#5828](https://github.com/rudderlabs/rudder-transformer/issues/5828)) ([08d0aa7](https://github.com/rudderlabs/rudder-transformer/commit/08d0aa74aa4b4da9e607fffe16a62b10a3930e2c))
+* **braze:** preserve custom attribute operations during trait deduplication ([#5829](https://github.com/rudderlabs/rudder-transformer/issues/5829)) ([13b1b94](https://github.com/rudderlabs/rudder-transformer/commit/13b1b94aabae30480314a06713f1e658d69da8c4))
+* retryable IVM sandbox failures; remove custom-mappings in-process fallback ([#5842](https://github.com/rudderlabs/rudder-transformer/issues/5842)) ([a64069a](https://github.com/rudderlabs/rudder-transformer/commit/a64069a6bc480d1a671608ab88bf40a382a51a2d))
+* **slack:** classify malformed mapping strings as configuration errors ([#5831](https://github.com/rudderlabs/rudder-transformer/issues/5831)) ([cd79bc1](https://github.com/rudderlabs/rudder-transformer/commit/cd79bc1a42d50dac7613230d8ddc8ee08a439866))
+* **topsort:** fail events the Events API rejects before sending them ([#5818](https://github.com/rudderlabs/rudder-transformer/issues/5818)) ([1ebe302](https://github.com/rudderlabs/rudder-transformer/commit/1ebe30296392c9310c6e1d2fb003feabab3196fd)), closes [#5808](https://github.com/rudderlabs/rudder-transformer/issues/5808) [#5808](https://github.com/rudderlabs/rudder-transformer/issues/5808)
+* **topsort:** fail events the Events API rejects before sending them ([#5826](https://github.com/rudderlabs/rudder-transformer/issues/5826)) ([9c52afa](https://github.com/rudderlabs/rudder-transformer/commit/9c52afa3c3b73c1eb3c07be7aec4330a6bae907b)), closes [#5818](https://github.com/rudderlabs/rudder-transformer/issues/5818) [#5808](https://github.com/rudderlabs/rudder-transformer/issues/5808) [#5808](https://github.com/rudderlabs/rudder-transformer/issues/5808)
+* **tracking-plan:** validate against the latest version when the pinned version does not exist ([#5843](https://github.com/rudderlabs/rudder-transformer/issues/5843)) ([7242cb8](https://github.com/rudderlabs/rudder-transformer/commit/7242cb8a2d60ebf7224f052f8e10b43c43a662d1))
+* **user-transform:** scope transformation code lookups and caches to the workspace ([#5825](https://github.com/rudderlabs/rudder-transformer/issues/5825)) ([82f0463](https://github.com/rudderlabs/rudder-transformer/commit/82f0463a92506a64f110e845cf46f84e7013153a))
+
 ### [1.171.1](https://github.com/rudderlabs/rudder-transformer/compare/v1.171.0...v1.171.1) (2026-11-27)
 
 

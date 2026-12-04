@@ -15,11 +15,7 @@ const {
   sanitizeUserProperties,
   addSessionDetailsForHybridMode,
 } = require('../ga4/utils');
-const {
-  InstrumentationError,
-  ConfigurationError,
-  PlatformError,
-} = require('@rudderstack/integrations-lib');
+const { InstrumentationError } = require('@rudderstack/integrations-lib');
 const {
   removeUndefinedAndNullRecurse,
   constructPayload,
@@ -123,21 +119,11 @@ const handleCustomMappings = async (message, Config, workspaceId) => {
 
       const eventPropertiesMappings = mapping.eventProperties || [];
 
-      let ga4MappedPayload = {};
-      // TODO(INT-6725): remove this try/catch once the CUSTOM_MAPPINGS_SANDBOX_ENABLED
-      // in-process fallback is removed. The sandbox client already throws typed
-      // ConfigurationError/PlatformError; this wrapping only exists to type the raw
-      // errors from the legacy in-process eval path.
-      try {
-        ga4MappedPayload = await applyCustomMappings(message, eventPropertiesMappings, workspaceId);
-      } catch (e) {
-        // Preserve transient/platform failures (e.g. sandbox unavailable, fail-closed) so they
-        // stay retryable; only genuine mapping/eval errors become ConfigurationError.
-        if (e instanceof PlatformError) {
-          throw e;
-        }
-        throw new ConfigurationError(`[GA4]:: Error in custom mappings: ${e.message}`);
-      }
+      const ga4MappedPayload = await applyCustomMappings(
+        message,
+        eventPropertiesMappings,
+        workspaceId,
+      );
 
       removeUndefinedAndNullRecurse(ga4MappedPayload);
 

@@ -173,12 +173,18 @@ The destination supports three types of user identifiers:
 2. **Phone**: Hashed using SHA-256 (if `hashUserIdentifier` is true)
 3. **Address**: Combination of address fields (some hashed, some not)
 
+### Email Hashing
+
+With `hashUserIdentifier: true`, click and store conversions hash emails using SHA-256. By default, only whitespace is trimmed. When `GAOC_EMAIL_NORMALIZATION` lists the event's workspace ID (or is `ALL` and a workspace ID is present), emails are trimmed and lowercased; `gmail.com` and `googlemail.com` usernames also have dots and `+` suffixes removed before hashing. A missing workspace ID never enables normalization. With `hashUserIdentifier: false`, the original email passes through unchanged. Phone and address processing is unaffected.
+
 ### Identifier Selection Logic
 
 ```javascript
-// Priority order for user identifiers
 const userIdentifierInfo = {
-  email: hashUserIdentifier && isString(email) ? sha256(email.trim()).toString() : email,
+  email:
+    hashUserIdentifier && isString(email) && isDefinedAndNotNull(email)
+      ? hashEmail(email, workspaceId)
+      : email,
   phone: hashUserIdentifier && isDefinedAndNotNull(phone) ? sha256(phone.trim()).toString() : phone,
   address: buildAndGetAddress(message, hashUserIdentifier),
 };
@@ -219,14 +225,14 @@ For click conversions, the destination follows this priority:
 
 ### Data Type Validations
 
-| Field Type | Validation                 | Example                    |
-| ---------- | -------------------------- | -------------------------- |
-| DateTime   | ISO 8601 format            | `2019-10-14T11:15:18.299Z` |
-| Number     | Positive numeric value     | `123.45`                   |
-| Integer    | Whole number               | `5`                        |
-| Currency   | 3-letter ISO code          | `USD`                      |
-| Email      | Valid email format         | `user@example.com`         |
-| Phone      | E.164 format (for hashing) | `+1234567890`              |
+| Field Type | Validation                                                            | Example                    |
+| ---------- | --------------------------------------------------------------------- | -------------------------- |
+| DateTime   | ISO 8601 format                                                       | `2019-10-14T11:15:18.299Z` |
+| Number     | Positive numeric value                                                | `123.45`                   |
+| Integer    | Whole number                                                          | `5`                        |
+| Currency   | 3-letter ISO code                                                     | `USD`                      |
+| Email      | Not validated; hashed as described in [Email Hashing](#email-hashing) | `user@example.com`         |
+| Phone      | Not validated or converted to E.164; trimmed before hashing           | `+1234567890`              |
 
 ### Business Rule Validations
 

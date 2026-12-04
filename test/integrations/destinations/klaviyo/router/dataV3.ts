@@ -61,6 +61,68 @@ const getRouterRequest = (
 
 export const dataV3: RouterTestData[] = [
   {
+    id: 'klaviyo-router-v3-retl-null-unsets',
+    name: 'klaviyo',
+    description:
+      'v3 mapped identify clears null custom properties without clearing standard fields',
+    scenario: 'Business',
+    successCriteria: 'Full v3 profile-import request includes only custom-property unsets',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: getRouterRequest({
+          type: 'identify',
+          userId: 'v3-user',
+          traits: {
+            email: 'v3@example.com',
+            firstName: null,
+            store: null,
+            active: false,
+            count: 0,
+          },
+          context: { mappedToDestination: true },
+        }),
+        method: 'POST',
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              batchedRequest: [
+                transformResultBuilder({
+                  method: 'POST',
+                  endpoint: 'https://a.klaviyo.com/api/profile-import',
+                  endpointPath: '/api/profile-import',
+                  headers,
+                  JSON: {
+                    data: {
+                      type: 'profile',
+                      attributes: {
+                        external_id: 'v3-user',
+                        email: 'v3@example.com',
+                        properties: { active: false, count: 0 },
+                      },
+                      meta: { patch_properties: { unset: ['store'] } },
+                    },
+                  },
+                }),
+              ],
+              metadata: [generateMetadata(1)],
+              batched: true,
+              statusCode: 200,
+              destination,
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
     id: 'klaviyo-router-v3-test-1',
     name: 'klaviyo',
     description:

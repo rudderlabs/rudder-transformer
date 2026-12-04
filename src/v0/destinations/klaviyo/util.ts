@@ -28,6 +28,7 @@ import {
   CONFIG_CATEGORIES,
   MAX_BATCH_SIZE,
   WhiteListedTraitsV2,
+  RETL_NON_UNSETTABLE_KEYS,
   KLAVIYO_API_VERSION,
   KLAVIYO_VERSION_CONFIG,
   getKlaviyoVersionConfig,
@@ -347,6 +348,14 @@ const buildRequest = (payload, destination, category) => {
   return response;
 };
 
+type ProfileMeta = {
+  patch_properties: {
+    unset?: string[];
+    append?: Record<string, unknown>;
+    unappend?: Record<string, unknown>;
+  };
+};
+
 /**
  * This function generates the metadat object used for updating a list attribute and unset properties
  * message = {
@@ -377,7 +386,7 @@ const buildRequest = (payload, destination, category) => {
  */
 const getProfileMetadataAndMetadataFields = (message) => {
   const intgObj = getIntegrationsObj(message, 'Klaviyo');
-  const meta: { patch_properties: Record<string, unknown> } = { patch_properties: {} };
+  const meta: ProfileMeta = { patch_properties: {} };
   let metadataFields: string[] = [];
   const traitsInfo = getFieldValueFromMessage(message, 'traits');
   // fetch and set fields to unset
@@ -427,7 +436,12 @@ const getProfileMetadataAndMetadataFields = (message) => {
  * @returns profile object
  * https://developers.klaviyo.com/en/reference/create_or_update_profile
  */
-const constructProfile = (message, destination, isIdentifyCall) => {
+const constructProfile = (
+  message,
+  destination,
+  isIdentifyCall,
+  { unsetNullCustomProperties = false }: { unsetNullCustomProperties?: boolean } = {},
+) => {
   const profileAttributes = constructPayload(
     message,
     MAPPING_CONFIG[CONFIG_CATEGORIES.PROFILEV2.name],
@@ -453,6 +467,17 @@ const constructProfile = (message, destination, isIdentifyCall) => {
   customPropertyPayload = flattenProperties
     ? flattenJson(customPropertyPayload, '.', 'normal', false)
     : customPropertyPayload;
+  if (unsetNullCustomProperties) {
+    // Only top-level keys (or flattened leaves) are unset: a nested null must not remove its parent.
+    const nullKeys = Object.keys(customPropertyPayload).filter(
+      (key) => customPropertyPayload[key] === null && !RETL_NON_UNSETTABLE_KEYS.has(key),
+    );
+    if (nullKeys.length > 0) {
+      meta.patch_properties.unset = [
+        ...new Set([...(meta.patch_properties.unset ?? []), ...nullKeys]),
+      ];
+    }
+  }
   if (enforceEmailAsPrimary) {
     delete profileAttributes.external_id; // so that multiple profiles are not found, one w.r.t email and one for external_id
     customPropertyPayload = {

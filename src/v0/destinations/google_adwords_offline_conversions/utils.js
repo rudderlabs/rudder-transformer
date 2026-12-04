@@ -43,6 +43,7 @@ const {
   CLICK_CONVERSION_ENDPOINT_PATH,
   STORE_CONVERSION_ENDPOINT_PATH,
   STORE_SALES_ITEM_ATTRIBUTION_FLAG,
+  GAOC_EMAIL_NORMALIZATION_FLAG,
 } = require('./config');
 const {
   processAxiosResponse,
@@ -56,6 +57,14 @@ const {
   getDeveloperToken,
 } = require('../../util/googleUtils');
 const tags = require('../../util/tags');
+const { normalizeEmail } = require('../../util/googleUtils/userDataNormalization');
+
+const hashEmail = (email, workspaceId) =>
+  sha256(
+    !isBlank(workspaceId?.trim()) && isFeatureEnabled(GAOC_EMAIL_NORMALIZATION_FLAG, workspaceId)
+      ? normalizeEmail(email)
+      : email.trim(),
+  ).toString();
 
 const conversionActionIdCache = new Cache(
   'GOOGLE_ADWORDS_OFFLINE_CONVERSIONS_ACTION_ID',
@@ -371,7 +380,7 @@ const getAddConversionPayload = (
   const userIdentifierInfo = {
     email:
       hashUserIdentifier && isString(email) && isDefinedAndNotNull(email)
-        ? sha256(email.trim()).toString()
+        ? hashEmail(email, workspaceId)
         : email,
     phone:
       hashUserIdentifier && isDefinedAndNotNull(phone) && isString(phone)
@@ -492,6 +501,7 @@ const getClickConversionPayloadAndEndpoint = (
   eventLevelConsent,
   conversionActionId,
   customVariableList = [],
+  workspaceId = undefined,
 ) => {
   const email = getFieldValueFromMessage(message, 'emailOnly');
   const phone = getFieldValueFromMessage(message, 'phone');
@@ -534,7 +544,7 @@ const getClickConversionPayloadAndEndpoint = (
   const userIdentifierInfo = {
     email:
       hashUserIdentifier && isString(email) && isDefinedAndNotNull(email)
-        ? sha256(email.trim()).toString()
+        ? hashEmail(email, workspaceId)
         : email,
     phone:
       hashUserIdentifier && isDefinedAndNotNull(phone) ? sha256(phone.trim()).toString() : phone,

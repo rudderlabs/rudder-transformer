@@ -166,7 +166,8 @@ The destination supports three types of offline conversions:
 - **Algorithm**: SHA-256
 - **Hashed Fields**: Email addresses, phone numbers, first names, last names, street addresses
 - **Non-Hashed Fields**: Country, state, city, zip code
-- **Normalization**: Data is normalized before hashing (lowercase, trimmed, E.164 for phone numbers)
+- **Email preparation**: By default, hashed emails are trimmed only. When the `GAOC_EMAIL_NORMALIZATION` environment flag includes the event's workspace ID, hashed emails are trimmed and lowercased; for `gmail.com` and `googlemail.com`, dots and `+` aliases are removed from the username before hashing. Missing workspace metadata disables the flag, even when its value is `ALL`.
+- **Other identifiers**: Phone numbers are trimmed before hashing, not converted to E.164. Unhashed email and phone identifiers retain their original values.
 
 <augment_code_snippet path="src/v0/destinations/google_adwords_offline_conversions/utils.js" mode="EXCERPT">
 
@@ -174,7 +175,7 @@ The destination supports three types of offline conversions:
 const userIdentifierInfo = {
   email:
     hashUserIdentifier && isString(email) && isDefinedAndNotNull(email)
-      ? sha256(email.trim()).toString()
+      ? hashEmail(email, workspaceId)
       : email,
   phone:
     hashUserIdentifier && isDefinedAndNotNull(phone) && isString(phone)

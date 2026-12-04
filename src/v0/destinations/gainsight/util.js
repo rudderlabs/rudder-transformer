@@ -38,18 +38,32 @@ const RETRYABLE_ERROR_STATUS = new Map([
 ]);
 
 /**
- * Returns `records` when a non-empty 200 response is usable, otherwise throws a NetworkError.
- * The caller reads `records` from the body because the shape differs per endpoint.
+ * Returns the records of a Company search, create or update response. Throws a NetworkError for a
+ * non-2xx status or an unusable body, and a RetryableError for an empty or non-200 success.
  */
-const getRecordsOrThrow = ({ response, status }, action, records, requireGsid = false) => {
+const getRecordsOrThrow = (processedResponse, action, requireGsid = false) => {
+  const { response, status } = processedResponse;
+  if (!isHttpStatusSuccess(status)) {
+    throwNetworkError(
+      `failed to ${action} group ${JSON.stringify(response)}`,
+      status,
+      processedResponse,
+    );
+  }
+  if (!response || status !== 200) {
+    throwRetryableError(`failed to ${action} group`, processedResponse);
+  }
+
+  // A non-JSON (string) body yields undefined for every field.
+  const { result, data, errorCode, errorDesc, requestId } = response;
+  // The Company Read docs show `data: [...]`; the other query pages and the insert/update
+  // responses show `data: { records: [...] }`.
+  const records = Array.isArray(data) ? data : data?.records;
   const isValid =
-    response.result !== false &&
-    Array.isArray(records) &&
-    (!requireGsid || Boolean(records[0]?.Gsid));
+    result !== false && Array.isArray(records) && (!requireGsid || Boolean(records[0]?.Gsid));
   if (!isValid) {
     // Attach only what identifies the failure; the rest of the body (data, message) can carry
-    // company records or field values. A non-JSON (string) body yields undefined for all three.
-    const { errorCode, errorDesc, requestId } = response;
+    // company records or field values.
     throwNetworkError(
       `failed to ${action} group: unexpected response`,
       RETRYABLE_ERROR_STATUS.get(errorCode) ?? 400,
@@ -92,21 +106,7 @@ const searchGroup = async (groupName, Config, metadata) => {
     },
   });
 
-  if (!isHttpStatusSuccess(processedResponse.status)) {
-    throwNetworkError(
-      `failed to search group ${JSON.stringify(processedResponse.response)}`,
-      processedResponse.status,
-      processedResponse,
-    );
-  }
-
-  if (!processedResponse.response || processedResponse.status !== 200) {
-    throwRetryableError('failed to search group', processedResponse);
-  }
-
-  // The Company Read docs show `data: [...]`; the other query pages show `data: { records: [...] }`.
-  const { data } = processedResponse.response;
-  return getRecordsOrThrow(processedResponse, 'search', Array.isArray(data) ? data : data?.records);
+  return getRecordsOrThrow(processedResponse, 'search');
 };
 
 const createGroup = async (payload, Config, metadata) => {
@@ -123,20 +123,7 @@ const createGroup = async (payload, Config, metadata) => {
     },
   });
 
-  if (!isHttpStatusSuccess(processedResponse.status)) {
-    throwNetworkError(
-      `failed to create group ${JSON.stringify(processedResponse.response)}`,
-      processedResponse.status,
-      processedResponse,
-    );
-  }
-
-  if (!processedResponse.response || processedResponse.status !== 200) {
-    throwRetryableError('failed to create group', processedResponse);
-  }
-
-  const records = processedResponse.response.data?.records;
-  return getRecordsOrThrow(processedResponse, 'create', records, true)[0].Gsid;
+  return getRecordsOrThrow(processedResponse, 'create', true)[0].Gsid;
 };
 
 const updateGroup = async (payload, Config, metadata) => {
@@ -158,20 +145,7 @@ const updateGroup = async (payload, Config, metadata) => {
     },
   });
 
-  if (!isHttpStatusSuccess(processedResponse.status)) {
-    throwNetworkError(
-      `failed to update group ${JSON.stringify(processedResponse.response)}`,
-      processedResponse.status,
-      processedResponse,
-    );
-  }
-
-  if (!processedResponse.response || processedResponse.status !== 200) {
-    throwRetryableError('failed to update group', processedResponse);
-  }
-
-  const records = processedResponse.response.data?.records;
-  return getRecordsOrThrow(processedResponse, 'update', records, true)[0].Gsid;
+  return getRecordsOrThrow(processedResponse, 'update', true)[0].Gsid;
 };
 
 /**

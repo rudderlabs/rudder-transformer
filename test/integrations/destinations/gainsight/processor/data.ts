@@ -1,4 +1,22 @@
+import { groupError, groupProcessorInput, malformedGroupResponses } from '../common';
+
 export const data = [
+  ...malformedGroupResponses.map(
+    ({ action, name, accessKey, response, statusCode, errorType }) => ({
+      name: 'gainsight',
+      description: `Group ${action} with malformed 200 response: ${name}`,
+      feature: 'processor',
+      module: 'destination',
+      version: 'v0',
+      input: { request: { body: [groupProcessorInput(name, accessKey)] } },
+      output: {
+        response: {
+          status: 200,
+          body: [groupError(action, response, statusCode, errorType, 'processor')],
+        },
+      },
+    }),
+  ),
   {
     name: 'gainsight',
     description: 'Test 0',
@@ -420,7 +438,7 @@ export const data = [
   },
   {
     name: 'gainsight',
-    description: 'Test 4',
+    description: 'Group create with array search data',
     feature: 'processor',
     module: 'destination',
     version: 'v0',
@@ -1158,7 +1176,7 @@ export const data = [
   },
   {
     name: 'gainsight',
-    description: 'group call when we need to update the existing group',
+    description: 'Group update with array search data',
     feature: 'processor',
     module: 'destination',
     version: 'v0',

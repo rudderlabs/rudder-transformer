@@ -27,6 +27,8 @@ const throwRetryableError = (errMsg, response) => {
 };
 
 // Gainsight error codes that mean "try again"; any other failure in a 200 body is permanent (400).
+// GU_* come from the User Management API error table, GSOBJ_* from "Error Codes for Company,
+// Relationship, and Custom Object APIs" (the transient ones it lists as HTTP 500).
 const RETRYABLE_ERROR_STATUS = new Map([
   ['GU_2400', 429],
   ['GU_1101', 500],
@@ -35,18 +37,19 @@ const RETRYABLE_ERROR_STATUS = new Map([
   ['GSOBJ_1017', 500],
 ]);
 
-const getRecordsOrThrow = ({ response, status }, action, requireGsid = false) => {
-  const data = response?.data;
-  const records = action === 'search' && Array.isArray(data) ? data : data?.records;
+/**
+ * Returns `records` when a non-empty 200 response is usable, otherwise throws a NetworkError.
+ * The caller reads `records` from the body because the shape differs per endpoint.
+ */
+const getRecordsOrThrow = ({ response, status }, action, records, requireGsid = false) => {
   const isValid =
-    response?.result !== false &&
+    response.result !== false &&
     Array.isArray(records) &&
     (!requireGsid || Boolean(records[0]?.Gsid));
   if (!isValid) {
     // Attach only what identifies the failure; the rest of the body (data, message) can carry
-    // company records or field values.
-    const { errorCode, errorDesc, requestId } =
-      response && typeof response === 'object' ? response : {};
+    // company records or field values. A non-JSON (string) body yields undefined for all three.
+    const { errorCode, errorDesc, requestId } = response;
     throwNetworkError(
       `failed to ${action} group: unexpected response`,
       RETRYABLE_ERROR_STATUS.get(errorCode) ?? 400,
@@ -97,11 +100,13 @@ const searchGroup = async (groupName, Config, metadata) => {
     );
   }
 
-  if (!processedResponse?.response || processedResponse.status !== 200) {
+  if (!processedResponse.response || processedResponse.status !== 200) {
     throwRetryableError('failed to search group', processedResponse);
   }
 
-  return getRecordsOrThrow(processedResponse, 'search');
+  // The Company Read docs show `data: [...]`; the other query pages show `data: { records: [...] }`.
+  const { data } = processedResponse.response;
+  return getRecordsOrThrow(processedResponse, 'search', Array.isArray(data) ? data : data?.records);
 };
 
 const createGroup = async (payload, Config, metadata) => {
@@ -126,11 +131,12 @@ const createGroup = async (payload, Config, metadata) => {
     );
   }
 
-  if (!processedResponse?.response || processedResponse.status !== 200) {
+  if (!processedResponse.response || processedResponse.status !== 200) {
     throwRetryableError('failed to create group', processedResponse);
   }
 
-  return getRecordsOrThrow(processedResponse, 'create', true)[0].Gsid;
+  const records = processedResponse.response.data?.records;
+  return getRecordsOrThrow(processedResponse, 'create', records, true)[0].Gsid;
 };
 
 const updateGroup = async (payload, Config, metadata) => {
@@ -160,11 +166,12 @@ const updateGroup = async (payload, Config, metadata) => {
     );
   }
 
-  if (!processedResponse?.response || processedResponse.status !== 200) {
+  if (!processedResponse.response || processedResponse.status !== 200) {
     throwRetryableError('failed to update group', processedResponse);
   }
 
-  return getRecordsOrThrow(processedResponse, 'update', true)[0].Gsid;
+  const records = processedResponse.response.data?.records;
+  return getRecordsOrThrow(processedResponse, 'update', records, true)[0].Gsid;
 };
 
 /**

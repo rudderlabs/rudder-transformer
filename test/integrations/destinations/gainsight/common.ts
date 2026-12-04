@@ -1,5 +1,18 @@
+// A mocked Company response body; null and '' are the empty bodies that take the retry path.
+type CompanyResponseBody = Record<string, unknown> | null | '';
+
+type MalformedGroupResponse = {
+  action: 'search' | 'create' | 'update';
+  name: string;
+  accessKey: string;
+  response: CompanyResponseBody;
+  responseHeaders?: Record<string, string>;
+  statusCode: number;
+  errorType: string;
+};
+
 // Simulated malformed HTTP-200 Company responses; the triggering body was not captured.
-export const malformedGroupResponses = [
+export const malformedGroupResponses: MalformedGroupResponse[] = [
   {
     action: 'search',
     name: 'Search null body',
@@ -169,14 +182,16 @@ export const malformedGroupResponses = [
     statusCode: 400,
     errorType: 'aborted',
   },
-  ...['GSOBJ_1009', 'GSOBJ_1013', 'GSOBJ_1017'].map((errorCode) => ({
-    action: 'create',
-    name: `Create server error ${errorCode}`,
-    accessKey: `create-${errorCode}-access-key`,
-    response: { result: false, errorCode, errorDesc: 'Server error' },
-    statusCode: 500,
-    errorType: 'retryable',
-  })),
+  ...['GSOBJ_1009', 'GSOBJ_1013', 'GSOBJ_1017'].map(
+    (errorCode): MalformedGroupResponse => ({
+      action: 'create',
+      name: `Create server error ${errorCode}`,
+      accessKey: `create-${errorCode}-access-key`,
+      response: { result: false, errorCode, errorDesc: 'Server error' },
+      statusCode: 500,
+      errorType: 'retryable',
+    }),
+  ),
 ];
 
 export const groupProcessorInput = (name: string, accessKey: string) => ({
@@ -200,16 +215,16 @@ export const groupRouterInput = (name: string, accessKey: string) => ({
 });
 
 // The error carries only errorCode, errorDesc and requestId, never the rest of the body.
-const errorDetails = (response: unknown) => {
-  if (!response) return response;
-  const { errorCode, errorDesc, requestId } =
-    typeof response === 'object' ? (response as Record<string, unknown>) : {};
+// An empty body takes the retry path instead, which reports the body as ''.
+const errorDetails = (response: CompanyResponseBody) => {
+  if (!response) return '';
+  const { errorCode, errorDesc, requestId } = response;
   return { errorCode, errorDesc, requestId };
 };
 
 export const groupError = (
   action: string,
-  response: unknown,
+  response: CompanyResponseBody,
   statusCode: number,
   errorType: string,
   feature: 'processor' | 'router',
@@ -218,7 +233,7 @@ export const groupError = (
     message: response
       ? `failed to ${action} group: unexpected response`
       : `failed to ${action} group`,
-    destinationResponse: { response: errorDetails(response) || '', status: 200 },
+    destinationResponse: { response: errorDetails(response), status: 200 },
   }),
   statTags: {
     destType: 'GAINSIGHT',

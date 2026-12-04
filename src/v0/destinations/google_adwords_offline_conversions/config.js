@@ -2,6 +2,7 @@ const { getMappingConfig } = require('../../util');
 
 const API_VERSION = 'v25';
 const STORE_SALES_ITEM_ATTRIBUTION_FLAG = 'GAOC_STORE_SALES_ITEM_ATTRIBUTION';
+const GAOC_EMAIL_NORMALIZATION_FLAG = 'GAOC_EMAIL_NORMALIZATION';
 
 const CUSTOMER_ID_PARAM = ':customerId';
 
@@ -87,5 +88,6 @@ module.exports = {
   consentConfigMap,
   API_VERSION,
   STORE_SALES_ITEM_ATTRIBUTION_FLAG,
+  GAOC_EMAIL_NORMALIZATION_FLAG,
   MAX_CONVERSIONS_PER_BATCH,
 };

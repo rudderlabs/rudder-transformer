@@ -18,9 +18,17 @@ const {
   CLICK_CONVERSION_ENDPOINT_PATH,
   CALL_CONVERSION_ENDPOINT_PATH,
   STORE_SALES_ITEM_ATTRIBUTION_FLAG,
+  GAOC_EMAIL_NORMALIZATION_FLAG,
 } = require('./config');
 
 const API_VERSION = 'v25';
+
+const originalEmailNormalizationFlag = process.env[GAOC_EMAIL_NORMALIZATION_FLAG];
+const setEmailNormalizationFlag = (value) => {
+  if (value === undefined) delete process.env[GAOC_EMAIL_NORMALIZATION_FLAG];
+  else process.env[GAOC_EMAIL_NORMALIZATION_FLAG] = value;
+};
+afterEach(() => setEmailNormalizationFlag(originalEmailNormalizationFlag));
 
 const getTestMessage = () => {
   let message = {
@@ -295,6 +303,132 @@ describe('getClickConversionPayloadAndEndpoint util tests', () => {
     expect(getClickConversionPayloadAndEndpoint(fittingPayload, config, '9625812972')).toEqual(
       expectedOutput,
     );
+  });
+});
+
+describe('workspace-gated email hashing', () => {
+  const workspaceId = 'workspace-enabled';
+  const emailCases = [
+    {
+      name: 'matching Gmail dots and alias',
+      email: ' Jane.Doe+ads@GMail.com ',
+      flag: workspaceId,
+      currentWorkspaceId: workspaceId,
+      expected: sha256('janedoe@gmail.com'),
+    },
+    {
+      name: 'matching googlemail.com alias',
+      email: ' J.D+ads@GoogleMail.com ',
+      flag: workspaceId,
+      currentWorkspaceId: workspaceId,
+      expected: sha256('jd@googlemail.com'),
+    },
+    {
+      name: 'non-Gmail dots and alias remain intact',
+      email: ' Jane.Doe+ads@Example.COM ',
+      flag: workspaceId,
+      currentWorkspaceId: workspaceId,
+      expected: sha256('jane.doe+ads@example.com'),
+    },
+    {
+      name: 'comma-separated matching workspace',
+      email: ' Jane.Doe+ads@GMail.com ',
+      flag: `other, ${workspaceId} `,
+      currentWorkspaceId: workspaceId,
+      expected: sha256('janedoe@gmail.com'),
+    },
+    {
+      name: 'ALL with workspace metadata',
+      email: ' Jane.Doe+ads@GMail.com ',
+      flag: 'ALL',
+      currentWorkspaceId: workspaceId,
+      expected: sha256('janedoe@gmail.com'),
+    },
+    ...[
+      ['unset flag', undefined, workspaceId],
+      ['nonmatching workspace', 'other', workspaceId],
+      ['missing workspace metadata with ALL', 'ALL', undefined],
+      ['blank workspace metadata with ALL', 'ALL', '  '],
+    ].map(([name, flag, currentWorkspaceId]) => ({
+      name,
+      email: ' Jane.Doe+ads@GMail.com ',
+      flag,
+      currentWorkspaceId,
+      expected: sha256('Jane.Doe+ads@GMail.com'),
+    })),
+  ];
+
+  it.each(emailCases)(
+    'hashes click email for $name',
+    ({ email, flag, currentWorkspaceId, expected }) => {
+      setEmailNormalizationFlag(flag);
+
+      const message = getTestMessage();
+      message.properties.email = email;
+      message.traits.email = email;
+      const result = getClickConversionPayloadAndEndpoint(
+        message,
+        config,
+        '9625812972',
+        {},
+        'customers/9625812972/conversionActions/1',
+        [],
+        currentWorkspaceId,
+      );
+      expect(result.payload.conversions[0].userIdentifiers[0].hashedEmail).toBe(expected);
+    },
+  );
+
+  it.each(emailCases)(
+    'hashes store email for $name',
+    ({ email, flag, currentWorkspaceId, expected }) => {
+      setEmailNormalizationFlag(flag);
+
+      const message = {
+        timestamp: '2022-01-01T12:32:45Z',
+        properties: { revenue: 100, currency: 'USD' },
+        traits: { email },
+      };
+      const result = getAddConversionPayload(
+        message,
+        config,
+        {},
+        'customers/9625812972/conversionActions/1',
+        currentWorkspaceId,
+      );
+      expect(result.operations.create.userIdentifiers[0].hashedEmail).toBe(expected);
+    },
+  );
+
+  it('passes through raw click and store emails when hashing is disabled', () => {
+    setEmailNormalizationFlag(workspaceId);
+    const email = ' Jane.Doe+ads@GMail.com ';
+    const noHashConfig = { ...config, hashUserIdentifier: false };
+    const clickMessage = getTestMessage();
+    clickMessage.traits.email = email;
+    clickMessage.properties.email = email;
+    const click = getClickConversionPayloadAndEndpoint(
+      clickMessage,
+      noHashConfig,
+      '9625812972',
+      {},
+      'customers/9625812972/conversionActions/1',
+      [],
+      workspaceId,
+    );
+    const store = getAddConversionPayload(
+      {
+        timestamp: '2022-01-01T12:32:45Z',
+        properties: { revenue: 100, currency: 'USD' },
+        traits: { email },
+      },
+      noHashConfig,
+      {},
+      'customers/9625812972/conversionActions/1',
+      workspaceId,
+    );
+    expect(click.payload.conversions[0].userIdentifiers[0].hashedEmail).toBe(email);
+    expect(store.operations.create.userIdentifiers[0].hashedEmail).toBe(email);
   });
 });
 

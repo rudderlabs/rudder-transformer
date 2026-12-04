@@ -1,9 +1,223 @@
 import { authHeader1, secret1, secret3, secret401Test } from '../maskedSecrets';
 import { timestampMock } from '../mocks';
+import sha256 from 'sha256';
 
 const API_VERSION = 'v25';
 
 export const data = [
+  {
+    id: 'gaoc_router_workspace_email_normalization',
+    name: 'google_adwords_offline_conversions',
+    description:
+      'Only the opted-in workspace normalizes Gmail email on click and store conversions',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: {
+          input: [
+            {
+              message: {
+                type: 'track',
+                event: 'Email Click',
+                originalTimestamp: '2019-10-14T11:15:18.299Z',
+                context: { traits: { email: ' Jane.Doe+ads@GMail.com ' } },
+                properties: { conversionDateTime: '2022-01-01 12:32:45-08:00' },
+              },
+              metadata: {
+                secret: { access_token: secret1, refresh_token: 'efgh5678' },
+                workspaceId: 'workspace-enabled',
+              },
+              destination: {
+                Config: {
+                  customerId: '111-222-3333',
+                  subAccount: true,
+                  loginCustomerId: 'login-customer-id',
+                  eventsToOfflineConversionsTypeMapping: [{ from: 'Email Click', to: 'click' }],
+                  eventsToConversionsNamesMapping: [{ from: 'Email Click', to: 'Sign-up - click' }],
+                  hashUserIdentifier: true,
+                  defaultUserIdentifier: 'email',
+                  validateOnly: false,
+                },
+              },
+            },
+            {
+              message: {
+                type: 'track',
+                event: 'Email Store',
+                timestamp: '2022-01-01T12:32:45Z',
+                context: { traits: { email: ' Jane.Doe+ads@GMail.com ' } },
+                properties: { revenue: 100, currency: 'USD' },
+              },
+              metadata: {
+                secret: { access_token: secret1, refresh_token: 'efgh5678' },
+                workspaceId: 'workspace-other',
+              },
+              destination: {
+                Config: {
+                  customerId: '111-222-3333',
+                  subAccount: true,
+                  loginCustomerId: 'login-customer-id',
+                  eventsToOfflineConversionsTypeMapping: [{ from: 'Email Store', to: 'store' }],
+                  eventsToConversionsNamesMapping: [{ from: 'Email Store', to: 'Sign-up - click' }],
+                  hashUserIdentifier: true,
+                  defaultUserIdentifier: 'email',
+                  validateOnly: false,
+                },
+              },
+            },
+          ],
+          destType: 'google_adwords_offline_conversions',
+        },
+        method: 'POST',
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              batchedRequest: {
+                version: '1',
+                type: 'REST',
+                method: 'POST',
+                endpoint: `https://googleads.googleapis.com/${API_VERSION}/customers/1112223333:uploadClickConversions`,
+                endpointPath: 'uploadClickConversions',
+                headers: {
+                  Authorization: authHeader1,
+                  'Content-Type': 'application/json',
+                  'login-customer-id': 'logincustomerid',
+                },
+                params: {
+                  event: 'Sign-up - click',
+                  customerId: '1112223333',
+                  properties: { conversionDateTime: '2022-01-01 12:32:45-08:00' },
+                },
+                body: {
+                  JSON: {
+                    conversions: [
+                      {
+                        conversionDateTime: '2022-01-01 12:32:45-08:00',
+                        conversionAction: 'customers/1112223333/conversionActions/848898416',
+                        userIdentifiers: [{ hashedEmail: sha256('janedoe@gmail.com') }],
+                        consent: { adPersonalization: 'UNSPECIFIED', adUserData: 'UNSPECIFIED' },
+                      },
+                    ],
+                    partialFailure: true,
+                  },
+                  JSON_ARRAY: {},
+                  XML: {},
+                  FORM: {},
+                },
+                files: {},
+              },
+              metadata: [
+                {
+                  secret: { access_token: secret1, refresh_token: 'efgh5678' },
+                  workspaceId: 'workspace-enabled',
+                },
+              ],
+              destination: {
+                Config: {
+                  customerId: '111-222-3333',
+                  subAccount: true,
+                  loginCustomerId: 'login-customer-id',
+                  eventsToOfflineConversionsTypeMapping: [{ from: 'Email Click', to: 'click' }],
+                  eventsToConversionsNamesMapping: [{ from: 'Email Click', to: 'Sign-up - click' }],
+                  hashUserIdentifier: true,
+                  defaultUserIdentifier: 'email',
+                  validateOnly: false,
+                },
+              },
+              batched: true,
+              statusCode: 200,
+            },
+            {
+              batchedRequest: {
+                version: '1',
+                type: 'REST',
+                method: 'POST',
+                endpoint: `https://googleads.googleapis.com/${API_VERSION}/customers/1112223333/offlineUserDataJobs`,
+                endpointPath: 'offlineUserDataJobs',
+                headers: {
+                  Authorization: authHeader1,
+                  'Content-Type': 'application/json',
+                  'login-customer-id': 'logincustomerid',
+                },
+                params: { event: 'Sign-up - click', customerId: '1112223333' },
+                body: {
+                  JSON: {
+                    event: '1112223333',
+                    isStoreConversion: true,
+                    createJobPayload: {
+                      job: {
+                        type: 'STORE_SALES_UPLOAD_FIRST_PARTY',
+                        storeSalesMetadata: {
+                          loyaltyFraction: '1',
+                          transaction_upload_fraction: '1',
+                        },
+                      },
+                    },
+                    addConversionPayload: {
+                      operations: [
+                        {
+                          create: {
+                            transaction_attribute: {
+                              transaction_amount_micros: '100000000',
+                              currency_code: 'USD',
+                              transaction_date_time: '2019-10-14 16:45:18+05:30',
+                              conversion_action: 'customers/1112223333/conversionActions/848898416',
+                            },
+                            userIdentifiers: [{ hashedEmail: sha256('Jane.Doe+ads@GMail.com') }],
+                            consent: {
+                              adPersonalization: 'UNSPECIFIED',
+                              adUserData: 'UNSPECIFIED',
+                            },
+                          },
+                        },
+                      ],
+                      enable_partial_failure: false,
+                      enable_warnings: false,
+                      validate_only: false,
+                    },
+                    executeJobPayload: { validate_only: false },
+                  },
+                  JSON_ARRAY: {},
+                  XML: {},
+                  FORM: {},
+                },
+                files: {},
+              },
+              metadata: [
+                {
+                  secret: { access_token: secret1, refresh_token: 'efgh5678' },
+                  workspaceId: 'workspace-other',
+                },
+              ],
+              destination: {
+                Config: {
+                  customerId: '111-222-3333',
+                  subAccount: true,
+                  loginCustomerId: 'login-customer-id',
+                  eventsToOfflineConversionsTypeMapping: [{ from: 'Email Store', to: 'store' }],
+                  eventsToConversionsNamesMapping: [{ from: 'Email Store', to: 'Sign-up - click' }],
+                  hashUserIdentifier: true,
+                  defaultUserIdentifier: 'email',
+                  validateOnly: false,
+                },
+              },
+              batched: true,
+              statusCode: 200,
+            },
+          ],
+        },
+      },
+    },
+    mockFns: timestampMock,
+    envOverrides: { GAOC_EMAIL_NORMALIZATION: 'workspace-enabled' },
+  },
   {
     id: 'gaoc_router_test_searchstream_401_error',
     name: 'google_adwords_offline_conversions',

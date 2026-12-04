@@ -65,6 +65,7 @@ const getConversions = (
       eventLevelConsentsData,
       conversionActionId,
       customVariableList,
+      metadata.workspaceId,
     );
   } else if (conversionType === 'store') {
     convertedPayload = getStoreConversionPayload(

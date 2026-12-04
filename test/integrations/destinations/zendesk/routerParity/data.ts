@@ -77,7 +77,28 @@ const projectError = (legacy: any, input: any) => ({
 
 const deviations = {
   'already-member': 'An existing membership is acknowledged with a request-free 299.',
+  'processor-3':
+    'A response-free membership lookup is retryable instead of delivering a membership.',
+  'router-1': 'A response-free membership lookup is retryable instead of delivering a membership.',
 };
+
+const projectTransportError = (input: any, userId: string | number) => ({
+  error: `Zendesk GET https://${input.destination.Config.domain}.zendesk.com/api/v2/users/${userId}/organization_memberships.json failed with status 500`,
+  statTags: {
+    destType: 'ZENDESK',
+    ...(input.metadata.destinationId ? { destinationId: input.metadata.destinationId } : {}),
+    workspaceId,
+    errorCategory: 'network',
+    errorType: 'retryable',
+    feature: 'router',
+    implementation: 'native',
+    module: 'destination',
+  },
+  statusCode: 500,
+  metadata: [input.metadata],
+  destination: input.destination,
+  batched: false,
+});
 
 const parityCase = (source: any, kind: 'processor' | 'router', index: number) => {
   const unmatched: string[] = [];
@@ -105,6 +126,9 @@ const parityCase = (source: any, kind: 'processor' | 'router', index: number) =>
       };
     }
     const request = legacy.batchedRequest?.[0] || legacy.batchedRequest || legacy.output;
+    if ((kind === 'processor' && index === 3) || (kind === 'router' && index === 1)) {
+      return projectTransportError(input, request.body.JSON.organization_membership.user_id);
+    }
     const projected = projectRequest(request);
     return {
       batchedRequest: projected,

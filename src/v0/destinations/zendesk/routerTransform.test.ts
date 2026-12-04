@@ -1,4 +1,4 @@
-import { NetworkError } from '@rudderstack/integrations-lib';
+import { NetworkError, RetryableError } from '@rudderstack/integrations-lib';
 import { REFRESH_TOKEN } from '../../../adapters/networkhandler/authConstants';
 import { processDestinationIntegration } from '../../../services/destination/destinationIntegration/processDestinationIntegration';
 import type { RouterTransformationRequestData } from '../../../types';
@@ -735,6 +735,28 @@ describe('Zendesk framework router', () => {
       );
     }
   });
+
+  it.each(['search', 'membership'])(
+    'retries group when the %s call has a transport failure',
+    async (step) => {
+      const event = input(49, {
+        type: 'group',
+        userId: 'uid',
+        groupId: 'org',
+        traits: { name: 'Org' },
+        context: { traits: { email: 'e@example.com' } },
+      });
+      request.mockResolvedValueOnce({ organization: { id: 99 } });
+      if (step === 'membership') request.mockResolvedValueOnce({ users: [{ id: 22 }] });
+      request.mockRejectedValueOnce(new RetryableError('transport failed', 503));
+
+      const [response] = await run(event);
+
+      expect(response).toMatchObject({ statusCode: 503 });
+      expect(response).not.toHaveProperty('batchedRequest');
+      expect(request).toHaveBeenCalledTimes(step === 'search' ? 2 : 3);
+    },
+  );
 
   it('maps a successful organization upsert without an id to legacy 400', async () => {
     request.mockResolvedValueOnce({ organization: {} }).mockResolvedValueOnce({ users: [] });

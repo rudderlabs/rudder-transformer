@@ -4,7 +4,6 @@ import logger from '../../../logger';
 import { constructPayload, setValueForUntrustedPath } from '../../util';
 import { MAPPINGS, ORGANIZATION_FIELDS } from './constants';
 import { ensureFields } from './lookup';
-import { ZendeskTransportError } from './transportError';
 import {
   createUser,
   fieldsOf,
@@ -62,8 +61,7 @@ export const group = async (
   }
   const foundUser = await findUser(client, traits.email || traits.primaryEmail).catch(
     (error: unknown) => {
-      if (isPermanentZendeskError(error) || error instanceof ZendeskTransportError)
-        return undefined;
+      if (isPermanentZendeskError(error)) return undefined;
       throw error;
     },
   );
@@ -76,12 +74,7 @@ export const group = async (
   try {
     membership = await findMembership(client, user.id, organizationId);
   } catch (error) {
-    if (
-      !isPermanentZendeskError(error) &&
-      !(error instanceof InvalidZendeskPageError) &&
-      !(error instanceof ZendeskTransportError)
-    )
-      throw error;
+    if (!isPermanentZendeskError(error) && !(error instanceof InvalidZendeskPageError)) throw error;
     logger.warn('Zendesk membership lookup failed; delivering membership', {
       destinationId: client.destinationId,
       userId: user.id,

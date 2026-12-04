@@ -26,7 +26,6 @@ import type {
   ZendeskResponse,
   ZendeskUser,
 } from './types';
-import { ZendeskTransportError } from './transportError';
 
 const ZENDESK_INVALID_TOKEN = 'invalid_token';
 
@@ -105,7 +104,7 @@ export const createClient = (input: ZendeskInput): ZendeskClient => {
         endpointPath: `${BASE_PATH}${relativePath.split('?')[0].replace(/\d+/g, ':id')}`,
         metadata: input.metadata,
       };
-      const { httpResponse, processedResponse } =
+      const { processedResponse } =
         body === undefined
           ? await handleHttpRequest(method, endpoint, { headers }, statTags)
           : await handleHttpRequest(method, endpoint, body, { headers }, statTags);
@@ -118,13 +117,7 @@ export const createClient = (input: ZendeskInput): ZendeskClient => {
         throw new NetworkError(reason, status, {}, response, REFRESH_TOKEN);
       }
       if (isHttpStatusThrottled(status)) throw new ThrottledError(reason);
-      if (isHttpStatusRetryable(status)) {
-        const raw: unknown = httpResponse;
-        const envelope = recordOf(raw);
-        if (envelope.success === false && !recordOf(envelope.response).response)
-          throw new ZendeskTransportError(reason, status);
-        throw new RetryableError(reason, status);
-      }
+      if (isHttpStatusRetryable(status)) throw new RetryableError(reason, status);
       throw new NetworkError(reason, status, {}, response);
     },
   };

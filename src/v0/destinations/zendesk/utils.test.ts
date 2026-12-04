@@ -1,3 +1,4 @@
+import { RetryableError } from '@rudderstack/integrations-lib';
 import { handleHttpRequest } from '../../../adapters/network';
 import { createClient, findUser, makeDeliveryRequest } from './utils';
 import type { ZendeskInput } from './types';
@@ -28,6 +29,21 @@ const makeInput = (version: number): ZendeskInput =>
 beforeEach(() => (handleHttpRequest as jest.Mock).mockReset());
 
 describe('Zendesk transport', () => {
+  it('uses a plain RetryableError when no HTTP response is available', async () => {
+    (handleHttpRequest as jest.Mock).mockResolvedValue({
+      httpResponse: { success: false, response: {} },
+      processedResponse: { status: 503, response: {} },
+    });
+
+    try {
+      await createClient(makeInput(2)).request('get', 'user_fields.json');
+      throw new Error('Expected a retryable failure');
+    } catch (error) {
+      expect(error?.constructor).toBe(RetryableError);
+      expect(error).toMatchObject({ status: 503 });
+    }
+  });
+
   it.each([
     {
       version: 1,

@@ -36,6 +36,9 @@ export const isInvalidOAuthToken = (body: unknown): boolean =>
   'error' in body &&
   body.error === ZENDESK_INVALID_TOKEN;
 
+export const isRefreshTokenError = (error: unknown): error is NetworkError =>
+  error instanceof NetworkError && error.authErrorCategory === REFRESH_TOKEN;
+
 export const isRecord = (value: unknown): value is ZendeskRecord =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 

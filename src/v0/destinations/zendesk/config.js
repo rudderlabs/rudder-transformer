@@ -51,15 +51,11 @@ const DEFAULT_HEADERS = {
   'X-Zendesk-Marketplace-Organization-Id': ZENDESK_MARKETPLACE_ORG_ID,
   'X-Zendesk-Marketplace-App-Id': ZENDESK_MARKETPLACE_APP_ID,
 };
-// Add the new Marketplace app IDs after Zendesk approves the global OAuth app (INT-7747).
-const V2_MARKETPLACE_HEADERS = {};
-
 module.exports = {
   getBaseEndpoint,
   ConfigCategory,
   mappingConfig,
   defaultFields,
   DEFAULT_HEADERS,
-  V2_MARKETPLACE_HEADERS,
   NAME,
 };

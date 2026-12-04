@@ -7,13 +7,50 @@ import {
   fieldsOf,
   findUser,
   isPermanentZendeskError,
+  isRefreshTokenError,
   isRecord,
   recordOf,
   requireUserId,
   userOf,
   type ZendeskClient,
 } from './utils';
-import type { ZendeskIdentity, ZendeskInput, ZendeskMessage } from './types';
+import type { ZendeskIdentity, ZendeskInput, ZendeskMessage, ZendeskRecord } from './types';
+
+const removeOrganizationMembership = async (
+  client: ZendeskClient,
+  traits: ZendeskRecord,
+  config: ZendeskInput['destination']['Config'],
+  userId: unknown,
+): Promise<void> => {
+  const company = isRecord(traits.company) ? traits.company : undefined;
+  if (!config.removeUsersFromOrganization || !company?.remove || !company.id) return;
+  const email = traits.email || traits.primaryEmail;
+  if (!email) return;
+  try {
+    const foundUser = await findUser(client, email);
+    if (foundUser?.id) {
+      const memberships = recordOf(
+        await client.request('get', `users/${foundUser.id}/organization_memberships.json`),
+      );
+      const first = Array.isArray(memberships.organization_memberships)
+        ? memberships.organization_memberships[0]
+        : undefined;
+      if (isRecord(first) && first.organization_id === company.id) {
+        await client.request(
+          'delete',
+          `users/${foundUser.id}/organization_memberships/${first.id}.json`,
+        );
+      }
+    }
+  } catch (error) {
+    if (isRefreshTokenError(error)) throw error;
+    logger.warn('Zendesk organization membership removal failed; continuing identify', {
+      destinationId: client.destinationId,
+      userId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+};
 
 export const identify = async (
   client: ZendeskClient,
@@ -57,6 +94,7 @@ export const identify = async (
     try {
       identities = await client.request('get', `users/${userId}/identities`);
     } catch (error) {
+      if (isRefreshTokenError(error)) throw error;
       logger.warn('Zendesk identity lookup failed; skipping email update', {
         destinationId: client.destinationId,
         userId,
@@ -107,34 +145,6 @@ export const identify = async (
     }
   }
 
-  const company = isRecord(traits.company) ? traits.company : undefined;
-  if (config.removeUsersFromOrganization && company?.remove && company.id) {
-    const email = traits.email || traits.primaryEmail;
-    if (email) {
-      try {
-        const foundUser = await findUser(client, email);
-        if (foundUser?.id) {
-          const memberships = recordOf(
-            await client.request('get', `users/${foundUser.id}/organization_memberships.json`),
-          );
-          const first = Array.isArray(memberships.organization_memberships)
-            ? memberships.organization_memberships[0]
-            : undefined;
-          if (isRecord(first) && first.organization_id === company.id) {
-            await client.request(
-              'delete',
-              `users/${foundUser.id}/organization_memberships/${first.id}.json`,
-            );
-          }
-        }
-      } catch (error) {
-        logger.warn('Zendesk organization membership removal failed; continuing identify', {
-          destinationId: client.destinationId,
-          userId,
-          error: error instanceof Error ? error.message : String(error),
-        });
-      }
-    }
-  }
+  await removeOrganizationMembership(client, traits, config, userId);
   return { alreadyDelivered: true };
 };

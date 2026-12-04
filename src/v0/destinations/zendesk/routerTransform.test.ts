@@ -1,4 +1,5 @@
 import { NetworkError } from '@rudderstack/integrations-lib';
+import { REFRESH_TOKEN } from '../../../adapters/networkhandler/authConstants';
 import { processDestinationIntegration } from '../../../services/destination/destinationIntegration/processDestinationIntegration';
 import type { RouterTransformationRequestData } from '../../../types';
 import { Integration } from './routerTransform';
@@ -514,6 +515,53 @@ describe('Zendesk framework router', () => {
     );
     expect(response.statusCode).toBe(299);
     expect(request).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    { step: 'identities', refresh: true },
+    { step: 'identities', refresh: false },
+    { step: 'membership', refresh: true },
+    { step: 'membership', refresh: false },
+  ])('handles v2 $step lookup failure with refresh=$refresh', async ({ step, refresh }) => {
+    const event = input(
+      48,
+      {
+        type: 'identify',
+        userId: 'uid',
+        traits: { name: 'N', email: 'e@example.com', company: { id: 99, remove: true } },
+      },
+      {
+        version: 2,
+        Config: {
+          rudderAccountId: 'account',
+          searchByExternalId: step === 'identities',
+          removeUsersFromOrganization: step === 'membership',
+        },
+        deliveryAccount: {
+          id: 'account',
+          accountDefinitionName: 'DESTINATION_ZENDESK_OAUTH',
+          options: { subdomain: 'example' },
+        },
+      },
+    );
+    event.metadata.secret = { accessToken: 'token' };
+    request.mockResolvedValueOnce({ user: { id: 22 } });
+    if (step === 'membership') request.mockResolvedValueOnce({ users: [{ id: 77 }] });
+    request.mockRejectedValueOnce(
+      refresh
+        ? new NetworkError('expired', 401, {}, { error: 'invalid_token' }, REFRESH_TOKEN)
+        : new NetworkError('lookup denied', 403),
+    );
+
+    const [response] = await run(event);
+
+    if (refresh) {
+      expect(response).toMatchObject({ statusCode: 401, authErrorCategory: REFRESH_TOKEN });
+      expect(response).not.toHaveProperty('batchedRequest');
+    } else {
+      expect(response.statusCode).toBe(299);
+    }
+    expect(request).toHaveBeenCalledTimes(step === 'identities' ? 2 : 3);
   });
 
   it('skips organization removal without an email and never sends DELETE', async () => {

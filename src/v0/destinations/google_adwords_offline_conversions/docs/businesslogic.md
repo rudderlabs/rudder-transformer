@@ -225,14 +225,14 @@ For click conversions, the destination follows this priority:
 
 ### Data Type Validations
 
-| Field Type | Validation                 | Example                    |
-| ---------- | -------------------------- | -------------------------- |
-| DateTime   | ISO 8601 format            | `2019-10-14T11:15:18.299Z` |
-| Number     | Positive numeric value     | `123.45`                   |
-| Integer    | Whole number               | `5`                        |
-| Currency   | 3-letter ISO code          | `USD`                      |
-| Email      | Valid email format         | `user@example.com`         |
-| Phone      | E.164 format (for hashing) | `+1234567890`              |
+| Field Type | Validation                                                            | Example                    |
+| ---------- | --------------------------------------------------------------------- | -------------------------- |
+| DateTime   | ISO 8601 format                                                       | `2019-10-14T11:15:18.299Z` |
+| Number     | Positive numeric value                                                | `123.45`                   |
+| Integer    | Whole number                                                          | `5`                        |
+| Currency   | 3-letter ISO code                                                     | `USD`                      |
+| Email      | Not validated; hashed as described in [Email Hashing](#email-hashing) | `user@example.com`         |
+| Phone      | Not validated or converted to E.164; trimmed before hashing           | `+1234567890`              |
 
 ### Business Rule Validations
 

@@ -10,6 +10,82 @@ import { newpixelEventsTestScenarios } from './pixelMappingTests/ProductEventsTe
 import { newWebhookcheckoutEventsTestScenarios } from './webhookMappingTests/CheckoutEventsTests';
 import { newWebhookOrderEventsTestScenarios } from './webhookMappingTests/OrderEventsTests';
 import { mockFns } from './mocks';
+import { dummySourceConfig } from './constants';
+
+const malformedLineItemsError = {
+  error: 'Invalid line_items: expected an array of objects',
+  statTags: {
+    destinationId: 'Non determinable',
+    errorCategory: 'dataValidation',
+    errorType: 'instrumentation',
+    implementation: 'native',
+    module: 'source',
+    srcType: 'shopify',
+    workspaceId: 'Non determinable',
+  },
+  statusCode: 400,
+};
+
+const malformedLineItemsScenarios = [
+  {
+    description: 'Tracker ecommerce rejects a string of line items',
+    topic: 'orders_create',
+    line_items: 'x',
+  },
+  {
+    description: 'Tracker order track rejects a keyed object of line items',
+    topic: 'orders_cancelled',
+    line_items: { item: {} },
+  },
+  {
+    description: 'Tracker cart update rejects malformed items before deduplication',
+    topic: 'carts_update',
+    line_items: '',
+    extra: {
+      id: 'cart-with-invalid-items',
+      token: 'cart-with-invalid-items',
+      created_at: '2024-03-20T10:00:00Z',
+      updated_at: '2024-03-20T10:00:01Z',
+    },
+  },
+  {
+    description: 'Pixel-app webhook ecommerce rejects a null item',
+    topic: 'checkouts_create',
+    line_items: [null],
+    pixel: true,
+  },
+  {
+    description: 'Pixel-app webhook track rejects a scalar',
+    topic: 'orders_fulfilled',
+    line_items: 0,
+    pixel: true,
+  },
+].map(({ description, topic, line_items, extra, pixel }) => ({
+  name: 'shopify',
+  description,
+  module: 'source',
+  version: 'v2',
+  input: {
+    request: {
+      body: [
+        {
+          request: {
+            body: JSON.stringify({ line_items, ...extra }),
+            query_parameters: {
+              topic: [topic],
+              ...(pixel ? { version: ['pixel'] } : {}),
+            },
+          },
+          source: pixel ? dummySourceConfig : {},
+        },
+      ],
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+    },
+    pathSuffix: '',
+  },
+  output: { response: { status: 200, body: [malformedLineItemsError] } },
+}));
 
 const serverSideEventsScenariosForLegacyApp = [
   {
@@ -1496,6 +1572,7 @@ const serverSideEventsScenariosForLegacyApp = [
 
 export const data = [
   ...serverSideEventsScenariosForLegacyApp,
+  ...malformedLineItemsScenarios,
   // ...checkoutEventsTestScenarios,
   // ...genericTrackTestScenarios,
   // ...pixelCheckoutEventsTestScenarios,

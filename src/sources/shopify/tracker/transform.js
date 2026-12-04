@@ -7,6 +7,7 @@ const {
   getShopifyTopic,
   createPropertiesForEcomEvent,
   getProductsListFromLineItems,
+  validateLineItems,
   extractEmailFromPayload,
   getAnonymousIdAndSessionId,
   checkAndUpdateCartItems,
@@ -141,6 +142,7 @@ const createMessageForEvent = (event, shopifyTopic) => {
 };
 
 const handleCartsUpdate = async (event, metricMetadata) => {
+  validateLineItems(event.line_items);
   const redisData = await getDataFromRedis(event.id || event.token, metricMetadata, 'Cart Update');
 
   const isValidEvent = await checkAndUpdateCartItems(

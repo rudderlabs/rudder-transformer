@@ -317,6 +317,16 @@ describe('utilV2.js', () => {
   });
 
   describe('checkoutEventBuilder', () => {
+    it.each([undefined, null])('returns empty products for missing lineItems (%s)', (lineItems) => {
+      const checkout = { token: 'checkout-1', lineItems };
+      const message = checkoutEventBuilder({
+        name: 'checkout_started',
+        context: {},
+        data: { checkout },
+      });
+      expect(message.properties).toEqual({ products: [], checkout_id: 'checkout-1' });
+    });
+
     it('should build a checkout event message', () => {
       const inputEvent = {
         data: {

@@ -2,7 +2,12 @@
 /* eslint-disable @typescript-eslint/naming-convention */
 const { v5 } = require('uuid');
 const sha256 = require('sha256');
-const { TransformationError, isDefinedAndNotNull } = require('@rudderstack/integrations-lib');
+const {
+  TransformationError,
+  InstrumentationError,
+  isDefinedAndNotNull,
+} = require('@rudderstack/integrations-lib');
+const { isPlainObject } = require('lodash');
 const stats = require('../../../util/stats');
 const utils = require('../../../v0/util');
 const { RedisDB } = require('../../../util/redis/redisConnector');
@@ -79,7 +84,17 @@ const getVariantString = (lineItem) => {
   return `${variant_id || ''} ${variant_price || ''} ${variant_title || ''}`;
 };
 
+const validateLineItems = (lineItems) => {
+  if (lineItems === undefined || lineItems === null) {
+    return;
+  }
+  if (!Array.isArray(lineItems) || !lineItems.every(isPlainObject)) {
+    throw new InstrumentationError('Invalid line_items: expected an array of objects');
+  }
+};
+
 const getProductsListFromLineItems = (lineItems) => {
+  validateLineItems(lineItems);
   if (!lineItems || lineItems.length === 0) {
     return [];
   }
@@ -266,6 +281,7 @@ const checkAndUpdateCartItems = async (inputEvent, redisData, metricMetadata, sh
 module.exports = {
   getShopifyTopic,
   getProductsListFromLineItems,
+  validateLineItems,
   createPropertiesForEcomEvent,
   extractEmailFromPayload,
   getAnonymousIdAndSessionId,

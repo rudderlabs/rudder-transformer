@@ -26,20 +26,28 @@ const throwRetryableError = (errMsg, response) => {
   throw new RetryableError(errMsg, 500, response);
 };
 
-const getRecordsOrThrow = (processedResponse, action, requireGsid = false) => {
-  const { response } = processedResponse;
+// Gainsight error codes that mean "try again"; any other failure in a 200 body is permanent (400).
+const RETRYABLE_ERROR_STATUS = new Map([
+  ['GU_2400', 429],
+  ['GU_1101', 500],
+  ['GSOBJ_1009', 500],
+  ['GSOBJ_1013', 500],
+  ['GSOBJ_1017', 500],
+]);
+
+const getRecordsOrThrow = ({ response, status }, action, requireGsid = false) => {
   const data = response?.data;
   const records = action === 'search' && Array.isArray(data) ? data : data?.records;
-  if (response?.result === false || !Array.isArray(records) || (requireGsid && !records[0]?.Gsid)) {
-    let status = 400;
-    if (response?.errorCode === 'GU_2400') status = 429;
-    else if (['GU_1101', 'GSOBJ_1009', 'GSOBJ_1013', 'GSOBJ_1017'].includes(response?.errorCode)) {
-      status = 500;
-    }
-    throwNetworkError(`failed to ${action} group: unexpected response`, status, {
-      response,
-      status: processedResponse.status,
-    });
+  const isValid =
+    response?.result !== false &&
+    Array.isArray(records) &&
+    (!requireGsid || Boolean(records[0]?.Gsid));
+  if (!isValid) {
+    throwNetworkError(
+      `failed to ${action} group: unexpected response`,
+      RETRYABLE_ERROR_STATUS.get(response?.errorCode) ?? 400,
+      { response, status },
+    );
   }
   return records;
 };

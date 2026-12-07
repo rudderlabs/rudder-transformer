@@ -91,12 +91,13 @@ const resolveMobileParams = (
 
 export const buildEverflowParams = (
   message: EverflowMessage,
-  config: Pick<EverflowDestinationConfig, 'networkId' | 'verificationToken'>,
+  config: Pick<EverflowDestinationConfig, 'networkId' | 'verificationToken' | 'advertiserId'>,
 ): Record<string, unknown> => {
-  const mappedParams = constructPayload(
+  const { aid: eventAid, ...mappedParams } = constructPayload(
     message,
     EVERFLOW_MAPPING_CONFIG.standardMappings,
   ) as Record<string, unknown>;
+  const advertiserId = typeof eventAid === 'string' && !eventAid.trim() ? undefined : eventAid;
 
   // `constructPayload` never emits empty values, so only the optional block below needs filtering.
   return {
@@ -105,6 +106,7 @@ export const buildEverflowParams = (
     ...pickBy(
       {
         verification_token: config.verificationToken,
+        aid: advertiserId ?? config.advertiserId,
         amount: resolveAmount(message),
         currency: resolveCurrency(message),
         timestamp: resolveTimestamp(message),

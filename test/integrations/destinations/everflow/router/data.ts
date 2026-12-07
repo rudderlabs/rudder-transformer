@@ -1,5 +1,5 @@
 import type { RouterTestData } from '../../../testTypes';
-import { destination, endpoint, metadata } from '../common';
+import { advertiserDestination, destination, endpoint, metadata } from '../common';
 
 const request = (params: Record<string, unknown>) => ({
   batchedRequest: {
@@ -26,7 +26,7 @@ export const data: RouterTestData[] = [
     description: 'Everflow track events map to singleton GET postbacks with raw query params',
     scenario: 'Cloud-mode Advertiser S2S Postback transformation',
     successCriteria:
-      'Mapped params remain raw, timestamp uses epoch seconds, and forbidden params are absent',
+      'Mapped params remain raw, timestamp uses epoch seconds, and unmapped params are absent',
     feature: 'router',
     module: 'destination',
     version: 'v0',
@@ -63,7 +63,7 @@ export const data: RouterTestData[] = [
                   adv10: false,
                   oid: 'offer-1',
                   affid: 'affiliate-1',
-                  aid: 'must-not-be-sent',
+                  aid: 314,
                   sub1: 'must-not-be-sent',
                   random: 'must-not-be-sent',
                   source_id: 'must-not-be-sent',
@@ -101,6 +101,7 @@ export const data: RouterTestData[] = [
               timestamp: 1779280496,
               oid: 'offer-1',
               affid: 'affiliate-1',
+              aid: 314,
               idfa: 'apple-ad-id',
               app_id: 'com.example.app',
               adv1: '42',
@@ -152,6 +153,124 @@ export const data: RouterTestData[] = [
               },
             },
           ],
+        },
+      },
+    },
+  },
+  {
+    id: 'everflow-router-account-advertiser-id',
+    name: 'everflow',
+    description: 'Account advertiser ID is used for a clickless postback',
+    scenario: 'Clickless conversion with account advertiser ID',
+    successCriteria: 'The account ID reaches aid when the event omits it',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        method: 'POST',
+        body: {
+          input: [
+            {
+              message: { type: 'track', properties: { oid: 'offer-2', affid: 'partner-2' } },
+              metadata: metadata(1),
+              destination: advertiserDestination,
+            },
+          ],
+          destType: 'everflow',
+        },
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              ...request({
+                nid: 'network-1',
+                verification_token: 'verification-token-1',
+                oid: 'offer-2',
+                affid: 'partner-2',
+                aid: '4025',
+              }),
+              destination: advertiserDestination,
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
+    id: 'everflow-router-event-advertiser-id-override',
+    name: 'everflow',
+    description: 'Event advertiser ID alias overrides the account ID',
+    scenario: 'Clickless conversion with event advertiser ID',
+    successCriteria: 'The event ID wins over the account ID',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        method: 'POST',
+        body: {
+          input: [
+            {
+              message: {
+                type: 'track',
+                properties: { advertiser_id: 999, oid: 'offer-3', affid: 'partner-3' },
+              },
+              metadata: metadata(1),
+              destination: advertiserDestination,
+            },
+          ],
+          destType: 'everflow',
+        },
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              ...request({
+                nid: 'network-1',
+                verification_token: 'verification-token-1',
+                oid: 'offer-3',
+                affid: 'partner-3',
+                aid: 999,
+              }),
+              destination: advertiserDestination,
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
+    id: 'everflow-router-no-attribution',
+    name: 'everflow',
+    description: 'Unattributed events still reach Everflow for partner-side validation',
+    scenario: 'Postback without attribution',
+    successCriteria: 'The postback is sent without requiring a click or other attribution',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        method: 'POST',
+        body: {
+          input: [{ message: { type: 'track' }, metadata: metadata(1), destination }],
+          destType: 'everflow',
+        },
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [request({ nid: 'network-1', verification_token: 'verification-token-1' })],
         },
       },
     },

@@ -18,17 +18,21 @@ const metadata = {
   dontBatch: false,
 } as ProxyMetdata;
 
-const context = (status: number, response: unknown): DeliveryContext => ({
+const context = (
+  status: number,
+  response: unknown,
+  params: Record<string, unknown> = {},
+): DeliveryContext => ({
   status,
   response,
   jobs: [metadata],
-  request: { body: { JSON: {} } } as unknown as ProxyV1Request,
+  request: { body: { JSON: {} }, params } as unknown as ProxyV1Request,
   destinationConfig: {},
   ...firstJobIdentity([metadata]),
 });
 
-const deliver = (status: number, response: unknown) => {
-  const ctx = context(status, response);
+const deliver = (status: number, response: unknown, params?: Record<string, unknown>) => {
+  const ctx = context(status, response, params);
   return toDeliveryV1Response(handleDeliveryResponse(Integration, ctx), ctx, 'EVERFLOW');
 };
 
@@ -41,24 +45,43 @@ describe('Everflow delivery', () => {
     });
   });
 
-  it('treats HTTP 204 as a terminal failed event despite generic 2xx handling', () => {
-    expect(deliver(204, '')).toEqual({
-      status: 204,
-      message:
-        '[EVERFLOW] Everflow rejected the conversion (status 204); no error detail returned. Check the Everflow conversion report.',
-      response: [
-        {
-          statusCode: 400,
-          metadata,
-          error:
-            'Everflow rejected the conversion (status 204); no error detail returned. Check the Everflow conversion report.',
-        },
-      ],
-      statTags: {
-        errorCategory: 'network',
-        errorType: 'aborted',
+  it.each([
+    {
+      name: 'no attribution',
+      params: {
+        nid: 'secret-network',
+        verification_token: 'secret-token',
+        unexpected: 'secret-key',
       },
+      sent: 'none',
+    },
+    {
+      name: 'partial attribution',
+      params: {
+        nid: 'secret-network',
+        verification_token: 'secret-token',
+        transaction_id: 'secret-click',
+        oid: 'secret-offer',
+        aid: 314,
+        email: 'secret@example.com',
+        adv_event_id: 'secret-event',
+        unexpected: 'secret-key',
+      },
+      sent: 'transaction_id, oid, aid, email, adv_event_id',
+    },
+  ])('aborts HTTP 204 with names only for $name', ({ params, sent }) => {
+    const reason = `Everflow rejected the conversion (status 204); attribution parameters sent: ${sent}. Check that nid, oid and event IDs are valid and belong together. See Everflow Conversion Report → Show Rejected for the rejection reason.`;
+    expect(deliver(204, '', params)).toEqual({
+      status: 204,
+      message: `[EVERFLOW] ${reason}`,
+      response: [{ statusCode: 400, metadata, error: reason }],
+      statTags: { errorCategory: 'network', errorType: 'aborted' },
     });
+    for (const value of Object.values(params)) {
+      expect(reason).not.toContain(String(value));
+    }
+    expect(reason).not.toContain('verification_token');
+    expect(reason).not.toContain('unexpected');
   });
 
   it.each([

@@ -61,6 +61,10 @@
       "sourceKeys": ["properties.affid", "properties.affiliateId", "properties.affiliate_id"],
       "destKey": "affid"
     },
+    {
+      "sourceKeys": ["properties.aid", "properties.advertiserId", "properties.advertiser_id"],
+      "destKey": "aid"
+    },
     { "sourceKeys": "properties.adv1", "destKey": "adv1", "metadata": { "type": "toString" } },
     { "sourceKeys": "properties.adv2", "destKey": "adv2", "metadata": { "type": "toString" } },
     { "sourceKeys": "properties.adv3", "destKey": "adv3", "metadata": { "type": "toString" } },

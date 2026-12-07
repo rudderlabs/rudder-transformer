@@ -21,6 +21,11 @@ export const destination: Destination = {
   Transformations: [],
 };
 
+export const advertiserDestination: Destination = {
+  ...destination,
+  Config: { ...destination.Config, advertiserId: '4025' },
+};
+
 export const metadata = (jobId: number): Metadata => ({
   jobId,
   attemptNum: 1,

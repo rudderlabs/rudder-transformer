@@ -50,12 +50,6 @@ const responseHandler = (responseParams) => {
     if (!Array.isArray(response)) {
       throw new TransformerProxyError('BLOOMREACH_CATALOG: Unexpected response shape', 400);
     }
-    if (response.length !== rudderJobMetadata.length) {
-      throw new TransformerProxyError(
-        'BLOOMREACH_CATALOG: Response length does not match request',
-        400,
-      );
-    }
     // check for Partial Event failures and Successes
     response.forEach((event, idx) => {
       const proxyOutput = {

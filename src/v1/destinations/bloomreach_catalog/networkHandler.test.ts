@@ -17,19 +17,12 @@ const abortTags = {
 
 describe('Bloomreach Catalog v1 2xx delivery responses', () => {
   const shapeMessage = 'BLOOMREACH_CATALOG: Unexpected response shape';
-  const lengthMessage = 'BLOOMREACH_CATALOG: Response length does not match request';
   const invalidBatches = [
     { name: 'empty body', body: '', message: shapeMessage },
     { name: 'string body', body: 'unexpected response text', message: shapeMessage },
     { name: 'empty object', body: {}, message: shapeMessage },
     { name: 'object without results', body: { success: true }, message: shapeMessage },
     { name: 'null body', body: null, message: shapeMessage },
-    { name: 'fewer results', body: [{ success: true }], message: lengthMessage },
-    {
-      name: 'more results',
-      body: [{ success: true }, { success: true }, { success: true }, { success: true }],
-      message: lengthMessage,
-    },
   ];
 
   it.each(invalidBatches)('aborts every job without echoing $name', ({ body, message }) => {

@@ -86,10 +86,10 @@ A page event with `category: "Docs"` and `name: "Intro"` gets `event_type: "View
 
 - Transform: validation failures fail the event with status 400.
 - Delivery (`src/v1/destinations/bloomreach/networkHandler.js`):
-  - 2xx: each `results[i]` maps to event `i`. `success: false` → status 400 with the joined `errors` when they are an array; otherwise the error is `BLOOMREACH: Command rejected by destination`.
-  - A malformed 2xx `results` array aborts every job with status 400 (`BLOOMREACH: Unexpected response shape`). A null or non-object result entry fails only that job with status 400 and `BLOOMREACH: Invalid result entry`.
+  - 2xx: each `results[i]` maps to event `i`. `success: false` → status 400 with the joined `errors` when every entry is a string; otherwise the error is `BLOOMREACH: Command rejected by destination`.
+  - A 2xx response whose `results` is missing or not an array aborts every job with status 400 (`BLOOMREACH: Unexpected response shape`). A null or non-object result entry fails only that job with status 400 and `BLOOMREACH: Invalid result entry`.
   - Non-2xx: `TransformerProxyError` for the whole batch, with a dynamic error type.
-- Bloomreach Catalog delivery (`src/v1/destinations/bloomreach_catalog/networkHandler.js`): a malformed 2xx response array or a response count that differs from the number of jobs aborts every job with status 400. A null or non-object entry fails only that job with status 400 and `BLOOMREACH_CATALOG: Invalid result entry`.
+- Bloomreach Catalog delivery (`src/v1/destinations/bloomreach_catalog/networkHandler.js`): a 2xx response that is not an array aborts every job with status 400 (`BLOOMREACH_CATALOG: Unexpected response shape`). A null or non-object entry fails only that job with status 400 and `BLOOMREACH_CATALOG: Invalid result entry`. `success: false` → status 400 with the joined `errors` values when every entry is a string; otherwise `BLOOMREACH_CATALOG: Command rejected by destination`.
 
 Example partial response:
 

@@ -3,8 +3,8 @@ import { ProxyV1TestData } from '../../../testTypes';
 import { generateMetadata, generateProxyV1Payload } from '../../../testUtils';
 import { destType, headers, updateEndpoint, proxyV1RetryableErrorStatTags } from '../common';
 
-const mismatchEndpoint = `${updateEndpoint}/mismatched-response`;
-const mismatchJobs = [generateMetadata(6), generateMetadata(7)];
+const malformedEndpoint = `${updateEndpoint}/malformed-response`;
+const malformedJobs = [generateMetadata(6), generateMetadata(7)];
 
 export const data: ProxyV1TestData[] = [
   {
@@ -205,10 +205,10 @@ export const data: ProxyV1TestData[] = [
     },
   },
   {
-    id: 'bloomreach_catalog_v1_mismatched_2xx',
+    id: 'bloomreach_catalog_v1_malformed_2xx',
     name: destType,
     description:
-      '[Proxy v1 API] :: A response count mismatch aborts every job without echoing the body',
+      '[Proxy v1 API] :: A malformed 2xx response aborts every job without echoing the body',
     successCriteria: 'Should return per-job 400 without response text',
     scenario: 'Framework',
     feature: 'dataDelivery',
@@ -218,17 +218,19 @@ export const data: ProxyV1TestData[] = [
       request: {
         body: generateProxyV1Payload(
           {
-            endpoint: mismatchEndpoint,
+            endpoint: malformedEndpoint,
             headers,
             JSON_ARRAY: { batch: JSON.stringify([{ item_id: 'item-1' }, { item_id: 'item-2' }]) },
           },
-          mismatchJobs,
+          malformedJobs,
         ),
         method: 'POST',
       },
     },
     mockFns: (mockAdapter: MockAdapter) => {
-      mockAdapter.onPost(mismatchEndpoint).replyOnce(200, [{ success: true }]);
+      mockAdapter
+        .onPost(malformedEndpoint)
+        .replyOnce(200, { success: true, probe: 'unexpected response text' });
     },
     output: {
       response: {
@@ -236,12 +238,12 @@ export const data: ProxyV1TestData[] = [
         body: {
           output: {
             status: 400,
-            message: 'BLOOMREACH_CATALOG: Response length does not match request',
+            message: 'BLOOMREACH_CATALOG: Unexpected response shape',
             statTags: { ...proxyV1RetryableErrorStatTags, errorType: 'aborted' },
-            response: mismatchJobs.map((metadata) => ({
+            response: malformedJobs.map((metadata) => ({
               statusCode: 400,
               metadata,
-              error: 'BLOOMREACH_CATALOG: Response length does not match request',
+              error: 'BLOOMREACH_CATALOG: Unexpected response shape',
             })),
           },
         },

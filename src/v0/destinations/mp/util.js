@@ -39,7 +39,8 @@ const {
 const { CommonUtils } = require('../../../util/common');
 const stats = require('../../../util/stats');
 
-const GZIP_ENDPOINT_PATHS = new Set(['import', 'engage', 'groups']);
+// Matched against the request URL, the same way groupEventsByEndpoint groups events.
+const GZIP_ENDPOINTS = ['import', 'engage', 'groups'];
 
 const mPIdentifyConfigJson = mappingConfig[ConfigCategory.IDENTIFY.name];
 const mPProfileAndroidConfigJson = mappingConfig[ConfigCategory.PROFILE_ANDROID.name];
@@ -307,7 +308,7 @@ const generateBatchedPayloadForArray = (events) => {
 
   const batchResponseList = events.flatMap((event) => JSON.parse(event.body.JSON_ARRAY.batch));
 
-  if (GZIP_ENDPOINT_PATHS.has(firstEvent.endpointPath)) {
+  if (GZIP_ENDPOINTS.some((key) => firstEvent.endpoint.includes(key))) {
     batchedRequest.body.GZIP = { payload: JSON.stringify(batchResponseList) };
   } else {
     batchedRequest.body.JSON_ARRAY = { batch: JSON.stringify(batchResponseList) };

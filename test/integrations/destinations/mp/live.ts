@@ -26,10 +26,6 @@ const profileResponse = (endpoint: string) => ({
 export const live: LiveSpec = {
   enabled: true,
   authType: 'apiKey',
-  envOverrides: {
-    MP_GZIP_ENGAGE_ENABLED_WORKSPACE_IDS: 'ALL',
-    MP_GZIP_GROUPS_ENABLED_WORKSPACE_IDS: 'ALL',
-  },
   // Import authenticates with Basic base64(token + ':'); profile writes carry the same token in
   // $token. The sandbox must provision a token accepted by both routes.
   resolveConfig: (s) => ({ useNativeSDK: false, ...s.config }),

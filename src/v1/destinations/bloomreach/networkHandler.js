@@ -31,13 +31,9 @@ const checkIfEventIsAbortableAndExtractErrorMessage = (element) => {
     return { isAbortable: false, errorMsg: '' };
   }
 
-  if (Array.isArray(element.errors)) {
-    try {
-      return { isAbortable: true, errorMsg: element.errors.join(', ') };
-    } catch (error) {
-      // A malformed nested value may not be convertible to a string.
-      return { isAbortable: true, errorMsg: 'BLOOMREACH: Command rejected by destination' };
-    }
+  // Only plain string errors are joined; anything else can't be safely stringified.
+  if (Array.isArray(element.errors) && element.errors.every((err) => typeof err === 'string')) {
+    return { isAbortable: true, errorMsg: element.errors.join(', ') };
   }
   return { isAbortable: true, errorMsg: 'BLOOMREACH: Command rejected by destination' };
 };

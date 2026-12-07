@@ -54,14 +54,13 @@ describe('Bloomreach Catalog v1 2xx delivery responses', () => {
     });
   });
 
-  it('aborts only the job with an unstringifiable nested error', () => {
+  it.each([
+    { name: 'an unstringifiable nested error', errors: { properties: [{ toString: null }] } },
+    { name: 'non-string error entries', errors: { properties: ['Bad field', { detail: 'x' }] } },
+  ])('aborts only the job with $name', ({ errors }) => {
     const destinationResponse = {
       status: 200,
-      response: [
-        { success: true },
-        { success: false, errors: { properties: [{ toString: null }] } },
-        { success: true },
-      ],
+      response: [{ success: true }, { success: false, errors }, { success: true }],
     };
     expect(handler.responseHandler({ destinationResponse, rudderJobMetadata: jobs })).toEqual({
       status: 200,

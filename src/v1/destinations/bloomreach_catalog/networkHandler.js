@@ -31,15 +31,12 @@ const checkIfEventIsAbortableAndExtractErrorMessage = (element) => {
     return { isAbortable: false, errorMsg: '' };
   }
 
-  try {
-    const errorMsg = Object.values(element.errors || {})
-      .flat()
-      .join(', ');
-    return { isAbortable: true, errorMsg };
-  } catch (error) {
-    // A malformed nested value may not be convertible to a string.
-    return { isAbortable: true, errorMsg: 'BLOOMREACH_CATALOG: Command rejected by destination' };
+  // Only plain string errors are joined; anything else can't be safely stringified.
+  const errorParts = Object.values(element.errors || {}).flat();
+  if (errorParts.every((err) => typeof err === 'string')) {
+    return { isAbortable: true, errorMsg: errorParts.join(', ') };
   }
+  return { isAbortable: true, errorMsg: 'BLOOMREACH_CATALOG: Command rejected by destination' };
 };
 
 const responseHandler = (responseParams) => {

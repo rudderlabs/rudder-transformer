@@ -94,6 +94,11 @@ describe('Bloomreach v1 2xx delivery responses', () => {
       error: 'First error, Second error',
     },
     {
+      name: 'non-string error entries',
+      entry: { success: false, errors: ['First error', { detail: 'unexpected response text' }] },
+      error: 'BLOOMREACH: Command rejected by destination',
+    },
+    {
       name: 'unstringifiable nested error',
       entry: { success: false, errors: [{ toString: null }] },
       error: 'BLOOMREACH: Command rejected by destination',

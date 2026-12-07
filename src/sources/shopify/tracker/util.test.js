@@ -1,6 +1,7 @@
 const {
   getShopifyTopic,
   getProductsListFromLineItems,
+  validateLineItems,
   checkAndUpdateCartItems,
   getHashLineItems,
   getAnonymousIdAndSessionId,
@@ -10,6 +11,23 @@ const {
 } = require('./util');
 const { RedisDB } = require('../../../util/redis/redisConnector');
 const stats = require('../../../util/stats');
+const { InstrumentationError } = require('@rudderstack/integrations-lib');
+
+const malformedLineItems = [
+  'x',
+  '',
+  {},
+  { 0: { id: 1 } },
+  123,
+  0,
+  false,
+  [null],
+  ['x'],
+  [1],
+  [[1]],
+];
+const absentLineItems = [undefined, null, []];
+const lineItemsError = new InstrumentationError('Invalid line_items: expected an array of objects');
 
 jest.mock('ioredis', () => require('../../../../test/__mocks__/redis'));
 jest.mock('../../../util/stats', () => ({
@@ -88,6 +106,22 @@ describe('Shopify Utils Test', () => {
   });
 
   describe('Product List Operations', () => {
+    it.each(malformedLineItems)('rejects malformed line items: %j', (lineItems) => {
+      expect(() => validateLineItems(lineItems)).toThrow(lineItemsError);
+      expect(() => getProductsListFromLineItems(lineItems)).toThrow(lineItemsError);
+      expect(() => createPropertiesForEcomEvent({ line_items: lineItems })).toThrow(lineItemsError);
+    });
+
+    it.each(absentLineItems)('preserves absent line items: %j', (lineItems) => {
+      expect(() => validateLineItems(lineItems)).not.toThrow();
+      expect(getProductsListFromLineItems(lineItems)).toEqual([]);
+      expect(createPropertiesForEcomEvent({ line_items: lineItems }).products).toEqual([]);
+    });
+
+    it('accepts arrays of plain objects, including empty objects', () => {
+      expect(() => validateLineItems([{}, { id: 1 }])).not.toThrow();
+    });
+
     describe('getProductsListFromLineItems', () => {
       it('should transform line items to products list', () => {
         const lineItems = [

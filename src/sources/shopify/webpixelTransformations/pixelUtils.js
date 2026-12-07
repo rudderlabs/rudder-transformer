@@ -141,7 +141,7 @@ function setCheckoutEmail(inputEvent, message) {
 }
 
 const checkoutEventBuilder = (inputEvent) => {
-  const lineItems = inputEvent?.data?.checkout?.lineItems;
+  const lineItems = inputEvent?.data?.checkout?.lineItems ?? [];
   const products = [];
 
   lineItems.forEach((lineItem) => {

@@ -2,7 +2,7 @@
 const get = require('get-value');
 const { isDefinedAndNotNull, uuidv5 } = require('@rudderstack/integrations-lib');
 const { v4: uuidv4 } = require('uuid');
-const { extractEmailFromPayload } = require('../tracker/util');
+const { extractEmailFromPayload, validateLineItems } = require('../tracker/util');
 const { constructPayload } = require('../../../v0/util');
 const { INTEGERATION, lineItemsMappingJSON, productMappingJSON } = require('../config');
 const { RedisDB } = require('../../../util/redis/redisConnector');
@@ -15,6 +15,7 @@ const stats = require('../../../util/stats');
  * @returns {Array} products
  */
 const getProductsFromLineItems = (lineItems, mapping) => {
+  validateLineItems(lineItems);
   if (!lineItems || lineItems.length === 0) {
     return [];
   }
@@ -33,6 +34,7 @@ const getProductsFromLineItems = (lineItems, mapping) => {
  */
 const createPropertiesForEcomEventFromWebhook = (message, shopifyTopic) => {
   const { line_items: lineItems } = message;
+  validateLineItems(lineItems);
   if (!lineItems || lineItems.length === 0) {
     return [];
   }

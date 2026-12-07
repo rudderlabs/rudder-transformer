@@ -11,7 +11,12 @@ const { RedisDB } = require('../../../util/redis/redisConnector');
 const { EventType } = require('../../../constants');
 const Message = require('../../message');
 const config = require('../tracker/config');
-const { RedisError } = require('@rudderstack/integrations-lib');
+const { RedisError, InstrumentationError } = require('@rudderstack/integrations-lib');
+const { getHashLineItems } = require('./util');
+
+const malformedLineItems = ['x', '', {}, { 0: { id: 1 } }, 123, 0, false, [null], ['x']];
+const absentLineItems = [undefined, null, []];
+const lineItemsError = new InstrumentationError('Invalid line_items: expected an array of objects');
 
 // Mock Redis
 jest.mock('../../../util/redis/redisConnector', () => ({
@@ -107,6 +112,43 @@ describe('Shopify tracker transformer', () => {
     });
   });
 
+  describe('Line item validation in payload builders', () => {
+    const builders = [
+      {
+        name: 'ecommerce',
+        build: (lineItems) => ecomPayloadBuilder({ line_items: lineItems }, 'orders_create'),
+      },
+      {
+        name: 'track',
+        build: (lineItems) => trackPayloadBuilder({ line_items: lineItems }, 'orders_cancelled'),
+      },
+    ];
+
+    it.each(
+      builders.flatMap(({ name, build }) =>
+        malformedLineItems.map((lineItems) => ({
+          name,
+          build,
+          lineItems,
+        })),
+      ),
+    )('rejects malformed $name line items: $lineItems', ({ build, lineItems }) => {
+      expect(() => build(lineItems)).toThrow(lineItemsError);
+    });
+
+    it.each(
+      builders.flatMap(({ name, build }) =>
+        absentLineItems.map((lineItems) => ({
+          name,
+          build,
+          lineItems,
+        })),
+      ),
+    )('preserves absent $name line items: $lineItems', ({ build, lineItems }) => {
+      expect(build(lineItems).properties.products).toEqual([]);
+    });
+  });
+
   describe('createMessageForEvent', () => {
     const testCases = [
       {
@@ -180,6 +222,43 @@ describe('Shopify tracker transformer', () => {
         const result = await handleCartsUpdate(input, metricMetadata);
         expect(result).toMatchObject(expected);
       });
+    });
+
+    it.each(malformedLineItems)(
+      'rejects malformed cart items before Redis: %j',
+      async (lineItems) => {
+        await expect(
+          handleCartsUpdate({ id: 'cart_123', line_items: lineItems }, metricMetadata),
+        ).rejects.toThrow(lineItemsError);
+        expect(RedisDB.getVal).not.toHaveBeenCalled();
+      },
+    );
+
+    it('rejects malformed items before timestamp-based deduplication', async () => {
+      const event = {
+        id: 'cart_123',
+        line_items: '',
+        created_at: '2024-03-20T10:00:00Z',
+        updated_at: '2024-03-20T10:00:01Z',
+      };
+      await expect(handleCartsUpdate(event, metricMetadata)).rejects.toThrow(lineItemsError);
+      expect(RedisDB.getVal).not.toHaveBeenCalled();
+    });
+
+    it('rejects malformed items before cached-hash deduplication', async () => {
+      const event = { id: 'cart_123', line_items: 'x' };
+      RedisDB.getVal.mockResolvedValue({ itemsHash: getHashLineItems(event) });
+      await expect(handleCartsUpdate(event, metricMetadata)).rejects.toThrow(lineItemsError);
+      expect(RedisDB.getVal).not.toHaveBeenCalled();
+    });
+
+    it.each(absentLineItems)('preserves deduplication with absent items: %j', async (lineItems) => {
+      RedisDB.getVal.mockResolvedValue({ itemsHash: 'EMPTY' });
+      const result = await handleCartsUpdate(
+        { id: 'cart_123', line_items: lineItems },
+        metricMetadata,
+      );
+      expect(result).toEqual({ invalidEvent: true });
     });
 
     test('should call Redis and return redisData', async () => {

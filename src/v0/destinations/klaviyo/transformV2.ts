@@ -3,7 +3,7 @@
 /* eslint-disable  array-callback-return */
 import get from 'get-value';
 import { ConfigurationError, InstrumentationError } from '@rudderstack/integrations-lib';
-import { EventType, MappedToDestinationKey } from '../../../constants';
+import { EventType, MappedToDestinationKey, GENERIC_TRUE_VALUES } from '../../../constants';
 import { CONFIG_CATEGORIES, MAPPING_CONFIG } from './config';
 import {
   constructProfile,
@@ -42,12 +42,15 @@ const identifyRequestHandler = (message, category, destination) => {
   const { listId } = destination.Config;
   let traitsInfo = getFieldValueFromMessage(message, 'traits');
   const mappedToDestination = get(message, MappedToDestinationKey);
-  if (mappedToDestination) {
+  const isRetl = GENERIC_TRUE_VALUES.includes(String(mappedToDestination));
+  if (isRetl) {
     addExternalIdToTraits(message);
     adduserIdFromExternalId(message);
     traitsInfo = addSubscribeFlagToTraits(traitsInfo);
   }
-  const payload = removeUndefinedAndNullValues(constructProfile(message, destination, true));
+  const payload = removeUndefinedAndNullValues(
+    constructProfile(message, destination, true, { unsetNullCustomProperties: isRetl }),
+  );
   const response: { profile: unknown; subscription?: unknown } = { profile: payload };
   // check if user wants to subscribe/unsubscribe profile or do nothing and listId is present or not
   if (

@@ -1,4 +1,32 @@
+import { groupError, groupRouterInput, malformedGroupResponses } from '../common';
+
 export const data = [
+  ...malformedGroupResponses.map(({ action, name, accessKey, response, statusCode, errorType }) => {
+    const input = groupRouterInput(name, accessKey);
+    return {
+      name: 'gainsight',
+      description: `Router group ${action} with malformed 200 response: ${name}`,
+      feature: 'router',
+      module: 'destination',
+      version: 'v0',
+      input: { request: { method: 'POST', body: { input: [input], destType: 'gainsight' } } },
+      output: {
+        response: {
+          status: 200,
+          body: {
+            output: [
+              {
+                ...groupError(action, response, statusCode, errorType, 'router'),
+                batched: false,
+                metadata: [input.metadata],
+                destination: input.destination,
+              },
+            ],
+          },
+        },
+      },
+    };
+  }),
   {
     name: 'gainsight',
     description: 'Test 0',

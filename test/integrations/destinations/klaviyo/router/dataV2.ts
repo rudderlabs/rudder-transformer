@@ -79,6 +79,169 @@ const alreadyTransformedEvent = {
 
 export const dataV2: RouterTestData[] = [
   {
+    id: 'klaviyo-router-v2-retl-null-unsets',
+    name: 'klaviyo',
+    description:
+      'Mapped identify unsets null custom fields but preserves explicit patch operations',
+    scenario: 'Business',
+    successCriteria:
+      'Full profile-import request includes merged unsets and other patch operations',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: {
+          destType: 'klaviyo',
+          input: [
+            {
+              destination: {
+                ...destination,
+                Config: { ...destination.Config, flattenProperties: true },
+              },
+              metadata: generateMetadata(1),
+              message: {
+                type: 'identify',
+                userId: 'retl-user',
+                traits: {
+                  email: 'retl@example.com',
+                  firstName: null,
+                  _id: null,
+                  most_common_store_all_time: null,
+                  loyalty: null,
+                  active: false,
+                  visits: 0,
+                  nested: { removed: null, kept: 'value' },
+                  appendList: 'new',
+                  unappendList: 'old',
+                },
+                context: { mappedToDestination: 'true' },
+                integrations: {
+                  Klaviyo: {
+                    fieldsToUnset: ['loyalty', 'most_common_store_all_time'],
+                    fieldsToAppend: ['appendList'],
+                    fieldsToUnappend: ['unappendList'],
+                  },
+                },
+              },
+            },
+          ],
+        },
+        method: 'POST',
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              batchedRequest: [
+                transformResultBuilder({
+                  method: 'POST',
+                  endpoint: userProfileCommonEndpoint,
+                  endpointPath: '/api/profile-import',
+                  headers,
+                  JSON: {
+                    data: {
+                      type: 'profile',
+                      attributes: {
+                        external_id: 'retl-user',
+                        email: 'retl@example.com',
+                        properties: { active: false, visits: 0, 'nested.kept': 'value' },
+                      },
+                      meta: {
+                        patch_properties: {
+                          unset: ['loyalty', 'most_common_store_all_time', 'nested.removed'],
+                          append: { appendList: 'new' },
+                          unappend: { unappendList: 'old' },
+                        },
+                      },
+                    },
+                  },
+                }),
+              ],
+              metadata: [generateMetadata(1)],
+              batched: true,
+              statusCode: 200,
+              destination: {
+                ...destination,
+                Config: { ...destination.Config, flattenProperties: true },
+              },
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
+    id: 'klaviyo-router-v2-false-flag-no-unsets',
+    name: 'klaviyo',
+    description: 'String false rETL flag does not clear null custom properties or rewrite identity',
+    scenario: 'Business',
+    successCriteria: 'Full profile-import request has no unsets and uses the original user ID',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: {
+          destType: 'klaviyo',
+          input: [
+            {
+              destination,
+              metadata: generateMetadata(1),
+              message: {
+                type: 'identify',
+                userId: 'original-id',
+                traits: { email: 'retl@example.com', store: null, active: false },
+                context: {
+                  mappedToDestination: 'false',
+                  externalId: [{ id: 'other-id', identifierType: 'email' }],
+                },
+              },
+            },
+          ],
+        },
+        method: 'POST',
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              batchedRequest: [
+                transformResultBuilder({
+                  method: 'POST',
+                  endpoint: userProfileCommonEndpoint,
+                  endpointPath: '/api/profile-import',
+                  headers,
+                  JSON: {
+                    data: {
+                      type: 'profile',
+                      attributes: {
+                        external_id: 'original-id',
+                        email: 'retl@example.com',
+                        properties: { active: false },
+                      },
+                      meta: { patch_properties: {} },
+                    },
+                  },
+                }),
+              ],
+              metadata: [generateMetadata(1)],
+              batched: true,
+              statusCode: 200,
+              destination,
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
     id: 'klaviyo-router-150624-test-1',
     name: 'klaviyo',
     description: '150624 -> Basic Router Test to test multiple payloads',

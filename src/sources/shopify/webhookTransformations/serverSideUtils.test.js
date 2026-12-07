@@ -1,4 +1,5 @@
 const { processEvent } = require('./serverSideTransform');
+const { InstrumentationError } = require('@rudderstack/integrations-lib');
 const {
   getProductsFromLineItems,
   createPropertiesForEcomEventFromWebhook,
@@ -12,6 +13,10 @@ const {
 const stats = require('../../../util/stats');
 
 const { lineItemsMappingJSON } = require('../config');
+
+const malformedLineItems = ['x', '', {}, { 0: { id: 1 } }, 123, 0, false, [null], ['x']];
+const absentLineItems = [undefined, null, []];
+const lineItemsError = new InstrumentationError('Invalid line_items: expected an array of objects');
 const Message = require('../../message');
 const { RedisDB } = require('../../../util/redis/redisConnector');
 
@@ -63,6 +68,16 @@ describe('serverSideUtils.js', () => {
   });
 
   describe('Test getProductsFromLineItems function', () => {
+    it.each(malformedLineItems)('rejects malformed line items: %j', (lineItems) => {
+      expect(() => getProductsFromLineItems(lineItems, lineItemsMappingJSON)).toThrow(
+        lineItemsError,
+      );
+    });
+
+    it.each(absentLineItems)('preserves absent line items: %j', (lineItems) => {
+      expect(getProductsFromLineItems(lineItems, lineItemsMappingJSON)).toEqual([]);
+    });
+
     it('should return empty array if lineItems is empty', () => {
       const lineItems = [];
       const result = getProductsFromLineItems(lineItems, lineItemsMappingJSON);
@@ -85,6 +100,16 @@ describe('serverSideUtils.js', () => {
   });
 
   describe('Test createPropertiesForEcomEventFromWebhook function', () => {
+    it.each(malformedLineItems)('rejects malformed line items: %j', (lineItems) => {
+      expect(() => createPropertiesForEcomEventFromWebhook({ line_items: lineItems })).toThrow(
+        lineItemsError,
+      );
+    });
+
+    it.each(absentLineItems)('preserves absent line items: %j', (lineItems) => {
+      expect(createPropertiesForEcomEventFromWebhook({ line_items: lineItems })).toEqual([]);
+    });
+
     it('should return empty array if lineItems is empty', () => {
       const message = {
         line_items: [],

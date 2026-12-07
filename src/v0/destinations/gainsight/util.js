@@ -26,6 +26,53 @@ const throwRetryableError = (errMsg, response) => {
   throw new RetryableError(errMsg, 500, response);
 };
 
+// Gainsight error codes that mean "try again"; any other failure in a 200 body is permanent (400).
+// GU_* come from the User Management API error table, GSOBJ_* from "Error Codes for Company,
+// Relationship, and Custom Object APIs" (the transient ones it lists as HTTP 500).
+const RETRYABLE_ERROR_STATUS = new Map([
+  ['GU_2400', 429],
+  ['GU_1101', 500],
+  ['GSOBJ_1009', 500],
+  ['GSOBJ_1013', 500],
+  ['GSOBJ_1017', 500],
+]);
+
+/**
+ * Returns the records of a Company search, create or update response. Throws a NetworkError for a
+ * non-2xx status or an unusable body, and a RetryableError for an empty or non-200 success.
+ */
+const getRecordsOrThrow = (processedResponse, action, requireGsid = false) => {
+  const { response, status } = processedResponse;
+  if (!isHttpStatusSuccess(status)) {
+    throwNetworkError(
+      `failed to ${action} group ${JSON.stringify(response)}`,
+      status,
+      processedResponse,
+    );
+  }
+  if (!response || status !== 200) {
+    throwRetryableError(`failed to ${action} group`, processedResponse);
+  }
+
+  // A non-JSON (string) body yields undefined for every field.
+  const { result, data, errorCode, errorDesc, requestId } = response;
+  // The Company Read docs show `data: [...]`; the other query pages and the insert/update
+  // responses show `data: { records: [...] }`.
+  const records = Array.isArray(data) ? data : data?.records;
+  const isValid =
+    result !== false && Array.isArray(records) && (!requireGsid || Boolean(records[0]?.Gsid));
+  if (!isValid) {
+    // Attach only what identifies the failure; the rest of the body (data, message) can carry
+    // company records or field values.
+    throwNetworkError(
+      `failed to ${action} group: unexpected response`,
+      RETRYABLE_ERROR_STATUS.get(errorCode) ?? 400,
+      { response: { errorCode, errorDesc, requestId }, status },
+    );
+  }
+  return records;
+};
+
 const makeHttpRequest = async ({ method, url, payload, config, statTags, options = {} }) =>
   handleHttpRequest(
     method,
@@ -59,19 +106,7 @@ const searchGroup = async (groupName, Config, metadata) => {
     },
   });
 
-  if (!isHttpStatusSuccess(processedResponse.status)) {
-    throwNetworkError(
-      `failed to search group ${JSON.stringify(processedResponse.response)}`,
-      processedResponse.status,
-      processedResponse,
-    );
-  }
-
-  if (!processedResponse?.response || processedResponse.status !== 200) {
-    throwRetryableError('failed to search group', processedResponse);
-  }
-
-  return processedResponse.response;
+  return getRecordsOrThrow(processedResponse, 'search');
 };
 
 const createGroup = async (payload, Config, metadata) => {
@@ -88,19 +123,7 @@ const createGroup = async (payload, Config, metadata) => {
     },
   });
 
-  if (!isHttpStatusSuccess(processedResponse.status)) {
-    throwNetworkError(
-      `failed to create group ${JSON.stringify(processedResponse.response)}`,
-      processedResponse.status,
-      processedResponse,
-    );
-  }
-
-  if (!processedResponse?.response || processedResponse.status !== 200) {
-    throwRetryableError('failed to create group', processedResponse);
-  }
-
-  return processedResponse.response.data.records[0].Gsid;
+  return getRecordsOrThrow(processedResponse, 'create', true)[0].Gsid;
 };
 
 const updateGroup = async (payload, Config, metadata) => {
@@ -122,19 +145,7 @@ const updateGroup = async (payload, Config, metadata) => {
     },
   });
 
-  if (!isHttpStatusSuccess(processedResponse.status)) {
-    throwNetworkError(
-      `failed to update group ${JSON.stringify(processedResponse.response)}`,
-      processedResponse.status,
-      processedResponse,
-    );
-  }
-
-  if (!processedResponse?.response || processedResponse.status !== 200) {
-    throwRetryableError('failed to update group', processedResponse);
-  }
-
-  return processedResponse.response.data.records[0].Gsid;
+  return getRecordsOrThrow(processedResponse, 'update', true)[0].Gsid;
 };
 
 /**

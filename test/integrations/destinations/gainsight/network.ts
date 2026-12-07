@@ -1,4 +1,41 @@
+import { getLookupPayload } from '../../../../src/v0/destinations/gainsight/config';
+import { malformedGroupResponses } from './common';
+
+const companyUrl = 'https://demo-domain.gainsightcloud.com/v1/data/objects/Company';
+const searchUrl = 'https://demo-domain.gainsightcloud.com/v1/data/objects/query/Company';
+
 export const networkCallsData = [
+  ...malformedGroupResponses.flatMap(({ action, name, accessKey, response, responseHeaders }) => {
+    const lookup = {
+      httpReq: {
+        url: searchUrl,
+        method: 'POST',
+        headers: { Accesskey: accessKey },
+        data: getLookupPayload(name),
+      },
+      httpRes: {
+        status: 200,
+        data:
+          action === 'search'
+            ? response
+            : { result: true, data: { records: action === 'create' ? [] : [{ Name: name }] } },
+        ...(action === 'search' && responseHeaders ? { headers: responseHeaders } : {}),
+      },
+    };
+    if (action === 'search') return [lookup];
+    return [
+      lookup,
+      {
+        httpReq: {
+          url: companyUrl,
+          method: action === 'create' ? 'POST' : 'PUT',
+          headers: { Accesskey: accessKey },
+          data: { records: [{ Name: name }] },
+        },
+        httpRes: { status: 200, data: response },
+      },
+    ];
+  }),
   {
     httpReq: {
       url: 'https://demo-domain.gainsightcloud.com/v1/data/objects/query/Company',
@@ -24,9 +61,7 @@ export const networkCallsData = [
         errorCode: null,
         errorDesc: null,
         requestId: '47d9c8be-4912-4610-806c-0eec22b73236',
-        data: {
-          records: [],
-        },
+        data: [],
         message: null,
       },
       status: 200,
@@ -117,6 +152,7 @@ export const networkCallsData = [
     httpReq: {
       url: 'https://demo-domain.gainsightcloud.com/v1/data/objects/Company',
       method: 'POST',
+      headers: { Accesskey: 'sample-access-key' },
     },
     httpRes: {
       data: {
@@ -178,34 +214,32 @@ export const networkCallsData = [
         errorCode: null,
         errorDesc: null,
         requestId: '8863e73c-a465-4fc6-a385-f7b3200720dc',
-        data: {
-          records: [
-            {
-              Name: 'Heroku',
-              Renewal_Date: 1521743018667,
-              Status: '1P01OI3OHC9S79J7VN8GQLUQDH0Y52CYFMXW',
-              Stage: '1I0054U9FAKXZ0H26HO92M3F1G5SPWVQDNF3',
-              Customer_Lifetime_in_Months: 22,
-              'csm__gr.email': 'jnash@heroku.com',
-            },
-            {
-              Name: 'ABC Inc.',
-              Renewal_Date: 1521743018667,
-              Status: '1P01OI3OHC9S79J7VN8GQLUQDH0Y52CYFMXW',
-              Stage: '1I0054U9FAKXZ0H26HO92M3F1G5SPWVQDNF3',
-              Customer_Lifetime_in_Months: 15,
-              'csm__gr.email': 'cbrown@abc.com',
-            },
-            {
-              Name: 'XYZ Inc.',
-              Renewal_Date: 1521743018667,
-              Status: '1P01OI3OHC9S79J7VN8GQLUQDH0Y52CYFMXW',
-              Stage: '1I0054U9FAKXZ0H26HO92M3F1G5SPWVQDNF3',
-              Customer_Lifetime_in_Months: 6,
-              'csm__gr.email': 'dbess@xyz.com',
-            },
-          ],
-        },
+        data: [
+          {
+            Name: 'Heroku',
+            Renewal_Date: 1521743018667,
+            Status: '1P01OI3OHC9S79J7VN8GQLUQDH0Y52CYFMXW',
+            Stage: '1I0054U9FAKXZ0H26HO92M3F1G5SPWVQDNF3',
+            Customer_Lifetime_in_Months: 22,
+            'csm__gr.email': 'jnash@heroku.com',
+          },
+          {
+            Name: 'ABC Inc.',
+            Renewal_Date: 1521743018667,
+            Status: '1P01OI3OHC9S79J7VN8GQLUQDH0Y52CYFMXW',
+            Stage: '1I0054U9FAKXZ0H26HO92M3F1G5SPWVQDNF3',
+            Customer_Lifetime_in_Months: 15,
+            'csm__gr.email': 'cbrown@abc.com',
+          },
+          {
+            Name: 'XYZ Inc.',
+            Renewal_Date: 1521743018667,
+            Status: '1P01OI3OHC9S79J7VN8GQLUQDH0Y52CYFMXW',
+            Stage: '1I0054U9FAKXZ0H26HO92M3F1G5SPWVQDNF3',
+            Customer_Lifetime_in_Months: 6,
+            'csm__gr.email': 'dbess@xyz.com',
+          },
+        ],
         message: null,
       },
       status: 200,

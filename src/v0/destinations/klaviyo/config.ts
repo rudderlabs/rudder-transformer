@@ -91,6 +91,14 @@ const WhiteListedTraitsV2 = [
   'street',
   'address',
 ];
+// Identifier-like custom property keys that a null rETL column must never unset.
+const RETL_NON_UNSETTABLE_KEYS: ReadonlySet<string> = new Set([
+  'id',
+  '_id',
+  'external_id',
+  'anonymous_id',
+  'phone_number',
+]);
 const destType = 'klaviyo';
 const KLAVIYO_API_VERSION = {
   V1: 'v1',
@@ -165,5 +173,6 @@ export {
   getKlaviyoVersionConfig,
   getKlaviyoRevision,
   WhiteListedTraitsV2,
+  RETL_NON_UNSETTABLE_KEYS,
   useUpdatedKlaviyoAPI,
 };

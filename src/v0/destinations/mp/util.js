@@ -38,16 +38,9 @@ const {
 } = require('./config');
 const { CommonUtils } = require('../../../util/common');
 const stats = require('../../../util/stats');
-const { isFeatureEnabled } = require('../../../util/featureFlags');
 
-const MP_GZIP_FLAGS = {
-  engage: 'MP_GZIP_ENGAGE_ENABLED_WORKSPACE_IDS',
-  groups: 'MP_GZIP_GROUPS_ENABLED_WORKSPACE_IDS',
-};
-
-const isMpGzipEnabled = (endpointPath, workspaceId) =>
-  Boolean(MP_GZIP_FLAGS[endpointPath]) &&
-  isFeatureEnabled(MP_GZIP_FLAGS[endpointPath], workspaceId);
+// Matched against the request URL, the same way groupEventsByEndpoint groups events.
+const GZIP_ENDPOINTS = ['import', 'engage', 'groups'];
 
 const mPIdentifyConfigJson = mappingConfig[ConfigCategory.IDENTIFY.name];
 const mPProfileAndroidConfigJson = mappingConfig[ConfigCategory.PROFILE_ANDROID.name];
@@ -305,7 +298,7 @@ const groupEventsByEndpoint = (events) => {
   };
 };
 
-const generateBatchedPayloadForArray = (events, workspaceId) => {
+const generateBatchedPayloadForArray = (events) => {
   const { batchedRequest } = defaultBatchRequestConfig();
   const firstEvent = events[0];
   batchedRequest.endpoint = firstEvent.endpoint;
@@ -315,9 +308,7 @@ const generateBatchedPayloadForArray = (events, workspaceId) => {
 
   const batchResponseList = events.flatMap((event) => JSON.parse(event.body.JSON_ARRAY.batch));
 
-  const isImport = firstEvent.endpoint.includes('import');
-  const useGzip = isImport || isMpGzipEnabled(firstEvent.endpointPath, workspaceId);
-  if (useGzip) {
+  if (GZIP_ENDPOINTS.some((key) => firstEvent.endpoint.includes(key))) {
     batchedRequest.body.GZIP = { payload: JSON.stringify(batchResponseList) };
   } else {
     batchedRequest.body.JSON_ARRAY = { batch: JSON.stringify(batchResponseList) };
@@ -329,10 +320,7 @@ const generateBatchedPayloadForArray = (events, workspaceId) => {
 const batchEvents = (successRespList, maxBatchSize) => {
   const batchedEvents = batchMultiplexedEvents(successRespList, maxBatchSize);
   return batchedEvents.map((batch) => {
-    const batchedRequest = generateBatchedPayloadForArray(
-      batch.events,
-      batch.metadata[0].workspaceId,
-    );
+    const batchedRequest = generateBatchedPayloadForArray(batch.events);
     return getSuccessRespEvents(batchedRequest, batch.metadata, batch.destination, true);
   });
 };

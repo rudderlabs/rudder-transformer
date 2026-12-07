@@ -207,7 +207,8 @@ describe('Unit test cases for batchEvents', () => {
           body: {
             FORM: {},
             JSON: {},
-            JSON_ARRAY: { batch: JSON.stringify([{ prop: 1 }, { prop: 2 }]) },
+            JSON_ARRAY: {},
+            GZIP: { payload: JSON.stringify([{ prop: 1 }, { prop: 2 }]) },
             XML: {},
           },
           endpoint: '/engage',
@@ -228,7 +229,8 @@ describe('Unit test cases for batchEvents', () => {
           body: {
             FORM: {},
             JSON: {},
-            JSON_ARRAY: { batch: JSON.stringify([{ prop: 3 }]) },
+            JSON_ARRAY: {},
+            GZIP: { payload: JSON.stringify([{ prop: 3 }]) },
             XML: {},
           },
           endpoint: '/engage',
@@ -330,11 +332,7 @@ describe('Unit test cases for generateBatchedPayloadForArray', () => {
   });
 });
 
-describe('Mixpanel batched gzip rollout', () => {
-  const engageFlag = 'MP_GZIP_ENGAGE_ENABLED_WORKSPACE_IDS';
-  const groupsFlag = 'MP_GZIP_GROUPS_ENABLED_WORKSPACE_IDS';
-  const originalEngageFlag = process.env[engageFlag];
-  const originalGroupsFlag = process.env[groupsFlag];
+describe('Mixpanel batched gzip', () => {
   const workspaceId = 'workspace-1';
   const batch = [{ event: 'first' }, { event: 'second' }];
   const eventsFor = (endpointPath) =>
@@ -346,70 +344,35 @@ describe('Mixpanel batched gzip rollout', () => {
       body: { JSON_ARRAY: { batch: JSON.stringify([event]) } },
     }));
 
-  beforeEach(() => {
-    delete process.env[engageFlag];
-    delete process.env[groupsFlag];
-  });
-
-  afterAll(() => {
-    if (originalEngageFlag === undefined) delete process.env[engageFlag];
-    else process.env[engageFlag] = originalEngageFlag;
-    if (originalGroupsFlag === undefined) delete process.env[groupsFlag];
-    else process.env[groupsFlag] = originalGroupsFlag;
-  });
-
-  const rolloutCases = [
-    { endpointPath: 'engage', flag: engageFlag, value: 'ALL', expectedGzip: true },
-    {
-      endpointPath: 'engage',
-      flag: engageFlag,
-      value: 'workspace-2, workspace-1',
-      expectedGzip: true,
-    },
-    { endpointPath: 'engage', flag: engageFlag, value: 'workspace-2', expectedGzip: false },
-    { endpointPath: 'engage', flag: engageFlag, value: undefined, expectedGzip: false },
-    { endpointPath: 'groups', flag: groupsFlag, value: 'ALL', expectedGzip: true },
-    {
-      endpointPath: 'groups',
-      flag: groupsFlag,
-      value: 'workspace-2, workspace-1',
-      expectedGzip: true,
-    },
-    { endpointPath: 'groups', flag: groupsFlag, value: 'workspace-2', expectedGzip: false },
-    { endpointPath: 'groups', flag: groupsFlag, value: undefined, expectedGzip: false },
-    { endpointPath: 'groups', flag: engageFlag, value: 'ALL', expectedGzip: false },
-    { endpointPath: 'engage', flag: groupsFlag, value: 'ALL', expectedGzip: false },
-    { endpointPath: 'other', flag: engageFlag, value: 'ALL', expectedGzip: false },
+  const gzipCases = [
+    { endpointPath: 'engage', expectedGzip: true },
+    { endpointPath: 'groups', expectedGzip: true },
+    { endpointPath: 'other', expectedGzip: false },
   ];
 
-  it.each(rolloutCases)(
-    '$endpointPath uses GZIP=$expectedGzip when $flag=$value',
-    ({ endpointPath, flag, value, expectedGzip }) => {
-      if (value !== undefined) process.env[flag] = value;
-      const result = generateBatchedPayloadForArray(eventsFor(endpointPath), workspaceId);
+  it.each(gzipCases)('$endpointPath uses GZIP=$expectedGzip', ({ endpointPath, expectedGzip }) => {
+    const result = generateBatchedPayloadForArray(eventsFor(endpointPath));
 
-      expect(result).toEqual({
-        version: '1',
-        type: 'REST',
-        method: 'POST',
-        endpoint: `https://api.mixpanel.com/${endpointPath}/`,
-        endpointPath,
-        headers: { 'Content-Type': 'application/json' },
-        params: { verbose: 2 },
-        body: {
-          JSON: {},
-          JSON_ARRAY: expectedGzip ? {} : { batch: JSON.stringify(batch) },
-          XML: {},
-          FORM: {},
-          ...(expectedGzip ? { GZIP: { payload: JSON.stringify(batch) } } : {}),
-        },
-        files: {},
-      });
-    },
-  );
+    expect(result).toEqual({
+      version: '1',
+      type: 'REST',
+      method: 'POST',
+      endpoint: `https://api.mixpanel.com/${endpointPath}/`,
+      endpointPath,
+      headers: { 'Content-Type': 'application/json' },
+      params: { verbose: 2 },
+      body: {
+        JSON: {},
+        JSON_ARRAY: expectedGzip ? {} : { batch: JSON.stringify(batch) },
+        XML: {},
+        FORM: {},
+        ...(expectedGzip ? { GZIP: { payload: JSON.stringify(batch) } } : {}),
+      },
+      files: {},
+    });
+  });
 
-  it('passes the batch workspace ID to the gzip gate without changing metadata', () => {
-    process.env[engageFlag] = 'workspace-1';
+  it('batches engage events as GZIP without changing metadata', () => {
     const destination = { ID: 'mp-destination' };
     const engageEvents = eventsFor('engage');
     const input = engageEvents.map((message, index) => ({
@@ -448,8 +411,8 @@ describe('Mixpanel batched gzip rollout', () => {
     ]);
   });
 
-  it('/import always uses GZIP without the handshake or workspace flags', () => {
-    const result = generateBatchedPayloadForArray(eventsFor('import'), workspaceId);
+  it('/import uses GZIP', () => {
+    const result = generateBatchedPayloadForArray(eventsFor('import'));
 
     expect(result).toEqual({
       version: '1',

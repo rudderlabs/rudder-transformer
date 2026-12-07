@@ -39,12 +39,6 @@ const form = (endpoint: string) => ({
 export const live: LiveSpec = {
   enabled: true,
   authType: 'apiKey',
-  envOverrides: {
-    AM_GZIP_HTTPAPI_ENABLED_WORKSPACE_IDS: 'ALL',
-    AM_GZIP_BATCH_ENABLED_WORKSPACE_IDS: 'ALL',
-    AM_GZIP_GROUPIDENTIFY_ENABLED_WORKSPACE_IDS: 'ALL',
-    AM_GZIP_USERMAP_ENABLED_WORKSPACE_IDS: 'ALL',
-  },
   resolveConfig: (s) => ({ ...s.config }),
   scenarios: [
     {

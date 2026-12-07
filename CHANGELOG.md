@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.174.0](https://github.com/rudderlabs/rudder-transformer/compare/v1.173.0...v1.174.0) (2026-12-07)
+
+
+### Features
+
+* Remove Accoil destination ([#5837](https://github.com/rudderlabs/rudder-transformer/issues/5837)) ([3b80312](https://github.com/rudderlabs/rudder-transformer/commit/3b803127d408673fdb3c5b357ff98c9219a42499))
+* remove Accoil destination ([#5837](https://github.com/rudderlabs/rudder-transformer/issues/5837)) ([#5858](https://github.com/rudderlabs/rudder-transformer/issues/5858)) ([945fe5b](https://github.com/rudderlabs/rudder-transformer/commit/945fe5b32e618e415896ada6c5902da9cc6dde87))
+* **zendesk:** migrate enrolled identify, group, and track to batching framework ([#5835](https://github.com/rudderlabs/rudder-transformer/issues/5835)) ([ce1caa1](https://github.com/rudderlabs/rudder-transformer/commit/ce1caa1b836f505bfd92be7ac436311ba2b452c0)), closes [#5830](https://github.com/rudderlabs/rudder-transformer/issues/5830)
+
+
+### Bug Fixes
+
+* **active_campaign:** bound partner response in surfaced errors ([#5824](https://github.com/rudderlabs/rudder-transformer/issues/5824)) ([45f4896](https://github.com/rudderlabs/rudder-transformer/commit/45f48963b3089ff53a613d9a6dc0db3c3016cd11))
+* **gainsight:** classify malformed company responses in group transforms ([#5844](https://github.com/rudderlabs/rudder-transformer/issues/5844)) ([144631d](https://github.com/rudderlabs/rudder-transformer/commit/144631d6d43273d9e01276a70fa4c30dfaf0bf89))
+* **gaoc:** gate Google email normalization by workspace ([#5859](https://github.com/rudderlabs/rudder-transformer/issues/5859)) ([d869551](https://github.com/rudderlabs/rudder-transformer/commit/d869551a7426b1788146f949c3d6cc5364c155a7))
+* **klaviyo:** unset null custom properties on rETL identify events ([#5862](https://github.com/rudderlabs/rudder-transformer/issues/5862)) ([bbab7e4](https://github.com/rudderlabs/rudder-transformer/commit/bbab7e475e8410cd3bca3055f3b8e0dc264d2a57))
+* **shopify:** return per-event 400 for malformed line items ([#5863](https://github.com/rudderlabs/rudder-transformer/issues/5863)) ([1f029ce](https://github.com/rudderlabs/rudder-transformer/commit/1f029ce1438b566e466dc8bc2b8acc8bd8b5aee2))
+* **slack:** safely stringify object-valued properties and traits ([#5832](https://github.com/rudderlabs/rudder-transformer/issues/5832)) ([2ec96b8](https://github.com/rudderlabs/rudder-transformer/commit/2ec96b8e48abda315020dd78eca477c3c9d9d8a3))
+* **topsort:** send a placement only when it has a path ([#5841](https://github.com/rudderlabs/rudder-transformer/issues/5841)) ([f3004d2](https://github.com/rudderlabs/rudder-transformer/commit/f3004d2f6e45915e511e023ea3c151099058ac21))
+* **topsort:** send a placement only when it has a path ([#5846](https://github.com/rudderlabs/rudder-transformer/issues/5846)) ([3620688](https://github.com/rudderlabs/rudder-transformer/commit/36206882221b917a0d2d09202b501e2df6f735ca)), closes [#5841](https://github.com/rudderlabs/rudder-transformer/issues/5841)
+* **ut-image:** use curl in the healthcheck instead of wget ([#5855](https://github.com/rudderlabs/rudder-transformer/issues/5855)) ([1efffa7](https://github.com/rudderlabs/rudder-transformer/commit/1efffa7df89427b727f74873a7226784fa938118))
+
 ## [1.173.0](https://github.com/rudderlabs/rudder-transformer/compare/v1.172.2...v1.173.0) (2026-12-04)
 
 

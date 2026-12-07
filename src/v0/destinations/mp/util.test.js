@@ -259,12 +259,14 @@ describe('Unit test cases for generateBatchedPayloadForArray', () => {
       {
         body: { JSON_ARRAY: { batch: JSON.stringify([{ event: 'event1' }]) } },
         endpoint: '/import',
+        endpointPath: 'import',
         headers: { 'Content-Type': 'application/json' },
         params: {},
       },
       {
         body: { JSON_ARRAY: { batch: JSON.stringify([{ event: 'event2' }]) } },
         endpoint: '/import',
+        endpointPath: 'import',
         headers: { 'Content-Type': 'application/json' },
         params: {},
       },
@@ -280,6 +282,7 @@ describe('Unit test cases for generateBatchedPayloadForArray', () => {
         },
       },
       endpoint: '/import',
+      endpointPath: 'import',
       files: {},
       headers: { 'Content-Type': 'application/json' },
       method: 'POST',

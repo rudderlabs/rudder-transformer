@@ -1,8 +1,11 @@
+import MockAdapter from 'axios-mock-adapter';
 import { ProxyV1TestData } from '../../../testTypes';
 import { generateProxyV1Payload, generateMetadata } from '../../../testUtils';
-import { destType, proxyV1RetryableErrorStatTags } from '../common';
+import { destType, endpoint, headers, proxyV1RetryableErrorStatTags } from '../common';
 
 const metadataArray = [generateMetadata(1)];
+const malformedJobs = [generateMetadata(1), generateMetadata(2)];
+const malformedEndpoint = `${endpoint}/malformed-response`;
 
 // https://documentation.bloomreach.com/engagement/reference/tips-and-best-practices
 export const otherProxyV1: ProxyV1TestData[] = [
@@ -209,6 +212,52 @@ export const otherProxyV1: ProxyV1TestData[] = [
             statTags: proxyV1RetryableErrorStatTags,
             message: 'BLOOMREACH: Error encountered in transformer proxy V1',
             status: 500,
+          },
+        },
+      },
+    },
+  },
+  {
+    id: 'bloomreach_v1_malformed_2xx',
+    name: destType,
+    description:
+      '[Proxy v1 API] :: A malformed 2xx response aborts every job without echoing the body',
+    successCriteria: 'Should return per-job 400 without response text',
+    scenario: 'Framework',
+    feature: 'dataDelivery',
+    module: 'destination',
+    version: 'v1',
+    input: {
+      request: {
+        body: generateProxyV1Payload(
+          {
+            endpoint: malformedEndpoint,
+            headers,
+            JSON: { commands: [{ name: 'customers' }, { name: 'customers' }] },
+          },
+          malformedJobs,
+        ),
+        method: 'POST',
+      },
+    },
+    mockFns: (mockAdapter: MockAdapter) => {
+      mockAdapter
+        .onPost(malformedEndpoint)
+        .replyOnce(200, { success: true, probe: 'unexpected response text' });
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: {
+            status: 400,
+            message: 'BLOOMREACH: Unexpected response shape',
+            statTags: { ...proxyV1RetryableErrorStatTags, errorType: 'aborted' },
+            response: malformedJobs.map((metadata) => ({
+              statusCode: 400,
+              metadata,
+              error: 'BLOOMREACH: Unexpected response shape',
+            })),
           },
         },
       },

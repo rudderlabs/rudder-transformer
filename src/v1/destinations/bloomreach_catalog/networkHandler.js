@@ -24,15 +24,22 @@ const tags = require('../../../v0/util/tags');
 //   },
 // ]
 const checkIfEventIsAbortableAndExtractErrorMessage = (element) => {
+  if (element === null || typeof element !== 'object') {
+    return { isAbortable: true, errorMsg: 'BLOOMREACH_CATALOG: Invalid result entry' };
+  }
   if (element.success) {
     return { isAbortable: false, errorMsg: '' };
   }
 
-  const errorMsg = Object.values(element.errors || {})
-    .flat()
-    .join(', ');
-
-  return { isAbortable: true, errorMsg };
+  try {
+    const errorMsg = Object.values(element.errors || {})
+      .flat()
+      .join(', ');
+    return { isAbortable: true, errorMsg };
+  } catch (error) {
+    // A malformed nested value may not be convertible to a string.
+    return { isAbortable: true, errorMsg: 'BLOOMREACH_CATALOG: Command rejected by destination' };
+  }
 };
 
 const responseHandler = (responseParams) => {
@@ -43,6 +50,15 @@ const responseHandler = (responseParams) => {
   const { response, status } = destinationResponse;
 
   if (isHttpStatusSuccess(status)) {
+    if (!Array.isArray(response)) {
+      throw new TransformerProxyError('BLOOMREACH_CATALOG: Unexpected response shape', 400);
+    }
+    if (response.length !== rudderJobMetadata.length) {
+      throw new TransformerProxyError(
+        'BLOOMREACH_CATALOG: Response length does not match request',
+        400,
+      );
+    }
     // check for Partial Event failures and Successes
     response.forEach((event, idx) => {
       const proxyOutput = {

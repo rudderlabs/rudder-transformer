@@ -57,9 +57,16 @@ const messageV2 = {
   context: { traits: { email: 'oauth-v2@example.com', name: 'abcd124' } },
 };
 const marketplaceHeaders = {
-  'X-Zendesk-Marketplace-Name': 'RudderStack',
-  'X-Zendesk-Marketplace-Organization-Id': '3339',
-  'X-Zendesk-Marketplace-App-Id': '263241',
+  1: {
+    'X-Zendesk-Marketplace-Name': 'RudderStack',
+    'X-Zendesk-Marketplace-Organization-Id': '3339',
+    'X-Zendesk-Marketplace-App-Id': '263241',
+  },
+  2: {
+    'X-Zendesk-Marketplace-Name': 'RudderStack',
+    'X-Zendesk-Marketplace-Organization-Id': '5495',
+    'X-Zendesk-Marketplace-App-Id': '1325066',
+  },
 };
 const expectedBody = (email: string) => ({
   event: {
@@ -78,10 +85,12 @@ const expectedRequest = ({
   authorization,
   email,
   subdomain = 'rudderlabshelp',
+  integrationVersion = 1,
 }: {
   authorization: string;
   email: string;
   subdomain?: string;
+  integrationVersion?: 1 | 2;
 }) => ({
   version: '1',
   type: 'REST',
@@ -91,7 +100,7 @@ const expectedRequest = ({
   headers: {
     Authorization: authorization,
     'Content-Type': 'application/json',
-    ...(!authorization.startsWith('Bearer ') ? marketplaceHeaders : {}),
+    ...marketplaceHeaders[integrationVersion],
   },
   params: {},
   body: { JSON: expectedBody(email), XML: {}, JSON_ARRAY: {}, FORM: {} },
@@ -248,6 +257,7 @@ export const frameworkData = [
           authorization: `Bearer ${oauthToken}`,
           email: 'oauth-v2@example.com',
           subdomain: oauthSubdomain,
+          integrationVersion: 2,
         }),
       ),
     ],
@@ -276,6 +286,7 @@ export const frameworkData = [
           authorization: `Bearer ${oauthToken}`,
           email: 'oauth-v2@example.com',
           subdomain: oauthSubdomain,
+          integrationVersion: 2,
         }),
       ),
     ],

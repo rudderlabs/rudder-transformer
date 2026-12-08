@@ -34,7 +34,7 @@ Consent keys (`oneTrustCookieCategories`, `ketchConsentPurposes`, `consentManage
 
 ### What the code uses today
 
-Every request (intermediate calls and the final delivered request) uses **HTTP Basic auth with a customer API token**, built in `processSingleMessage` (`transform.ts`):
+On the framework path, v1 requests (transform-time and delivered) use **HTTP Basic auth with a customer API token**; v2 requests use **OAuth Bearer auth** with the linked account's access token. The legacy v1 `processSingleMessage` (`transform.ts`) builds Basic auth as follows:
 
 ```js
 const unencodedBase64Str = `${destinationConfig.email}/token:${destinationConfig.apiToken}`;
@@ -44,10 +44,8 @@ headers = {
 };
 ```
 
-- Config fields: `email`, `apiToken`, `domain`. There is no OAuth field or account.
-- `db-config.json` has no `auth` block, so the destination is **not** an OAuth destination in RudderStack.
-- `rudder-auth` has a `zendesk` OAuth strategy (`src/controllers/oauthImplementations/zendesk.ts`, scope `read`). It is not wired to this destination: no `auth` config, no account, and the transformer never reads an access token. It appears to serve the Zendesk source. NEEDS REVIEW: confirm which product uses that role.
-- The final delivered requests also carry Zendesk Marketplace headers from `config.js` (`X-Zendesk-Marketplace-Name: RudderStack`, `X-Zendesk-Marketplace-Organization-Id: 3339`, `X-Zendesk-Marketplace-App-Id: 263241`). Intermediate calls made through `handleHttpRequest` do **not** send these headers.
+- v1 uses `email`, `apiToken` and `domain`; v2 uses the linked OAuth account's subdomain and `metadata.secret.accessToken`.
+- On the framework path, **every Zendesk request** (transform-time calls and delivered requests) carries Marketplace headers: `X-Zendesk-Marketplace-Name: RudderStack` for both majors, `X-Zendesk-Marketplace-Organization-Id: 3339` and `X-Zendesk-Marketplace-App-Id: 263241` for v1, or `X-Zendesk-Marketplace-Organization-Id: 5495` and `X-Zendesk-Marketplace-App-Id: 1325066` for v2. The legacy v1 delivered-request headers in `config.js` are unchanged.
 
 ### What Zendesk now says
 
@@ -67,9 +65,8 @@ Zendesk's [Security and authentication](https://developer.zendesk.com/api-refere
 
 ### Impact
 
-- This destination already breaks the Aug 12, 2025 third-party policy: it uses customer API tokens while identifying itself as a Marketplace app.
-- New Zendesk accounts (created on or after Jul 28, 2026) cannot use this destination at all. From Oct 27, 2026 customers cannot create a new token to set it up. All connections stop authenticating on **Apr 30, 2027**.
-- A migration needs a global OAuth client with refresh tokens, an `auth` block and account definition in `rudder-integrations-config`, and transformer changes to send `Bearer` tokens and handle token refresh/expiry. NEEDS REVIEW: track the migration owner and ticket.
+- Legacy v1 uses customer API tokens while identifying itself as a Marketplace app; v2 uses OAuth.
+- New Zendesk accounts (created on or after Jul 28, 2026) cannot use v1 API tokens. From Oct 27, 2026 customers cannot create a new token for v1. Existing v1 token connections stop authenticating on **Apr 30, 2027**.
 
 ## Integration Functionalities
 
@@ -120,7 +117,7 @@ A 429 from an intermediate call becomes a `NetworkError` with a retryable error 
 
 ### Intermediate Calls
 
-All intermediate calls go to `https://{domain}.zendesk.com/api/v2/` with the Basic auth header.
+Framework intermediate calls go to `https://{subdomain}.zendesk.com/api/v2/` with the version-specific auth and Marketplace headers described above (`domain` for v1, linked account subdomain for v2).
 
 #### Identify
 
@@ -165,7 +162,7 @@ Why: Zendesk only stores custom user data in pre-defined user fields, and identi
 
 ### OAuth Support
 
-- **Supported**: No. See [Authentication](#authentication). This is the main open risk for the integration.
+- **v2**: Supported through the linked OAuth account; v1 continues to use Basic auth with an API token. See [Authentication](#authentication).
 
 ### Additional Functionalities
 

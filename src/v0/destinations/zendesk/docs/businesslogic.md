@@ -2,19 +2,17 @@
 
 ## Overview
 
-Each event is transformed by `processSingleMessage` (`transform.ts`). It builds the Basic auth header from `email` and `apiToken`, sets the base URL to `https://{domain}.zendesk.com/api/v2/` and routes by event type. Most Zendesk writes happen as intermediate calls during transformation. The returned response is the last call of the flow.
+On the framework path, each event is routed by `routerTransform.ts` using a client configured for its integration major: v1 uses Basic auth and the configured `domain`, while v2 uses OAuth Bearer auth and the linked account's subdomain. Most Zendesk writes happen as intermediate calls during transformation; group and track return a request for delivery.
 
-Headers on delivered responses:
+Headers on framework transform-time calls and delivered requests (legacy v1 delivery retains the same v1 Marketplace values):
 
-| Header                                  | Value                                      |
-| --------------------------------------- | ------------------------------------------ |
-| `Authorization`                         | `Basic base64("{email}/token:{apiToken}")` |
-| `Content-Type`                          | `application/json`                         |
-| `X-Zendesk-Marketplace-Name`            | `RudderStack`                              |
-| `X-Zendesk-Marketplace-Organization-Id` | `3339`                                     |
-| `X-Zendesk-Marketplace-App-Id`          | `263241`                                   |
-
-Intermediate calls send only `Authorization` and `Content-Type`.
+| Header                                  | v1 value                                   | v2 value               |
+| --------------------------------------- | ------------------------------------------ | ---------------------- |
+| `Authorization`                         | `Basic base64("{email}/token:{apiToken}")` | `Bearer {accessToken}` |
+| `Content-Type`                          | `application/json`                         | `application/json`     |
+| `X-Zendesk-Marketplace-Name`            | `RudderStack`                              | `RudderStack`          |
+| `X-Zendesk-Marketplace-Organization-Id` | `3339`                                     | `5495`                 |
+| `X-Zendesk-Marketplace-App-Id`          | `263241`                                   | `1325066`              |
 
 ## Field Mappings
 
@@ -66,7 +64,7 @@ The user for the membership is resolved from `context.traits.email` (or `context
 
 ## API Endpoints and Request Flow
 
-All paths are relative to `https://{domain}.zendesk.com/api/v2/`.
+All paths are relative to `https://{subdomain}.zendesk.com/api/v2/` (`domain` for v1; linked account subdomain for v2).
 
 ### Identify
 

@@ -17,8 +17,12 @@ export const V1_MARKETPLACE_HEADERS = {
   'X-Zendesk-Marketplace-Organization-Id': '3339',
   'X-Zendesk-Marketplace-App-Id': '263241',
 };
-// INT-7747: Add the new Marketplace app IDs after Zendesk approves the global OAuth app.
-export const V2_MARKETPLACE_HEADERS: Record<string, string> = {};
+// INT-7747: Zendesk assigned the v2 Marketplace app ID on submission, ahead of listing approval.
+export const V2_MARKETPLACE_HEADERS: Record<string, string> = {
+  'X-Zendesk-Marketplace-Name': 'RudderStack',
+  'X-Zendesk-Marketplace-Organization-Id': '5495',
+  'X-Zendesk-Marketplace-App-Id': '1325066',
+};
 export const getMarketplaceHeaders = (version?: number): Record<string, string> =>
   getDestinationVersion(version) >= 2 ? V2_MARKETPLACE_HEADERS : V1_MARKETPLACE_HEADERS;
 export const MAPPINGS = { identify: identifyMapping, group: groupMapping };

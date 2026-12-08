@@ -260,6 +260,14 @@ describe('EverflowIntegration', () => {
     expect(params).toHaveProperty('aid', 123);
   });
 
+  it('skips a whitespace-only aid in favour of the next advertiser ID alias', () => {
+    const { params } = transform(track({ properties: { aid: '   ', advertiserId: 789 } }), {
+      ...destination.Config,
+      advertiserId: 123,
+    });
+    expect(params).toHaveProperty('aid', 789);
+  });
+
   it('omits a whitespace-only event advertiser ID when no account is configured', () => {
     expect(transform(track({ properties: { aid: '   ' } })).params).not.toHaveProperty('aid');
   });

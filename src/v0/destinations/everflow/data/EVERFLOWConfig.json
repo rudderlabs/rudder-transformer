@@ -61,10 +61,6 @@
       "sourceKeys": ["properties.affid", "properties.affiliateId", "properties.affiliate_id"],
       "destKey": "affid"
     },
-    {
-      "sourceKeys": ["properties.aid", "properties.advertiserId", "properties.advertiser_id"],
-      "destKey": "aid"
-    },
     { "sourceKeys": "properties.adv1", "destKey": "adv1", "metadata": { "type": "toString" } },
     { "sourceKeys": "properties.adv2", "destKey": "adv2", "metadata": { "type": "toString" } },
     { "sourceKeys": "properties.adv3", "destKey": "adv3", "metadata": { "type": "toString" } },
@@ -80,6 +76,7 @@
       "metadata": { "type": "toString" }
     }
   ],
+  "advertiserIdPaths": ["properties.aid", "properties.advertiserId", "properties.advertiser_id"],
   "amountPaths": ["properties.revenue", "properties.total", "properties.value", "properties.price"],
   "currencyPath": "properties.currency",
   "timestampPaths": ["timestamp", "originalTimestamp"]

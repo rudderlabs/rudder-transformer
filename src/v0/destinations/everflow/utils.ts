@@ -18,6 +18,7 @@ type MappingEntry = {
 
 type EverflowMappingConfig = {
   standardMappings: MappingEntry[];
+  advertiserIdPaths: string[];
   amountPaths: string | string[];
   currencyPath: string;
   timestampPaths: string | string[];
@@ -47,6 +48,21 @@ const resolveAmount = (message: EverflowMessage): number | undefined => {
     throw new InstrumentationError('Everflow amount must be a valid decimal number.');
   }
   return amount;
+};
+
+// The first alias holding a number or a non-blank string wins, so a blank `aid` can't mask
+// `advertiserId`; with none, the account Advertiser ID applies.
+const resolveAdvertiserId = (
+  message: EverflowMessage,
+  accountAdvertiserId: EverflowDestinationConfig['advertiserId'],
+): unknown => {
+  for (const path of EVERFLOW_MAPPING_CONFIG.advertiserIdPaths) {
+    const value = getValueFromMessage(message, path);
+    if (typeof value === 'number' || (typeof value === 'string' && value.trim())) {
+      return value;
+    }
+  }
+  return accountAdvertiserId;
 };
 
 const resolveCurrency = (message: EverflowMessage): string | undefined => {
@@ -93,11 +109,10 @@ export const buildEverflowParams = (
   message: EverflowMessage,
   config: Pick<EverflowDestinationConfig, 'networkId' | 'verificationToken' | 'advertiserId'>,
 ): Record<string, unknown> => {
-  const { aid: eventAid, ...mappedParams } = constructPayload(
+  const mappedParams = constructPayload(
     message,
     EVERFLOW_MAPPING_CONFIG.standardMappings,
   ) as Record<string, unknown>;
-  const advertiserId = typeof eventAid === 'string' && !eventAid.trim() ? undefined : eventAid;
 
   // `constructPayload` never emits empty values, so only the optional block below needs filtering.
   return {
@@ -106,7 +121,7 @@ export const buildEverflowParams = (
     ...pickBy(
       {
         verification_token: config.verificationToken,
-        aid: advertiserId ?? config.advertiserId,
+        aid: resolveAdvertiserId(message, config.advertiserId),
         amount: resolveAmount(message),
         currency: resolveCurrency(message),
         timestamp: resolveTimestamp(message),

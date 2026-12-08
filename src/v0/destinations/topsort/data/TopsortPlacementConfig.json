@@ -13,7 +13,7 @@
     "destKey": "page",
     "sourceKeys": "properties.pageNumber",
     "metadata": {
-      "toInt": true
+      "type": "toInt"
     },
     "required": false
   },
@@ -21,7 +21,7 @@
     "destKey": "pageSize",
     "sourceKeys": "properties.pageSize",
     "metadata": {
-      "toInt": true
+      "type": "toInt"
     },
     "required": false
   },

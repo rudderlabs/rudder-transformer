@@ -14,7 +14,7 @@
     "destKey": "quantity",
     "sourceKeys": ["quantity", "properties.quantity"],
     "metadata": {
-      "toInt": true
+      "type": "toInt"
     }
   },
   {

@@ -1,0 +1,63 @@
+{
+  "name": "webhook",
+  "description": "userIdPath reads from request details in context when they are enabled",
+  "input": {
+    "request": {
+      "query": {
+        "uid": ["query-user"],
+        "writeKey": ["write_key"]
+      },
+      "body": "{\"prop1\":\"value1\"}",
+      "headers": {
+        "Accept-Encoding": "gzip",
+        "User-Agent": "Go-http-client/1.1",
+        "X-Forwarded-For": "192.0.2.30",
+        "Connection": "keep-alive",
+        "Content-Length": "18",
+        "Content-Type": "application/json"
+      },
+      "method": "POST"
+    },
+    "source": {
+      "config": "{\"putRequestDetailsInContext\":true,\"userIdPath\":\"context.query_parameters.uid\"}"
+    }
+  },
+  "output": {
+    "response": {
+      "status": 200,
+      "body": "OK"
+    },
+    "queue": [
+      {
+        "type": "track",
+        "event": "webhook_source_event",
+        "properties": {
+          "prop1": "value1"
+        },
+        "anonymousId": "97fcd7b2-cc24-47d7-b776-057b7b199513",
+        "userId": "query-user",
+        "context": {
+          "method": "POST",
+          "url": "/v1/webhook?writeKey=write_key&uid=query-user",
+          "proto": "HTTP/1.1",
+          "headers": {
+            "Accept-Encoding": "gzip",
+            "User-Agent": "Go-http-client/1.1",
+            "X-Forwarded-For": "192.0.2.30",
+            "Connection": "keep-alive",
+            "Content-Length": "18",
+            "Content-Type": "application/json"
+          },
+          "query_parameters": {
+            "uid": "query-user",
+            "writeKey": "write_key"
+          }
+        },
+        "receivedAt": "2024-03-03T04:48:29.000Z",
+        "request_ip": "192.0.2.30",
+        "messageId": "00000000-0000-0000-0000-000000000000"
+      }
+    ],
+    "errQueue": []
+  }
+}

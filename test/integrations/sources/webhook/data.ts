@@ -61,6 +61,8 @@ const userIdPathCases: UserIdPathCase[] = [
     config: { userIdPath: 'properties.constructor.name' },
   },
   { title: 'prototype key is not read', config: { userIdPath: 'properties.__proto__' } },
+  { title: 'string length is not read', config: { userIdPath: 'properties.user_id.length' } },
+  { title: 'array length is not read', config: { userIdPath: 'properties.array_id.length' } },
   { title: 'empty path', config: { userIdPath: '' } },
   { title: 'non-string path', config: { userIdPath: 123 } },
 ];

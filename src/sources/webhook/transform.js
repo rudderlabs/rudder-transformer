@@ -1,3 +1,4 @@
+const { get, has, isPlainObject } = require('lodash');
 const { flattenQueryParams: flattenMapWithArrayValues } = require('@rudderstack/integrations-lib');
 const {
   removeUndefinedAndNullValues,
@@ -10,23 +11,6 @@ const {
 // wildcards.
 const USER_ID_PATH_REGEX = /^[A-Z_a-z][\w-]{0,49}(\.[A-Z_a-z][\w-]{0,49}){0,9}$/;
 
-// Walks own properties only, so a path such as `properties.constructor.name` cannot pick up
-// inherited values (lodash `get` would return 'Object' for it on any body).
-function getOwnValue(obj, path) {
-  let current = obj;
-  for (const key of path.split('.')) {
-    if (
-      current === null ||
-      typeof current !== 'object' ||
-      !Object.prototype.hasOwnProperty.call(current, key)
-    ) {
-      return undefined;
-    }
-    current = current[key];
-  }
-  return current;
-}
-
 /**
  * Reads the configured userId from the built event. Returns undefined when the path is
  * unset or invalid, or when the value is not a non-empty string or a finite number, so
@@ -37,7 +21,13 @@ function getUserId(response, userIdPath) {
   if (!USER_ID_PATH_REGEX.test(path)) {
     return undefined;
   }
-  const value = getOwnValue(response, path);
+  // `has` checks every path segment is an own property; `get` alone would follow inherited
+  // ones (e.g. `properties.constructor.name` resolves to 'Object' on any body). The field's
+  // parent must also be a plain object, because strings and arrays have an own `length`
+  // (`properties.user_id.length` would otherwise give every same-length ID one userId).
+  const lastDot = path.lastIndexOf('.');
+  const parent = lastDot === -1 ? response : get(response, path.slice(0, lastDot));
+  const value = has(response, path) && isPlainObject(parent) ? get(response, path) : undefined;
   if (typeof value === 'number' && Number.isFinite(value)) {
     return String(value);
   }

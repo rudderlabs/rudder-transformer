@@ -13,7 +13,7 @@
       "method": "POST"
     },
     "source": {
-      "config": "{\"userIdPath\":\"properties.array_id\"}"
+      "config": "{\"userIdPath\":\"object_id\"}"
     }
   },
   "output": {

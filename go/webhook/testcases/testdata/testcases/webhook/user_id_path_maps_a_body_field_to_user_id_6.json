@@ -13,7 +13,7 @@
       "method": "POST"
     },
     "source": {
-      "config": "{\"userIdPath\":\"properties.blank_id\"}"
+      "config": "{\"userIdPath\":\"empty_id\"}"
     }
   },
   "output": {

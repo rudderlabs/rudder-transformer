@@ -1,13 +1,13 @@
 {
   "name": "webhook",
-  "description": "userIdPath reads from request details in context when they are enabled",
+  "description": "userIdPath reads the body, not request details in context, when they are enabled",
   "input": {
     "request": {
       "query": {
         "uid": ["query-user"],
         "writeKey": ["write_key"]
       },
-      "body": "{\"prop1\":\"value1\"}",
+      "body": "{\"prop1\":\"value1\",\"uid\":\"body-user\"}",
       "headers": {
         "Accept-Encoding": "gzip",
         "User-Agent": "Go-http-client/1.1",
@@ -19,7 +19,7 @@
       "method": "POST"
     },
     "source": {
-      "config": "{\"putRequestDetailsInContext\":true,\"userIdPath\":\"context.query_parameters.uid\"}"
+      "config": "{\"putRequestDetailsInContext\":true,\"userIdPath\":\"uid\"}"
     }
   },
   "output": {
@@ -32,10 +32,10 @@
         "type": "track",
         "event": "webhook_source_event",
         "properties": {
-          "prop1": "value1"
+          "prop1": "value1",
+          "uid": "body-user"
         },
-        "anonymousId": "97fcd7b2-cc24-47d7-b776-057b7b199513",
-        "userId": "query-user",
+        "userId": "body-user",
         "context": {
           "method": "POST",
           "url": "/v1/webhook?writeKey=write_key&uid=query-user",

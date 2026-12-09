@@ -13,7 +13,7 @@
       "method": "POST"
     },
     "source": {
-      "config": "{\"userIdPath\":\"properties.numeric_id\"}"
+      "config": "{\"userIdPath\":\"numeric_id\"}"
     }
   },
   "output": {
@@ -46,7 +46,6 @@
             }
           }
         },
-        "anonymousId": "97fcd7b2-cc24-47d7-b776-057b7b199513",
         "userId": "42",
         "context": {},
         "receivedAt": "2024-03-03T04:48:29.000Z",

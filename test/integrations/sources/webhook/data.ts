@@ -5,7 +5,7 @@ const defaultMockFns = () => {
   jest.spyOn(utils, 'generateUUID').mockReturnValue(ANONYMOUS_ID);
 };
 
-// FullStory-like webhook body: the user ID sits in the body, which lands under `properties`.
+// FullStory-like webhook body. userIdPath is relative to this body, not to the built event.
 const userIdBody = {
   user_id: 'user-123',
   numeric_id: 42,
@@ -25,44 +25,33 @@ type UserIdPathCase = {
 };
 
 const userIdPathCases: UserIdPathCase[] = [
-  {
-    title: 'top-level body field',
-    config: { userIdPath: 'properties.user_id' },
-    userId: 'user-123',
-  },
-  {
-    title: 'nested body field',
-    config: { userIdPath: 'properties.data.user.id' },
-    userId: 'deep-user',
-  },
+  { title: 'top-level body field', config: { userIdPath: 'user_id' }, userId: 'user-123' },
+  { title: 'nested body field', config: { userIdPath: 'data.user.id' }, userId: 'deep-user' },
   {
     title: 'surrounding whitespace in the path is trimmed',
-    config: { userIdPath: '  properties.user_id  ' },
+    config: { userIdPath: '  user_id  ' },
     userId: 'user-123',
   },
+  { title: 'numeric value becomes a string', config: { userIdPath: 'numeric_id' }, userId: '42' },
+  { title: 'path not present in the body', config: { userIdPath: 'missing' } },
   {
-    title: 'numeric value becomes a string',
-    config: { userIdPath: 'properties.numeric_id' },
-    userId: '42',
+    title: 'event-relative path is not resolved against the body',
+    config: { userIdPath: 'properties.user_id' },
   },
-  { title: 'path not present in the body', config: { userIdPath: 'properties.missing' } },
-  { title: 'empty string value', config: { userIdPath: 'properties.empty_id' } },
-  { title: 'whitespace-only value', config: { userIdPath: 'properties.blank_id' } },
-  { title: 'boolean value', config: { userIdPath: 'properties.bool_id' } },
-  { title: 'object value', config: { userIdPath: 'properties.object_id' } },
-  { title: 'array value', config: { userIdPath: 'properties.array_id' } },
-  { title: 'bracket array index is rejected', config: { userIdPath: 'properties.items[0].id' } },
-  { title: 'braces are rejected', config: { userIdPath: 'properties.items{0}.id' } },
-  { title: 'numeric segment is rejected', config: { userIdPath: 'properties.items.0.id' } },
-  { title: 'JSONPath syntax is rejected', config: { userIdPath: '$.properties.user_id' } },
-  { title: 'consecutive dots are rejected', config: { userIdPath: 'properties..user_id' } },
-  {
-    title: 'inherited property is not read',
-    config: { userIdPath: 'properties.constructor.name' },
-  },
-  { title: 'prototype key is not read', config: { userIdPath: 'properties.__proto__' } },
-  { title: 'string length is not read', config: { userIdPath: 'properties.user_id.length' } },
-  { title: 'array length is not read', config: { userIdPath: 'properties.array_id.length' } },
+  { title: 'empty string value', config: { userIdPath: 'empty_id' } },
+  { title: 'whitespace-only value', config: { userIdPath: 'blank_id' } },
+  { title: 'boolean value', config: { userIdPath: 'bool_id' } },
+  { title: 'object value', config: { userIdPath: 'object_id' } },
+  { title: 'array value', config: { userIdPath: 'array_id' } },
+  { title: 'bracket array index is rejected', config: { userIdPath: 'items[0].id' } },
+  { title: 'braces are rejected', config: { userIdPath: 'items{0}.id' } },
+  { title: 'numeric segment is rejected', config: { userIdPath: 'items.0.id' } },
+  { title: 'JSONPath syntax is rejected', config: { userIdPath: '$.user_id' } },
+  { title: 'consecutive dots are rejected', config: { userIdPath: 'data..user' } },
+  { title: 'inherited property is not read', config: { userIdPath: 'constructor.name' } },
+  { title: 'prototype key is not read', config: { userIdPath: '__proto__' } },
+  { title: 'string length is not read', config: { userIdPath: 'user_id.length' } },
+  { title: 'array length is not read', config: { userIdPath: 'array_id.length' } },
   { title: 'empty path', config: { userIdPath: '' } },
   { title: 'non-string path', config: { userIdPath: 123 } },
 ];
@@ -92,8 +81,8 @@ const userIdPathOutput = (userId?: string) => ({
         type: 'track',
         event: 'webhook_source_event',
         properties: userIdBody,
-        anonymousId: ANONYMOUS_ID,
-        ...(userId !== undefined && { userId }),
+        // anonymousId is generated only when no userId is mapped.
+        ...(userId !== undefined ? { userId } : { anonymousId: ANONYMOUS_ID }),
         context: {},
       },
     ],
@@ -121,7 +110,7 @@ export const data = [
   },
   {
     name: 'webhook',
-    description: 'userIdPath reads from request details in context when they are enabled',
+    description: 'userIdPath reads the body, not request details in context, when they are enabled',
     module: 'source',
     version: 'v2',
     input: {
@@ -129,7 +118,7 @@ export const data = [
         body: [
           {
             request: {
-              body: JSON.stringify({ prop1: 'value1' }),
+              body: JSON.stringify({ prop1: 'value1', uid: 'body-user' }),
               method: 'POST',
               url: '/v1/webhook?writeKey=write_key&uid=query-user',
               proto: 'HTTP/1.1',
@@ -149,7 +138,7 @@ export const data = [
             source: {
               Config: {
                 putRequestDetailsInContext: true,
-                userIdPath: 'context.query_parameters.uid',
+                userIdPath: 'uid',
               },
             },
           },
@@ -166,9 +155,8 @@ export const data = [
                 {
                   type: 'track',
                   event: 'webhook_source_event',
-                  properties: { prop1: 'value1' },
-                  anonymousId: ANONYMOUS_ID,
-                  userId: 'query-user',
+                  properties: { prop1: 'value1', uid: 'body-user' },
+                  userId: 'body-user',
                   context: {
                     method: 'POST',
                     url: '/v1/webhook?writeKey=write_key&uid=query-user',

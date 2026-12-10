@@ -70,7 +70,9 @@ const handleCartTokenRedisOperations = async (inputEvent, clientId) => {
   const cartToken = extractCartToken(inputEvent);
   try {
     if (isDefinedNotNullNotEmpty(clientId) && isDefinedNotNullNotEmpty(cartToken)) {
-      await RedisDB.setVal(`pixel:${cartToken}`, ['anonymousId', clientId], 43200);
+      await RedisDB.setVal(`pixel:${cartToken}`, ['anonymousId', clientId], 43200, {
+        retryOnFailover: true,
+      });
       stats.increment('shopify_pixel_cart_token_set', {
         event: inputEvent.name,
         writeKey: inputEvent.query_parameters.writeKey,

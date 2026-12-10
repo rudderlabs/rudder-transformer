@@ -131,7 +131,6 @@ export const frameworkCase = ({
   feature: 'router',
   module: 'destination',
   version: 'v0',
-  envOverrides: { ZENDESK_BATCHING_FRAMEWORK_ENABLED_WORKSPACE_IDS: workspaceId },
   mockFns,
   input: { request: { method: 'POST', body: { destType: 'zendesk', input: inputs } } },
   output: { response: { status: 200, body: { output } } },
@@ -185,7 +184,7 @@ const mockGroup = (mock: MockAxiosAdapter) => {
 export const frameworkData = [
   frameworkCase({
     id: 'zendesk-framework-identify',
-    description: 'Enrolled identify completes its writes and emits a request-free 299',
+    description: 'Identify completes its writes and emits a request-free 299',
     mockFns: mockIdentify,
     inputs: [
       {
@@ -202,7 +201,7 @@ export const frameworkData = [
   }),
   frameworkCase({
     id: 'zendesk-framework-group',
-    description: 'Enrolled group upserts an organization and delivers a membership',
+    description: 'Group upserts an organization and delivers a membership',
     mockFns: mockGroup,
     inputs: [
       {
@@ -233,7 +232,7 @@ export const frameworkData = [
   }),
   frameworkCase({
     id: 'zendesk-framework-v1-track',
-    description: 'Enrolled v1 track uses the framework with legacy Basic auth',
+    description: 'v1 track uses Basic auth with the customer API token',
     mockFns: mockUserLookup('example124@email.com'),
     inputs: [{ message, metadata: metadataV1, destination: destinationV1 }],
     output: [
@@ -246,7 +245,7 @@ export const frameworkData = [
   }),
   frameworkCase({
     id: 'zendesk-framework-v2-oauth-track',
-    description: 'Enrolled v2 track uses OAuth credentials instead of the v1 API token',
+    description: 'v2 track uses OAuth credentials instead of the v1 API token',
     mockFns: mockUserLookup('oauth-v2@example.com', oauthSubdomain),
     inputs: [{ message: messageV2, metadata: metadataV2, destination: destinationV2 }],
     output: [
@@ -293,7 +292,7 @@ export const frameworkData = [
   }),
   frameworkCase({
     id: 'zendesk-framework-v2-missing-subdomain',
-    description: 'Enrolled v2 rejects an OAuth account without a subdomain',
+    description: 'v2 rejects an OAuth account without a subdomain',
     inputs: [
       { message: messageV2, metadata: metadataV2, destination: destinationV2WithoutSubdomain },
     ],
@@ -320,7 +319,7 @@ export const frameworkData = [
   }),
   frameworkCase({
     id: 'zendesk-framework-v1-null-optional-identify',
-    description: 'Enrolled v1 identify accepts null secret, event, context, and source name',
+    description: 'v1 identify accepts null secret, event, context, and source name',
     mockFns: mockIdentify,
     inputs: [
       {
@@ -344,7 +343,7 @@ export const frameworkData = [
   }),
   frameworkCase({
     id: 'zendesk-framework-v1-null-optional-group',
-    description: 'Enrolled v1 org-only group accepts null secret, event, context, and source name',
+    description: 'v1 org-only group accepts null secret, event, context, and source name',
     mockFns: mockFields('organization_fields'),
     inputs: [
       {

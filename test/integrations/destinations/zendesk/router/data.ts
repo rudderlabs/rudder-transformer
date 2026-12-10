@@ -1,384 +1,2488 @@
-import { authHeader1, secret1, secret2 } from '../maskedSecrets';
-import { frameworkData } from './frameworkData';
-export const data = [
-  {
-    name: 'zendesk',
-    description: 'Test 0',
-    feature: 'router',
-    module: 'destination',
-    version: 'v0',
-    input: {
-      request: {
-        body: {
-          input: [
-            {
-              destination: {
-                Config: {
-                  apiToken: secret1,
-                  createUsersAsVerified: true,
-                  domain: 'rudderlabshelp',
-                  email: 'myDummyUserName1',
-                  password: 'myDummyPwd1',
-                  removeUsersFromOrganization: true,
-                  sendGroupCallsWithoutUserId: true,
-                },
-                DestinationDefinition: {
-                  DisplayName: 'Zendesk',
-                  ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
-                  Name: 'ZENDESK',
-                },
-                Enabled: true,
-                ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
-                Name: 'zendesk',
-                Transformations: [],
-              },
-              metadata: { jobId: 2, userId: 'u1' },
-              message: {
-                anonymousId: '297b0750-934b-4411-b66c-9b418cdbc0c9',
-                channel: 'web',
-                context: {
-                  app: {
-                    build: '1.0.0',
-                    name: 'RudderLabs JavaScript SDK',
-                    namespace: 'com.rudderlabs.javascript',
-                    version: '1.1.0-beta.2',
-                  },
-                  ip: '0.0.0.0',
-                  library: { name: 'RudderLabs JavaScript SDK', version: '1.1.0-beta.2' },
-                  locale: 'en-GB',
-                  os: { name: '', version: '' },
-                  screen: { density: 2 },
-                  traits: { email: 'example124@email.com', name: 'abcd124' },
-                  userAgent:
-                    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.149 Safari/537.36',
-                },
-                integrations: { All: true },
-                messageId: '0bab70e8-bf2f-449a-a19b-ca6e3bfed9b7',
-                originalTimestamp: '2020-03-23T18:27:28.98Z',
-                receivedAt: '2020-03-23T23:57:29.022+05:30',
-                request_ip: '[::1]:51573',
-                sentAt: '2020-03-23T18:27:28.981Z',
-                timestamp: '2020-03-23T23:57:29.021+05:30',
-                type: 'identify',
-                userId: 'abcd-124',
-              },
-            },
-          ],
-          destType: 'zendesk',
+import { authHeader5, secret1, secret3, secret4 } from '../maskedSecrets';
+import { frameworkCase, frameworkData, workspaceId } from './frameworkData';
+
+// Identify, group, track and page cases served by the shared Zendesk HTTP fixtures in network.ts.
+const eventCases = [
+  frameworkCase({
+    id: 'zendesk-router-identify-missing-name',
+    description: 'Identify without a name trait is rejected',
+    inputs: [
+      {
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
         },
-        method: 'POST',
+        message: {
+          anonymousId: '297b0750-934b-4411-b66c-9b418cdbc0c9',
+          channel: 'web',
+          context: {
+            app: {
+              build: '1.0.0',
+              name: 'RudderLabs JavaScript SDK',
+              namespace: 'com.rudderlabs.javascript',
+              version: '1.1.0-beta.2',
+            },
+            ip: '0.0.0.0',
+            library: {
+              name: 'RudderLabs JavaScript SDK',
+              version: '1.1.0-beta.2',
+            },
+            locale: 'en-GB',
+            os: {
+              name: '',
+              version: '',
+            },
+            screen: {
+              density: 2,
+            },
+            traits: {},
+            userAgent:
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.149 Safari/537.36',
+          },
+          integrations: {
+            All: true,
+          },
+          messageId: '0bab70e8-bf2f-449a-a19b-ca6e3bfed9b7',
+          originalTimestamp: '2020-03-23T18:27:28.98Z',
+          receivedAt: '2020-03-23T23:57:29.022+05:30',
+          request_ip: '[::1]:51573',
+          sentAt: '2020-03-23T18:27:28.981Z',
+          timestamp: '2020-03-23T23:57:29.021+05:30',
+          type: 'identify',
+          userId: 'abcd-124',
+        },
+        metadata: {
+          jobId: 10000,
+          workspaceId: workspaceId,
+        },
       },
-    },
-    output: {
-      response: {
-        status: 200,
-        body: {
-          output: [
-            {
-              batchedRequest: [
-                {
-                  version: '1',
-                  type: 'REST',
-                  method: 'POST',
-                  endpoint: 'https://rudderlabshelp.zendesk.com/api/v2/users/create_or_update.json',
-                  headers: {
-                    Authorization: authHeader1,
-                    'Content-Type': 'application/json',
-                    'X-Zendesk-Marketplace-Name': 'RudderStack',
-                    'X-Zendesk-Marketplace-Organization-Id': '3339',
-                    'X-Zendesk-Marketplace-App-Id': '263241',
-                  },
-                  params: {},
-                  body: {
-                    JSON: {
-                      user: {
-                        email: 'example124@email.com',
-                        name: 'abcd124',
-                        external_id: 'abcd-124',
-                        user_fields: { id: 'abcd-124' },
-                        verified: true,
-                      },
-                    },
-                    XML: {},
-                    JSON_ARRAY: {},
-                    FORM: {},
-                  },
-                  files: {},
-                  userId: '297b0750-934b-4411-b66c-9b418cdbc0c9',
-                },
+    ],
+    output: [
+      {
+        error: 'Missing required value from "name"',
+        statTags: {
+          destType: 'ZENDESK',
+          errorCategory: 'dataValidation',
+          errorType: 'instrumentation',
+          feature: 'router',
+          implementation: 'native',
+          module: 'destination',
+          workspaceId: workspaceId,
+        },
+        statusCode: 400,
+        metadata: [
+          {
+            jobId: 10000,
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        batched: false,
+      },
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-router-track-missing-email',
+    description: 'Track without an email trait is rejected',
+    inputs: [
+      {
+        message: {
+          anonymousId: '223b5f40-9543-4456-a7aa-945c43048185',
+          channel: 'web',
+          context: {
+            app: {
+              build: '1.0.0',
+              name: 'RudderLabs JavaScript SDK',
+              namespace: 'com.rudderlabs.javascript',
+              version: '1.1.15',
+            },
+            campaign: {},
+            library: {
+              name: 'RudderLabs JavaScript SDK',
+              version: '1.1.15',
+            },
+            locale: 'en-US',
+            os: {
+              name: '',
+              version: '',
+            },
+            page: {
+              path: '/home/a/Desktop/pybox/Bingads.html',
+              referrer: '$direct',
+              referring_domain: '',
+              search: '',
+              title: 'Rudder Test',
+              url: 'file:///home/a/Desktop/pybox/Bingads.html',
+            },
+            screen: {
+              density: 1,
+            },
+            traits: {
+              country: 'UK',
+              name: 'John Wick',
+              userId: 'abcd-124',
+            },
+            userAgent:
+              'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/89.0.4389.90 Safari/537.36',
+          },
+          event: 'Rudderlabs Track me',
+          integrations: {
+            All: true,
+          },
+          messageId: '017f5227-ead3-4b7d-9794-1465022327be',
+          originalTimestamp: '2021-03-25T14:36:47.695Z',
+          properties: {
+            category: 'category',
+            label: 'label',
+            userId: 'abcd-124',
+            value: 'value',
+          },
+          receivedAt: '2021-03-25T20:06:47.701+05:30',
+          request_ip: '[::1]',
+          rudderId: 'd1b1b23f-c855-4b86-bad7-091f7bbe99fe',
+          sentAt: '2021-03-25T14:36:47.695Z',
+          timestamp: '2021-03-25T20:06:47.701+05:30',
+          type: 'track',
+          userId: '0000000000',
+        },
+        metadata: {
+          sourceId: '1pvRRLH8kBCH6c88kNAQjRmhb8Z',
+          destinationId: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
+          jobId: 47,
+          destinationType: 'ZENDESK',
+          messageId: '017f5227-ead3-4b7d-9794-1465022327be',
+          messageIds: null,
+          rudderId: 'd1b1b23f-c855-4b86-bad7-091f7bbe99fe',
+          receivedAt: '2021-03-25T20:06:47.701+05:30',
+          workspaceId: workspaceId,
+        },
+        destination: {
+          ID: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
+          Name: 'Zendesk',
+          DestinationDefinition: {
+            ID: '1pvRK5OiIrZkhCbFISQY5e55hX1',
+            Name: 'ZENDESK',
+            DisplayName: 'Zendesk',
+            Config: {
+              destConfig: {
+                defaultConfig: [
+                  'email',
+                  'apiToken',
+                  'domain',
+                  'createUsersAsVerified',
+                  'sendGroupCallsWithoutUserId',
+                  'removeUsersFromOrganization',
+                ],
+              },
+              excludeKeys: [],
+              includeKeys: [],
+              routerTransform: false,
+              secretKeys: ['apiToken'],
+              supportedSourceTypes: [
+                'android',
+                'ios',
+                'web',
+                'unity',
+                'amp',
+                'cloud',
+                'reactnative',
               ],
-              metadata: [{ jobId: 2, userId: 'u1' }],
-              batched: false,
-              statusCode: 299,
-              destination: {
-                Config: {
-                  apiToken: secret1,
-                  createUsersAsVerified: true,
-                  domain: 'rudderlabshelp',
-                  email: 'myDummyUserName1',
-                  password: 'myDummyPwd1',
-                  removeUsersFromOrganization: true,
-                  sendGroupCallsWithoutUserId: true,
-                },
-                DestinationDefinition: {
-                  DisplayName: 'Zendesk',
-                  ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
-                  Name: 'ZENDESK',
-                },
-                Enabled: true,
-                ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
-                Name: 'zendesk',
-                Transformations: [],
-              },
             },
-          ],
+          },
+          Config: {
+            apiToken: secret3,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'test@rudder.com',
+            removeUsersFromOrganization: false,
+            sendGroupCallsWithoutUserId: false,
+          },
+          Enabled: true,
+          Transformations: [],
+          IsProcessorEnabled: true,
+        },
+        libraries: [],
+        request: {
+          query: {},
         },
       },
-    },
-  },
-  {
-    name: 'zendesk',
-    description: 'Test 1',
-    feature: 'router',
-    module: 'destination',
-    version: 'v0',
-    input: {
-      request: {
-        body: {
-          input: [
-            {
-              destination: {
-                Config: {
-                  apiToken: secret1,
-                  createUsersAsVerified: true,
-                  domain: 'rudderlabshelp',
-                  email: 'myDummyUserName1',
-                  password: 'myDummyPwd1',
-                  removeUsersFromOrganization: true,
-                  sendGroupCallsWithoutUserId: true,
-                },
-                DestinationDefinition: {
-                  DisplayName: 'Zendesk',
-                  ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
-                  Name: 'ZENDESK',
-                },
-                Enabled: true,
-                ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
-                Name: 'zendesk',
-                Transformations: [],
+    ],
+    output: [
+      {
+        error: 'email not found in traits.',
+        statTags: {
+          destType: 'ZENDESK',
+          errorCategory: 'dataValidation',
+          errorType: 'instrumentation',
+          destinationId: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
+          feature: 'router',
+          implementation: 'native',
+          module: 'destination',
+          workspaceId: workspaceId,
+        },
+        statusCode: 400,
+        metadata: [
+          {
+            sourceId: '1pvRRLH8kBCH6c88kNAQjRmhb8Z',
+            destinationId: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
+            jobId: 47,
+            destinationType: 'ZENDESK',
+            messageId: '017f5227-ead3-4b7d-9794-1465022327be',
+            messageIds: null,
+            rudderId: 'd1b1b23f-c855-4b86-bad7-091f7bbe99fe',
+            receivedAt: '2021-03-25T20:06:47.701+05:30',
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          ID: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
+          Name: 'Zendesk',
+          DestinationDefinition: {
+            ID: '1pvRK5OiIrZkhCbFISQY5e55hX1',
+            Name: 'ZENDESK',
+            DisplayName: 'Zendesk',
+            Config: {
+              destConfig: {
+                defaultConfig: [
+                  'email',
+                  'apiToken',
+                  'domain',
+                  'createUsersAsVerified',
+                  'sendGroupCallsWithoutUserId',
+                  'removeUsersFromOrganization',
+                ],
               },
-              metadata: { jobId: 2, userId: 'u1' },
-              message: {
-                anonymousId: '297b0750-934b-4411-b66c-9b418cdbc0c9',
-                channel: 'web',
-                context: {
-                  app: {
-                    build: '1.0.0',
-                    name: 'RudderLabs JavaScript SDK',
-                    namespace: 'com.rudderlabs.javascript',
-                    version: '1.1.0-beta.2',
-                  },
-                  ip: '0.0.0.0',
-                  library: { name: 'RudderLabs JavaScript SDK', version: '1.1.0-beta.2' },
-                  locale: 'en-GB',
-                  os: { name: '', version: '' },
-                  screen: { density: 2 },
-                  traits: { email: 'example124@email.com', name: 'abcd124' },
-                  userAgent:
-                    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.149 Safari/537.36',
-                },
-                groupId: 'group-124',
-                integrations: { All: true },
-                messageId: '2d54ba80-ce5f-4bcb-b1d7-7587e7a865fc',
-                originalTimestamp: '2020-03-23T18:27:28.983Z',
-                receivedAt: '2020-03-23T23:57:29.022+05:30',
-                request_ip: '[::1]:51574',
-                sentAt: '2020-03-23T18:27:28.983Z',
-                timestamp: '2020-03-23T23:57:29.022+05:30',
-                traits: {
-                  domainNames: 'cw124.com',
+              excludeKeys: [],
+              includeKeys: [],
+              routerTransform: false,
+              secretKeys: ['apiToken'],
+              supportedSourceTypes: [
+                'android',
+                'ios',
+                'web',
+                'unity',
+                'amp',
+                'cloud',
+                'reactnative',
+              ],
+            },
+          },
+          Config: {
+            apiToken: secret3,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'test@rudder.com',
+            removeUsersFromOrganization: false,
+            sendGroupCallsWithoutUserId: false,
+          },
+          Enabled: true,
+          Transformations: [],
+          IsProcessorEnabled: true,
+        },
+        batched: false,
+      },
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-router-identify-context-traits',
+    description: 'Identify with context traits upserts the user and returns 299',
+    inputs: [
+      {
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        message: {
+          anonymousId: '297b0750-934b-4411-b66c-9b418cdbc0c9',
+          channel: 'web',
+          context: {
+            app: {
+              build: '1.0.0',
+              name: 'RudderLabs JavaScript SDK',
+              namespace: 'com.rudderlabs.javascript',
+              version: '1.1.0-beta.2',
+            },
+            ip: '0.0.0.0',
+            library: {
+              name: 'RudderLabs JavaScript SDK',
+              version: '1.1.0-beta.2',
+            },
+            locale: 'en-GB',
+            os: {
+              name: '',
+              version: '',
+            },
+            screen: {
+              density: 2,
+            },
+            traits: {
+              email: 'example124@email.com',
+              name: 'abcd124',
+            },
+            userAgent:
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.149 Safari/537.36',
+          },
+          integrations: {
+            All: true,
+          },
+          messageId: '0bab70e8-bf2f-449a-a19b-ca6e3bfed9b7',
+          originalTimestamp: '2020-03-23T18:27:28.98Z',
+          receivedAt: '2020-03-23T23:57:29.022+05:30',
+          request_ip: '[::1]:51573',
+          sentAt: '2020-03-23T18:27:28.981Z',
+          timestamp: '2020-03-23T23:57:29.021+05:30',
+          type: 'identify',
+          userId: 'abcd-124',
+        },
+        metadata: {
+          jobId: 10002,
+          workspaceId: workspaceId,
+        },
+      },
+    ],
+    output: [
+      {
+        metadata: [
+          {
+            jobId: 10002,
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        batched: false,
+        statusCode: 299,
+      },
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-router-identify-context-company',
+    description: 'Identify with a company in context traits upserts the user and returns 299',
+    inputs: [
+      {
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        message: {
+          type: 'identify',
+          sentAt: '2020-03-17T12:16:56.003Z',
+          userId: 'abcd-124',
+          channel: 'web',
+          context: {
+            ip: '0.0.0.0',
+            os: {
+              name: '',
+              version: '',
+            },
+            app: {
+              name: 'RudderLabs JavaScript SDK',
+              build: '1.0.0',
+              version: '1.1.0-beta.2',
+              namespace: 'com.rudderlabs.javascript',
+            },
+            locale: 'en-GB',
+            screen: {
+              density: 2,
+            },
+            traits: {
+              name: 'abcd124',
+              email: 'example124@email.com',
+              company: {
+                id: 900001329943,
+                name: 'test',
+                remove: true,
+              },
+            },
+            library: {
+              name: 'RudderLabs JavaScript SDK',
+              version: '1.1.0-beta.2',
+            },
+            userAgent:
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.132 Safari/537.36',
+          },
+          messageId: 'd26b4de7-8bb5-4554-91aa-c80b8b2182e0',
+          anonymousId: 'ba1bb99c-a979-45dc-93f0-7b0f2343ad4a',
+          integrations: {
+            All: true,
+          },
+          originalTimestamp: '2020-03-17T12:16:56.002Z',
+        },
+        metadata: {
+          jobId: 10005,
+          workspaceId: workspaceId,
+        },
+      },
+    ],
+    output: [
+      {
+        metadata: [
+          {
+            jobId: 10005,
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        batched: false,
+        statusCode: 299,
+      },
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-router-identify-traits-company',
+    description: 'Identify with a company in top-level traits upserts the user and returns 299',
+    inputs: [
+      {
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        message: {
+          type: 'identify',
+          sentAt: '2020-03-17T12:16:56.003Z',
+          userId: 'abcd-124',
+          channel: 'web',
+          context: {
+            ip: '0.0.0.0',
+            os: {
+              name: '',
+              version: '',
+            },
+            app: {
+              name: 'RudderLabs JavaScript SDK',
+              build: '1.0.0',
+              version: '1.1.0-beta.2',
+              namespace: 'com.rudderlabs.javascript',
+            },
+            locale: 'en-GB',
+            screen: {
+              density: 2,
+            },
+            library: {
+              name: 'RudderLabs JavaScript SDK',
+              version: '1.1.0-beta.2',
+            },
+            userAgent:
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.132 Safari/537.36',
+          },
+          traits: {
+            name: 'abcd124',
+            email: 'example124@email.com',
+            company: {
+              id: 900001329943,
+              name: 'test',
+              remove: true,
+            },
+          },
+          messageId: 'd26b4de7-8bb5-4554-91aa-c80b8b2182e0',
+          anonymousId: 'ba1bb99c-a979-45dc-93f0-7b0f2343ad4a',
+          integrations: {
+            All: true,
+          },
+          originalTimestamp: '2020-03-17T12:16:56.002Z',
+        },
+        metadata: {
+          jobId: 10006,
+          workspaceId: workspaceId,
+        },
+      },
+    ],
+    output: [
+      {
+        metadata: [
+          {
+            jobId: 10006,
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        batched: false,
+        statusCode: 299,
+      },
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-router-identify-custom-trait',
+    description: 'Identify with a custom trait upserts the user and returns 299',
+    inputs: [
+      {
+        message: {
+          anonymousId: '223b5f40-9543-4456-a7aa-945c43048185',
+          channel: 'web',
+          context: {
+            app: {
+              build: '1.0.0',
+              name: 'RudderLabs JavaScript SDK',
+              namespace: 'com.rudderlabs.javascript',
+              version: '1.1.15',
+            },
+            campaign: {},
+            library: {
+              name: 'RudderLabs JavaScript SDK',
+              version: '1.1.15',
+            },
+            locale: 'en-US',
+            os: {
+              name: '',
+              version: '',
+            },
+            page: {
+              path: '/home/a/Desktop/pybox/Bingads.html',
+              referrer: '$direct',
+              referring_domain: '',
+              search: '',
+              title: 'Rudder Test',
+              url: 'file:///home/a/Desktop/pybox/Bingads.html',
+            },
+            screen: {
+              density: 1,
+            },
+            traits: {
+              country: 'UK',
+              email: 'johnwick@example.com',
+              name: 'John Wick',
+              userId: 'abcd-124',
+            },
+            userAgent:
+              'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/89.0.4389.90 Safari/537.36',
+          },
+          integrations: {
+            All: true,
+          },
+          messageId: '32ccd509-25c3-4d12-9d0d-14ff73580e6c',
+          originalTimestamp: '2021-03-25T10:08:21.734Z',
+          receivedAt: '2021-03-25T15:38:21.751+05:30',
+          request_ip: '[::1]',
+          rudderId: '32cea78b-a0d6-41de-9d23-201c49bd80b7',
+          sentAt: '2021-03-25T10:08:21.734Z',
+          timestamp: '2021-03-25T15:38:21.751+05:30',
+          type: 'identify',
+          userId: '12345678',
+        },
+        metadata: {
+          sourceId: '1pvRRLH8kBCH6c88kNAQjRmhb8Z',
+          destinationId: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
+          jobId: 23,
+          destinationType: 'ZENDESK',
+          messageId: '32ccd509-25c3-4d12-9d0d-14ff73580e6c',
+          messageIds: null,
+          rudderId: '32cea78b-a0d6-41de-9d23-201c49bd80b7',
+          receivedAt: '2021-03-25T15:38:21.751+05:30',
+          workspaceId: workspaceId,
+        },
+        destination: {
+          ID: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
+          Name: 'Zendesk',
+          DestinationDefinition: {
+            ID: '1pvRK5OiIrZkhCbFISQY5e55hX1',
+            Name: 'ZENDESK',
+            DisplayName: 'Zendesk',
+            Config: {
+              destConfig: {
+                defaultConfig: [
+                  'email',
+                  'apiToken',
+                  'domain',
+                  'createUsersAsVerified',
+                  'sendGroupCallsWithoutUserId',
+                  'removeUsersFromOrganization',
+                ],
+              },
+              excludeKeys: [],
+              includeKeys: [],
+              routerTransform: false,
+              secretKeys: ['apiToken'],
+              supportedSourceTypes: [
+                'android',
+                'ios',
+                'web',
+                'unity',
+                'amp',
+                'cloud',
+                'reactnative',
+              ],
+            },
+          },
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: false,
+            domain: 'rudderlabshelp',
+            email: 'test@rudder.com',
+            removeUsersFromOrganization: false,
+            sendGroupCallsWithoutUserId: false,
+          },
+          Enabled: true,
+          Transformations: [],
+          IsProcessorEnabled: true,
+        },
+        libraries: [],
+        request: {
+          query: {},
+        },
+      },
+    ],
+    output: [
+      {
+        metadata: [
+          {
+            sourceId: '1pvRRLH8kBCH6c88kNAQjRmhb8Z',
+            destinationId: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
+            jobId: 23,
+            destinationType: 'ZENDESK',
+            messageId: '32ccd509-25c3-4d12-9d0d-14ff73580e6c',
+            messageIds: null,
+            rudderId: '32cea78b-a0d6-41de-9d23-201c49bd80b7',
+            receivedAt: '2021-03-25T15:38:21.751+05:30',
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          ID: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
+          Name: 'Zendesk',
+          DestinationDefinition: {
+            ID: '1pvRK5OiIrZkhCbFISQY5e55hX1',
+            Name: 'ZENDESK',
+            DisplayName: 'Zendesk',
+            Config: {
+              destConfig: {
+                defaultConfig: [
+                  'email',
+                  'apiToken',
+                  'domain',
+                  'createUsersAsVerified',
+                  'sendGroupCallsWithoutUserId',
+                  'removeUsersFromOrganization',
+                ],
+              },
+              excludeKeys: [],
+              includeKeys: [],
+              routerTransform: false,
+              secretKeys: ['apiToken'],
+              supportedSourceTypes: [
+                'android',
+                'ios',
+                'web',
+                'unity',
+                'amp',
+                'cloud',
+                'reactnative',
+              ],
+            },
+          },
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: false,
+            domain: 'rudderlabshelp',
+            email: 'test@rudder.com',
+            removeUsersFromOrganization: false,
+            sendGroupCallsWithoutUserId: false,
+          },
+          Enabled: true,
+          Transformations: [],
+          IsProcessorEnabled: true,
+        },
+        batched: false,
+        statusCode: 299,
+      },
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-router-identify-company-default-config',
+    description: 'Identify with company and custom traits on default config returns 299',
+    inputs: [
+      {
+        message: {
+          anonymousId: '223b5f40-9543-4456-a7aa-945c43048185',
+          channel: 'web',
+          context: {
+            app: {
+              build: '1.0.0',
+              name: 'RudderLabs JavaScript SDK',
+              namespace: 'com.rudderlabs.javascript',
+              version: '1.1.15',
+            },
+            campaign: {},
+            library: {
+              name: 'RudderLabs JavaScript SDK',
+              version: '1.1.15',
+            },
+            locale: 'en-US',
+            os: {
+              name: '',
+              version: '',
+            },
+            page: {
+              path: '/home/a/Desktop/pybox/Bingads.html',
+              referrer: '$direct',
+              referring_domain: '',
+              search: '',
+              title: 'Rudder Test',
+              url: 'file:///home/a/Desktop/pybox/Bingads.html',
+            },
+            screen: {
+              density: 1,
+            },
+            traits: {
+              company: {
+                id: 900001329943,
+                remove: true,
+              },
+              country: 'UK',
+              email: 'johnwick@example.com',
+              name: 'John Wick',
+              userId: 'abcd-124',
+            },
+            userAgent:
+              'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/89.0.4389.90 Safari/537.36',
+          },
+          integrations: {
+            All: true,
+          },
+          messageId: '4070994c-1a63-493d-9dc4-889d45c01b1c',
+          originalTimestamp: '2021-03-25T10:27:05.355Z',
+          receivedAt: '2021-03-25T15:57:05.369+05:30',
+          request_ip: '[::1]',
+          rudderId: '32cea78b-a0d6-41de-9d23-201c49bd80b7',
+          sentAt: '2021-03-25T10:27:05.355Z',
+          timestamp: '2021-03-25T15:57:05.369+05:30',
+          type: 'identify',
+          userId: '12345678',
+        },
+        metadata: {
+          sourceId: '1pvRRLH8kBCH6c88kNAQjRmhb8Z',
+          destinationId: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
+          jobId: 31,
+          destinationType: 'ZENDESK',
+          messageId: '4070994c-1a63-493d-9dc4-889d45c01b1c',
+          messageIds: null,
+          rudderId: '32cea78b-a0d6-41de-9d23-201c49bd80b7',
+          receivedAt: '2021-03-25T15:57:05.369+05:30',
+          workspaceId: workspaceId,
+        },
+        destination: {
+          ID: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
+          Name: 'Zendesk',
+          DestinationDefinition: {
+            ID: '1pvRK5OiIrZkhCbFISQY5e55hX1',
+            Name: 'ZENDESK',
+            DisplayName: 'Zendesk',
+            Config: {
+              destConfig: {
+                defaultConfig: [
+                  'email',
+                  'apiToken',
+                  'domain',
+                  'createUsersAsVerified',
+                  'sendGroupCallsWithoutUserId',
+                  'removeUsersFromOrganization',
+                ],
+              },
+              excludeKeys: [],
+              includeKeys: [],
+              routerTransform: false,
+              secretKeys: ['apiToken'],
+              supportedSourceTypes: [
+                'android',
+                'ios',
+                'web',
+                'unity',
+                'amp',
+                'cloud',
+                'reactnative',
+              ],
+            },
+          },
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: false,
+            domain: 'rudderlabshelp',
+            email: 'test@rudder.com',
+            removeUsersFromOrganization: false,
+            sendGroupCallsWithoutUserId: false,
+          },
+          Enabled: true,
+          Transformations: [],
+          IsProcessorEnabled: true,
+        },
+        libraries: [],
+        request: {
+          query: {},
+        },
+      },
+    ],
+    output: [
+      {
+        metadata: [
+          {
+            sourceId: '1pvRRLH8kBCH6c88kNAQjRmhb8Z',
+            destinationId: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
+            jobId: 31,
+            destinationType: 'ZENDESK',
+            messageId: '4070994c-1a63-493d-9dc4-889d45c01b1c',
+            messageIds: null,
+            rudderId: '32cea78b-a0d6-41de-9d23-201c49bd80b7',
+            receivedAt: '2021-03-25T15:57:05.369+05:30',
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          ID: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
+          Name: 'Zendesk',
+          DestinationDefinition: {
+            ID: '1pvRK5OiIrZkhCbFISQY5e55hX1',
+            Name: 'ZENDESK',
+            DisplayName: 'Zendesk',
+            Config: {
+              destConfig: {
+                defaultConfig: [
+                  'email',
+                  'apiToken',
+                  'domain',
+                  'createUsersAsVerified',
+                  'sendGroupCallsWithoutUserId',
+                  'removeUsersFromOrganization',
+                ],
+              },
+              excludeKeys: [],
+              includeKeys: [],
+              routerTransform: false,
+              secretKeys: ['apiToken'],
+              supportedSourceTypes: [
+                'android',
+                'ios',
+                'web',
+                'unity',
+                'amp',
+                'cloud',
+                'reactnative',
+              ],
+            },
+          },
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: false,
+            domain: 'rudderlabshelp',
+            email: 'test@rudder.com',
+            removeUsersFromOrganization: false,
+            sendGroupCallsWithoutUserId: false,
+          },
+          Enabled: true,
+          Transformations: [],
+          IsProcessorEnabled: true,
+        },
+        batched: false,
+        statusCode: 299,
+      },
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-router-identify-company-org-removal',
+    description: 'Identify with company and custom traits and organization removal returns 299',
+    inputs: [
+      {
+        message: {
+          anonymousId: '223b5f40-9543-4456-a7aa-945c43048185',
+          channel: 'web',
+          context: {
+            app: {
+              build: '1.0.0',
+              name: 'RudderLabs JavaScript SDK',
+              namespace: 'com.rudderlabs.javascript',
+              version: '1.1.15',
+            },
+            campaign: {},
+            library: {
+              name: 'RudderLabs JavaScript SDK',
+              version: '1.1.15',
+            },
+            locale: 'en-US',
+            os: {
+              name: '',
+              version: '',
+            },
+            page: {
+              path: '/home/a/Desktop/pybox/Bingads.html',
+              referrer: '$direct',
+              referring_domain: '',
+              search: '',
+              title: 'Rudder Test',
+              url: 'file:///home/a/Desktop/pybox/Bingads.html',
+            },
+            screen: {
+              density: 1,
+            },
+            traits: {
+              company: {
+                id: 900001329943,
+                remove: true,
+              },
+              country: 'UK',
+              email: 'johnwick@example.com',
+              name: 'John Wick',
+              userId: 'abcd-124',
+            },
+            userAgent:
+              'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/89.0.4389.90 Safari/537.36',
+          },
+          integrations: {
+            All: true,
+          },
+          messageId: 'dd72a843-f865-4f7e-80eb-1f859e84e48c',
+          originalTimestamp: '2021-03-25T12:48:42.188Z',
+          receivedAt: '2021-03-25T18:18:42.193+05:30',
+          request_ip: '[::1]',
+          rudderId: '32cea78b-a0d6-41de-9d23-201c49bd80b7',
+          sentAt: '2021-03-25T12:48:42.188Z',
+          timestamp: '2021-03-25T18:18:42.193+05:30',
+          type: 'identify',
+          userId: '12345678',
+        },
+        metadata: {
+          sourceId: '1pvRRLH8kBCH6c88kNAQjRmhb8Z',
+          destinationId: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
+          jobId: 38,
+          destinationType: 'ZENDESK',
+          messageId: 'dd72a843-f865-4f7e-80eb-1f859e84e48c',
+          messageIds: null,
+          rudderId: '32cea78b-a0d6-41de-9d23-201c49bd80b7',
+          receivedAt: '2021-03-25T18:18:42.193+05:30',
+          workspaceId: workspaceId,
+        },
+        destination: {
+          ID: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
+          Name: 'Zendesk',
+          DestinationDefinition: {
+            ID: '1pvRK5OiIrZkhCbFISQY5e55hX1',
+            Name: 'ZENDESK',
+            DisplayName: 'Zendesk',
+            Config: {
+              destConfig: {
+                defaultConfig: [
+                  'email',
+                  'apiToken',
+                  'domain',
+                  'createUsersAsVerified',
+                  'sendGroupCallsWithoutUserId',
+                  'removeUsersFromOrganization',
+                ],
+              },
+              excludeKeys: [],
+              includeKeys: [],
+              routerTransform: false,
+              secretKeys: ['apiToken'],
+              supportedSourceTypes: [
+                'android',
+                'ios',
+                'web',
+                'unity',
+                'amp',
+                'cloud',
+                'reactnative',
+              ],
+            },
+          },
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'test@rudder.com',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          Enabled: true,
+          Transformations: [],
+          IsProcessorEnabled: true,
+        },
+        libraries: [],
+        request: {
+          query: {},
+        },
+      },
+    ],
+    output: [
+      {
+        metadata: [
+          {
+            sourceId: '1pvRRLH8kBCH6c88kNAQjRmhb8Z',
+            destinationId: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
+            jobId: 38,
+            destinationType: 'ZENDESK',
+            messageId: 'dd72a843-f865-4f7e-80eb-1f859e84e48c',
+            messageIds: null,
+            rudderId: '32cea78b-a0d6-41de-9d23-201c49bd80b7',
+            receivedAt: '2021-03-25T18:18:42.193+05:30',
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          ID: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
+          Name: 'Zendesk',
+          DestinationDefinition: {
+            ID: '1pvRK5OiIrZkhCbFISQY5e55hX1',
+            Name: 'ZENDESK',
+            DisplayName: 'Zendesk',
+            Config: {
+              destConfig: {
+                defaultConfig: [
+                  'email',
+                  'apiToken',
+                  'domain',
+                  'createUsersAsVerified',
+                  'sendGroupCallsWithoutUserId',
+                  'removeUsersFromOrganization',
+                ],
+              },
+              excludeKeys: [],
+              includeKeys: [],
+              routerTransform: false,
+              secretKeys: ['apiToken'],
+              supportedSourceTypes: [
+                'android',
+                'ios',
+                'web',
+                'unity',
+                'amp',
+                'cloud',
+                'reactnative',
+              ],
+            },
+          },
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'test@rudder.com',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          Enabled: true,
+          Transformations: [],
+          IsProcessorEnabled: true,
+        },
+        batched: false,
+        statusCode: 299,
+      },
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-router-group-missing-user-id',
+    description: 'Group without a userId is rejected when sendGroupCallsWithoutUserId is off',
+    inputs: [
+      {
+        destination: {
+          Config: {
+            apiToken: secret4,
+            createUsersAsVerified: true,
+            domain: 'blendohelp',
+            email: 'myDummyUserName2',
+            password: 'myDummyPwd2',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: false,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        message: {
+          anonymousId: '297b0750-934b-4411-b66c-9b418cdbc0c9',
+          channel: 'web',
+          context: {
+            app: {
+              build: '1.0.0',
+              name: 'RudderLabs JavaScript SDK',
+              namespace: 'com.rudderlabs.javascript',
+              version: '1.1.0-beta.2',
+            },
+            ip: '0.0.0.0',
+            library: {
+              name: 'RudderLabs JavaScript SDK',
+              version: '1.1.0-beta.2',
+            },
+            locale: 'en-GB',
+            os: {
+              name: '',
+              version: '',
+            },
+            screen: {
+              density: 2,
+            },
+            traits: {
+              email: 'example1245@email.com',
+              name: 'abcd1245',
+            },
+            userAgent:
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.149 Safari/537.36',
+          },
+          groupId: 'group-124',
+          integrations: {
+            All: true,
+          },
+          messageId: '2d54ba80-ce5f-4bcb-b1d7-7587e7a865fc',
+          originalTimestamp: '2020-03-23T18:27:28.983Z',
+          receivedAt: '2020-03-23T23:57:29.022+05:30',
+          request_ip: '[::1]:51574',
+          sentAt: '2020-03-23T18:27:28.983Z',
+          timestamp: '2020-03-23T23:57:29.022+05:30',
+          traits: {
+            domainNames: 'cw124.com',
+            email: 'group_email_124@xyz.com',
+            name: 'group-124',
+          },
+          type: 'group',
+        },
+        metadata: {
+          jobId: 10012,
+          workspaceId: workspaceId,
+        },
+      },
+    ],
+    output: [
+      {
+        error: 'UserId is a mandatory field for group',
+        statTags: {
+          destType: 'ZENDESK',
+          errorCategory: 'dataValidation',
+          errorType: 'instrumentation',
+          feature: 'router',
+          implementation: 'native',
+          module: 'destination',
+          workspaceId: workspaceId,
+        },
+        statusCode: 400,
+        metadata: [
+          {
+            jobId: 10012,
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          Config: {
+            apiToken: secret4,
+            createUsersAsVerified: true,
+            domain: 'blendohelp',
+            email: 'myDummyUserName2',
+            password: 'myDummyPwd2',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: false,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        batched: false,
+      },
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-router-page-unsupported',
+    description: 'Page events are rejected as unsupported',
+    inputs: [
+      {
+        destination: {
+          Config: {
+            apiToken: secret4,
+            createUsersAsVerified: true,
+            domain: 'blendohelp',
+            email: 'myDummyUserName2',
+            password: 'myDummyPwd2',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        message: {
+          anonymousId: '297b0750-934b-4411-b66c-9b418cdbc0c9',
+          channel: 'web',
+          context: {
+            app: {
+              build: '1.0.0',
+              name: 'RudderLabs JavaScript SDK',
+              namespace: 'com.rudderlabs.javascript',
+              version: '1.1.0-beta.2',
+            },
+            ip: '0.0.0.0',
+            library: {
+              name: 'RudderLabs JavaScript SDK',
+              version: '1.1.0-beta.2',
+            },
+            locale: 'en-GB',
+            os: {
+              name: '',
+              version: '',
+            },
+            screen: {
+              density: 2,
+            },
+            traits: {
+              email: 'example1245@email.com',
+              name: 'abcd1245',
+            },
+            userAgent:
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.149 Safari/537.36',
+          },
+          groupId: 'group-124',
+          integrations: {
+            All: true,
+          },
+          messageId: '2d54ba80-ce5f-4bcb-b1d7-7587e7a865fc',
+          originalTimestamp: '2020-03-23T18:27:28.983Z',
+          receivedAt: '2020-03-23T23:57:29.022+05:30',
+          request_ip: '[::1]:51574',
+          sentAt: '2020-03-23T18:27:28.983Z',
+          timestamp: '2020-03-23T23:57:29.022+05:30',
+          traits: {
+            domainNames: 'cw124.com',
+            email: 'group_email_124@xyz.com',
+            name: 'group-124',
+          },
+          type: 'page',
+        },
+        metadata: {
+          jobId: 10013,
+          workspaceId: workspaceId,
+        },
+      },
+    ],
+    output: [
+      {
+        error: 'Event type page is not supported',
+        statTags: {
+          destType: 'ZENDESK',
+          errorCategory: 'dataValidation',
+          errorType: 'instrumentation',
+          feature: 'router',
+          implementation: 'native',
+          module: 'destination',
+          workspaceId: workspaceId,
+        },
+        statusCode: 400,
+        metadata: [
+          {
+            jobId: 10013,
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          Config: {
+            apiToken: secret4,
+            createUsersAsVerified: true,
+            domain: 'blendohelp',
+            email: 'myDummyUserName2',
+            password: 'myDummyPwd2',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        batched: false,
+      },
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-router-group-without-user-id',
+    description:
+      'Group without a userId upserts the organization when sendGroupCallsWithoutUserId is on',
+    inputs: [
+      {
+        destination: {
+          Config: {
+            apiToken: secret4,
+            createUsersAsVerified: true,
+            domain: 'blendohelp',
+            email: 'myDummyUserName2',
+            password: 'myDummyPwd2',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        message: {
+          anonymousId: '297b0750-934b-4411-b66c-9b418cdbc0c9',
+          channel: 'web',
+          context: {
+            app: {
+              build: '1.0.0',
+              name: 'RudderLabs JavaScript SDK',
+              namespace: 'com.rudderlabs.javascript',
+              version: '1.1.0-beta.2',
+            },
+            ip: '0.0.0.0',
+            library: {
+              name: 'RudderLabs JavaScript SDK',
+              version: '1.1.0-beta.2',
+            },
+            locale: 'en-GB',
+            os: {
+              name: '',
+              version: '',
+            },
+            screen: {
+              density: 2,
+            },
+            traits: {
+              email: 'example1245@email.com',
+              name: 'abcd1245',
+            },
+            userAgent:
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.149 Safari/537.36',
+          },
+          groupId: 'group-124',
+          integrations: {
+            All: true,
+          },
+          messageId: '2d54ba80-ce5f-4bcb-b1d7-7587e7a865fc',
+          originalTimestamp: '2020-03-23T18:27:28.983Z',
+          receivedAt: '2020-03-23T23:57:29.022+05:30',
+          request_ip: '[::1]:51574',
+          sentAt: '2020-03-23T18:27:28.983Z',
+          timestamp: '2020-03-23T23:57:29.022+05:30',
+          traits: {
+            domainNames: 'cw124.com',
+            email: 'group_email_124@xyz.com',
+            name: 'group-124',
+          },
+          type: 'group',
+        },
+        metadata: {
+          jobId: 10014,
+          workspaceId: workspaceId,
+        },
+      },
+    ],
+    output: [
+      {
+        batchedRequest: {
+          version: '1',
+          type: 'REST',
+          method: 'POST',
+          endpoint: 'https://blendohelp.zendesk.com/api/v2/organizations/create_or_update.json',
+          headers: {
+            Authorization: authHeader5,
+            'Content-Type': 'application/json',
+            'X-Zendesk-Marketplace-Name': 'RudderStack',
+            'X-Zendesk-Marketplace-Organization-Id': '3339',
+            'X-Zendesk-Marketplace-App-Id': '263241',
+          },
+          params: {},
+          body: {
+            JSON: {
+              organization: {
+                name: 'group-124',
+                domain_names: 'cw124.com',
+                external_id: 'group-124',
+                organization_fields: {
+                  id: 'group-124',
                   email: 'group_email_124@xyz.com',
-                  name: 'test-org124',
                 },
-                type: 'group',
-                userId: 'abcd-124',
               },
             },
-          ],
-          destType: 'zendesk',
+            JSON_ARRAY: {},
+            XML: {},
+            FORM: {},
+          },
+          files: {},
+          endpointPath: '/organizations/create_or_update.json',
         },
-        method: 'POST',
+        metadata: [
+          {
+            jobId: 10014,
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          Config: {
+            apiToken: secret4,
+            createUsersAsVerified: true,
+            domain: 'blendohelp',
+            email: 'myDummyUserName2',
+            password: 'myDummyPwd2',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        batched: true,
+        statusCode: 200,
       },
-    },
-    output: {
-      response: {
-        status: 200,
-        body: {
-          output: [
-            {
-              batchedRequest: {
-                version: '1',
-                type: 'REST',
-                method: 'POST',
-                endpoint: 'https://rudderlabshelp.zendesk.com/api/v2/organization_memberships.json',
-                headers: {
-                  Authorization: authHeader1,
-                  'Content-Type': 'application/json',
-                  'X-Zendesk-Marketplace-Name': 'RudderStack',
-                  'X-Zendesk-Marketplace-Organization-Id': '3339',
-                  'X-Zendesk-Marketplace-App-Id': '263241',
-                },
-                params: {},
-                body: {
-                  JSON: {
-                    organization_membership: {
-                      user_id: 900113780483,
-                      organization_id: 900001329943,
-                    },
-                  },
-                  XML: {},
-                  JSON_ARRAY: {},
-                  FORM: {},
-                },
-                files: {},
-                userId: '297b0750-934b-4411-b66c-9b418cdbc0c9',
-              },
-              metadata: [{ jobId: 2, userId: 'u1' }],
-              batched: false,
-              statusCode: 200,
-              destination: {
-                Config: {
-                  apiToken: secret1,
-                  createUsersAsVerified: true,
-                  domain: 'rudderlabshelp',
-                  email: 'myDummyUserName1',
-                  password: 'myDummyPwd1',
-                  removeUsersFromOrganization: true,
-                  sendGroupCallsWithoutUserId: true,
-                },
-                DestinationDefinition: {
-                  DisplayName: 'Zendesk',
-                  ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
-                  Name: 'ZENDESK',
-                },
-                Enabled: true,
-                ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
-                Name: 'zendesk',
-                Transformations: [],
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-router-identify-company-no-email',
+    description: 'Identify with a company and no email upserts the user and returns 299',
+    inputs: [
+      {
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        message: {
+          type: 'identify',
+          sentAt: '2020-03-17T12:16:56.003Z',
+          userId: 'abcd-124',
+          channel: 'web',
+          context: {
+            ip: '0.0.0.0',
+            os: {
+              name: '',
+              version: '',
+            },
+            app: {
+              name: 'RudderLabs JavaScript SDK',
+              build: '1.0.0',
+              version: '1.1.0-beta.2',
+              namespace: 'com.rudderlabs.javascript',
+            },
+            locale: 'en-GB',
+            screen: {
+              density: 2,
+            },
+            traits: {
+              name: 'abcd124',
+              company: {
+                id: 900001329943,
+                name: 'test',
+                remove: true,
               },
             },
-          ],
-        },
-      },
-    },
-  },
-  {
-    name: 'zendesk',
-    description: 'Test 2',
-    feature: 'router',
-    module: 'destination',
-    version: 'v0',
-    input: {
-      request: {
-        body: {
-          input: [
-            {
-              destination: {
-                Config: {
-                  apiToken: secret2,
-                  createUsersAsVerified: true,
-                  domain: 'rudderlabtest2',
-                  email: 'rudderlabtest2@email.com',
-                  removeUsersFromOrganization: false,
-                  sendGroupCallsWithoutUserId: false,
-                },
-                DestinationDefinition: {
-                  DisplayName: 'Zendesk',
-                  ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
-                  Name: 'ZENDESK',
-                },
-                Enabled: true,
-                ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
-                Name: 'zendesk',
-                Transformations: [],
-              },
-              metadata: { jobId: 3, userId: 'u1' },
-              message: {
-                anonymousId: '223b5f40-9543-4456-a7aa-945c43048185',
-                channel: 'web',
-                context: {
-                  traits: {
-                    country: 'UK',
-                    name: 'John Wick',
-                    userId: 'exId-123',
-                    email: 'testemail2@email',
-                  },
-                  userAgent:
-                    'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/89.0.4389.90 Safari/537.36',
-                },
-                event: 'Order completed',
-                messageId: '017f5227-ead3-4b7d-9794-1465022327be',
-                originalTimestamp: '2021-03-25T14:36:47.695Z',
-                properties: {
-                  category: 'category',
-                  label: 'label',
-                  userId: 'exId-123',
-                  value: 'value',
-                },
-                rudderId: 'd1b1b23f-c855-4b86-bad7-091f7bbe99fe',
-                type: 'track',
-                userId: '0000000000',
-              },
+            library: {
+              name: 'RudderLabs JavaScript SDK',
+              version: '1.1.0-beta.2',
             },
-          ],
-          destType: 'zendesk',
+            userAgent:
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.132 Safari/537.36',
+          },
+          messageId: 'd26b4de7-8bb5-4554-91aa-c80b8b2182e0',
+          anonymousId: 'ba1bb99c-a979-45dc-93f0-7b0f2343ad4a',
+          integrations: {
+            All: true,
+          },
+          originalTimestamp: '2020-03-17T12:16:56.002Z',
         },
-        method: 'POST',
+        metadata: {
+          jobId: 10015,
+          workspaceId: workspaceId,
+        },
       },
-    },
-    output: {
-      response: {
-        status: 200,
-        body: {
-          output: [
-            {
-              error:
-                "Failed to fetch user with email: testemail2@email due to Couldn't find user: John Wick",
-              statTags: {
-                destType: 'ZENDESK',
-                errorCategory: 'network',
-                errorType: 'aborted',
-                feature: 'router',
-                implementation: 'native',
-                module: 'destination',
-              },
-              statusCode: 400,
-              metadata: [{ jobId: 3, userId: 'u1' }],
-              batched: false,
-              destination: {
-                Config: {
-                  apiToken: secret2,
-                  createUsersAsVerified: true,
-                  domain: 'rudderlabtest2',
-                  email: 'rudderlabtest2@email.com',
-                  removeUsersFromOrganization: false,
-                  sendGroupCallsWithoutUserId: false,
-                },
-                DestinationDefinition: {
-                  DisplayName: 'Zendesk',
-                  ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
-                  Name: 'ZENDESK',
-                },
-                Enabled: true,
-                ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
-                Name: 'zendesk',
-                Transformations: [],
-              },
+    ],
+    output: [
+      {
+        metadata: [
+          {
+            jobId: 10015,
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        batched: false,
+        statusCode: 299,
+      },
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-router-identify-search-by-external-id',
+    description: 'Identify with searchByExternalId upserts the user and returns 299',
+    inputs: [
+      {
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+            searchByExternalId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        message: {
+          channel: 'web',
+          context: {
+            app: {
+              build: '1.0.0',
+              name: 'RudderLabs JavaScript SDK',
+              namespace: 'com.rudderlabs.javascript',
+              version: '1.1.0-beta.2',
             },
-          ],
+            ip: '0.0.0.0',
+            library: {
+              name: 'RudderLabs JavaScript SDK',
+              version: '1.1.0-beta.2',
+            },
+            locale: 'en-GB',
+            os: {
+              name: '',
+              version: '',
+            },
+            screen: {
+              density: 2,
+            },
+            userAgent:
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.149 Safari/537.36',
+          },
+          integrations: {
+            All: true,
+          },
+          messageId: '0bab70e8-bf2f-449a-a19b-ca6e3bfed9b7',
+          request_ip: '[::1]:51573',
+          type: 'identify',
+          userId: 'abcd-144',
+          traits: {
+            email: 'example124@email.com',
+            name: 'name_abcd144',
+          },
+        },
+        metadata: {
+          jobId: 10016,
+          workspaceId: workspaceId,
         },
       },
-    },
-  },
-  ...frameworkData,
+    ],
+    output: [
+      {
+        metadata: [
+          {
+            jobId: 10016,
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+            searchByExternalId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        batched: false,
+        statusCode: 299,
+      },
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-router-group-missing-traits',
+    description: 'Group without organization traits is rejected',
+    inputs: [
+      {
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        message: {
+          anonymousId: '297b0750-934b-4411-b66c-9b418cdbc0c9',
+          channel: 'web',
+          context: {
+            app: {
+              build: '1.0.0',
+              name: 'RudderLabs JavaScript SDK',
+              namespace: 'com.rudderlabs.javascript',
+              version: '1.1.0-beta.2',
+            },
+            ip: '0.0.0.0',
+            library: {
+              name: 'RudderLabs JavaScript SDK',
+              version: '1.1.0-beta.2',
+            },
+            locale: 'en-GB',
+            os: {
+              name: '',
+              version: '',
+            },
+            screen: {
+              density: 2,
+            },
+            traits: {
+              email: 'example124@email.com',
+              name: 'abcd124',
+            },
+            userAgent:
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.149 Safari/537.36',
+          },
+          groupId: 'group-124',
+          integrations: {
+            All: true,
+          },
+          messageId: '2d54ba80-ce5f-4bcb-b1d7-7587e7a865fc',
+          originalTimestamp: '2020-03-23T18:27:28.983Z',
+          receivedAt: '2020-03-23T23:57:29.022+05:30',
+          request_ip: '[::1]:51574',
+          sentAt: '2020-03-23T18:27:28.983Z',
+          timestamp: '2020-03-23T23:57:29.022+05:30',
+          type: 'group',
+          userId: 'abcd-124',
+        },
+        metadata: {
+          jobId: 10019,
+          workspaceId: workspaceId,
+        },
+      },
+    ],
+    output: [
+      {
+        error: 'Organisation Traits are missing. Aborting.',
+        statTags: {
+          destType: 'ZENDESK',
+          errorCategory: 'dataValidation',
+          errorType: 'instrumentation',
+          feature: 'router',
+          implementation: 'native',
+          module: 'destination',
+          workspaceId: workspaceId,
+        },
+        statusCode: 400,
+        metadata: [
+          {
+            jobId: 10019,
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        batched: false,
+      },
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-router-identify-primary-email-other-identities',
+    description:
+      'searchByExternalId: user whose primary identities are phone and email gets the new primary email',
+    inputs: [
+      {
+        destination: {
+          Config: {
+            apiToken: secret1,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+            searchByExternalId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        message: {
+          channel: 'web',
+          context: {
+            app: {
+              build: '1.0.0',
+              name: 'RudderLabs JavaScript SDK',
+              namespace: 'com.rudderlabs.javascript',
+              version: '1.1.0-beta.2',
+            },
+            ip: '0.0.0.0',
+            library: {
+              name: 'RudderLabs JavaScript SDK',
+              version: '1.1.0-beta.2',
+            },
+            locale: 'en-GB',
+            os: {
+              name: '',
+              version: '',
+            },
+            screen: {
+              density: 2,
+            },
+            userAgent:
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.149 Safari/537.36',
+          },
+          integrations: {
+            All: true,
+          },
+          messageId: '0bab70e8-bf2f-449a-a19b-ca6e3bfed9b7',
+          request_ip: '[::1]:51573',
+          type: 'identify',
+          userId: 'test-user-id',
+          traits: {
+            email: 'example@email.com',
+            name: 'test-user-name',
+          },
+        },
+        metadata: {
+          jobId: 10020,
+          workspaceId: workspaceId,
+        },
+      },
+    ],
+    output: [
+      {
+        metadata: [
+          {
+            jobId: 10020,
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          Config: {
+            apiToken: secret1,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+            searchByExternalId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        batched: false,
+        statusCode: 299,
+      },
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-router-identify-no-primary-email',
+    description: 'searchByExternalId: user with no primary email gets the new email',
+    inputs: [
+      {
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+            searchByExternalId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        message: {
+          channel: 'web',
+          context: {
+            app: {
+              build: '1.0.0',
+              name: 'RudderLabs JavaScript SDK',
+              namespace: 'com.rudderlabs.javascript',
+              version: '1.1.0-beta.2',
+            },
+            ip: '0.0.0.0',
+            library: {
+              name: 'RudderLabs JavaScript SDK',
+              version: '1.1.0-beta.2',
+            },
+            locale: 'en-GB',
+            os: {
+              name: '',
+              version: '',
+            },
+            screen: {
+              density: 2,
+            },
+            userAgent:
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.149 Safari/537.36',
+          },
+          integrations: {
+            All: true,
+          },
+          messageId: '0bab70e8-bf2f-449a-a19b-ca6e3bfed9b7',
+          request_ip: '[::1]:51573',
+          type: 'identify',
+          userId: 'test-user-id-no-primary-email',
+          traits: {
+            email: 'example@email.com',
+            name: 'test-user-name',
+          },
+        },
+        metadata: {
+          jobId: 10021,
+          workspaceId: workspaceId,
+        },
+      },
+    ],
+    output: [
+      {
+        metadata: [
+          {
+            jobId: 10021,
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+            searchByExternalId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        batched: false,
+        statusCode: 299,
+      },
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-router-identify-same-primary-email',
+    description: 'searchByExternalId: user whose primary email already matches is left unchanged',
+    inputs: [
+      {
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+            searchByExternalId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        message: {
+          channel: 'web',
+          context: {
+            app: {
+              build: '1.0.0',
+              name: 'RudderLabs JavaScript SDK',
+              namespace: 'com.rudderlabs.javascript',
+              version: '1.1.0-beta.2',
+            },
+            ip: '0.0.0.0',
+            library: {
+              name: 'RudderLabs JavaScript SDK',
+              version: '1.1.0-beta.2',
+            },
+            locale: 'en-GB',
+            os: {
+              name: '',
+              version: '',
+            },
+            screen: {
+              density: 2,
+            },
+            userAgent:
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.149 Safari/537.36',
+          },
+          integrations: {
+            All: true,
+          },
+          messageId: '0bab70e8-bf2f-449a-a19b-ca6e3bfed9b7',
+          request_ip: '[::1]:51573',
+          type: 'identify',
+          userId: 'test-user-id-with-same-primary-email',
+          traits: {
+            email: 'example@email.com',
+            name: 'test-user-name',
+          },
+        },
+        metadata: {
+          jobId: 10022,
+          workspaceId: workspaceId,
+        },
+      },
+    ],
+    output: [
+      {
+        metadata: [
+          {
+            jobId: 10022,
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+            searchByExternalId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        batched: false,
+        statusCode: 299,
+      },
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-router-identify-secondary-email-to-primary',
+    description: 'searchByExternalId: an existing secondary email is made primary',
+    inputs: [
+      {
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+            searchByExternalId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        message: {
+          channel: 'web',
+          context: {
+            app: {
+              build: '1.0.0',
+              name: 'RudderLabs JavaScript SDK',
+              namespace: 'com.rudderlabs.javascript',
+              version: '1.1.0-beta.2',
+            },
+            ip: '0.0.0.0',
+            library: {
+              name: 'RudderLabs JavaScript SDK',
+              version: '1.1.0-beta.2',
+            },
+            locale: 'en-GB',
+            os: {
+              name: '',
+              version: '',
+            },
+            screen: {
+              density: 2,
+            },
+            userAgent:
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.149 Safari/537.36',
+          },
+          integrations: {
+            All: true,
+          },
+          messageId: '0bab70e8-bf2f-449a-a19b-ca6e3bfed9b7',
+          request_ip: '[::1]:51573',
+          type: 'identify',
+          userId: 'test-user-id-with-secondary-email',
+          traits: {
+            email: 'example115@email.com',
+            name: 'test-user-name',
+          },
+        },
+        metadata: {
+          jobId: 10023,
+          workspaceId: workspaceId,
+        },
+      },
+    ],
+    output: [
+      {
+        metadata: [
+          {
+            jobId: 10023,
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+            searchByExternalId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        batched: false,
+        statusCode: 299,
+      },
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-router-identify-fields-as-string',
+    description: 'Identify when Zendesk returns fields as a string instead of an array returns 299',
+    inputs: [
+      {
+        destination: {
+          Config: {
+            apiToken: secret1,
+            domain: 'rudderlabshelp1',
+            email: 'myDummyUserName1',
+          },
+        },
+        message: {
+          anonymousId: '297b0750-934b-4411-b66c-9b418cdbc0c9',
+          context: {
+            traits: {
+              name: 'abcd124',
+            },
+          },
+          type: 'identify',
+          userId: 'abcd-124',
+        },
+        metadata: {
+          jobId: 10024,
+          workspaceId: workspaceId,
+        },
+      },
+    ],
+    output: [
+      {
+        metadata: [
+          {
+            jobId: 10024,
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          Config: {
+            apiToken: secret1,
+            domain: 'rudderlabshelp1',
+            email: 'myDummyUserName1',
+          },
+        },
+        batched: false,
+        statusCode: 299,
+      },
+    ],
+  }),
+  frameworkCase({
+    id: 'zendesk-router-identify-router-context-traits',
+    description: 'Identify with context traits and organization settings returns 299',
+    inputs: [
+      {
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        metadata: {
+          jobId: 2,
+          userId: 'u1',
+          workspaceId: workspaceId,
+        },
+        message: {
+          anonymousId: '297b0750-934b-4411-b66c-9b418cdbc0c9',
+          channel: 'web',
+          context: {
+            app: {
+              build: '1.0.0',
+              name: 'RudderLabs JavaScript SDK',
+              namespace: 'com.rudderlabs.javascript',
+              version: '1.1.0-beta.2',
+            },
+            ip: '0.0.0.0',
+            library: {
+              name: 'RudderLabs JavaScript SDK',
+              version: '1.1.0-beta.2',
+            },
+            locale: 'en-GB',
+            os: {
+              name: '',
+              version: '',
+            },
+            screen: {
+              density: 2,
+            },
+            traits: {
+              email: 'example124@email.com',
+              name: 'abcd124',
+            },
+            userAgent:
+              'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_3) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/80.0.3987.149 Safari/537.36',
+          },
+          integrations: {
+            All: true,
+          },
+          messageId: '0bab70e8-bf2f-449a-a19b-ca6e3bfed9b7',
+          originalTimestamp: '2020-03-23T18:27:28.98Z',
+          receivedAt: '2020-03-23T23:57:29.022+05:30',
+          request_ip: '[::1]:51573',
+          sentAt: '2020-03-23T18:27:28.981Z',
+          timestamp: '2020-03-23T23:57:29.021+05:30',
+          type: 'identify',
+          userId: 'abcd-124',
+        },
+      },
+    ],
+    output: [
+      {
+        metadata: [
+          {
+            jobId: 2,
+            userId: 'u1',
+            workspaceId: workspaceId,
+          },
+        ],
+        destination: {
+          Config: {
+            apiToken: secret1,
+            createUsersAsVerified: true,
+            domain: 'rudderlabshelp',
+            email: 'myDummyUserName1',
+            password: 'myDummyPwd1',
+            removeUsersFromOrganization: true,
+            sendGroupCallsWithoutUserId: true,
+          },
+          DestinationDefinition: {
+            DisplayName: 'Zendesk',
+            ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+            Name: 'ZENDESK',
+          },
+          Enabled: true,
+          ID: 'xxxxxxxxxxxxxxxxxxxxxxxO51P',
+          Name: 'zendesk',
+          Transformations: [],
+        },
+        batched: false,
+        statusCode: 299,
+      },
+    ],
+  }),
 ];
+
+export const data = [...frameworkData, ...eventCases];

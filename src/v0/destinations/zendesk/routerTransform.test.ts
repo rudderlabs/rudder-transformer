@@ -55,7 +55,7 @@ const run = (...events: RouterTransformationRequestData[]) =>
   processDestinationIntegration(events, Integration, {});
 
 describe('Zendesk framework router', () => {
-  it('keeps the legacy track request when event is absent and sourceName is null', async () => {
+  it('builds the track request when event is absent and sourceName is null', async () => {
     request.mockResolvedValueOnce({ users: [{ id: 22 }] });
     const event = input(
       47,
@@ -424,7 +424,7 @@ describe('Zendesk framework router', () => {
     );
   });
 
-  it('keeps legacy 4xx messages for track search and identify upsert', async () => {
+  it('returns the 4xx messages for track search and identify upsert', async () => {
     request.mockRejectedValueOnce(new NetworkError('raw', 403, {}, { error: 'Denied' }));
     const [trackResponse] = await run(
       input(25, {
@@ -671,7 +671,7 @@ describe('Zendesk framework router', () => {
     expect(request).toHaveBeenCalledTimes(2);
   });
 
-  it('creates a group user after search 403 and uses legacy 400 when creation fails', async () => {
+  it('creates a group user after search 403 and returns 400 when creation fails', async () => {
     const event = input(35, {
       type: 'group',
       userId: 'uid',
@@ -702,7 +702,7 @@ describe('Zendesk framework router', () => {
     expect(failed.error).toBe("Couldn't find user: User");
   });
 
-  it('uses legacy 400 when group search fails without create-user traits', async () => {
+  it('returns 400 when group search fails without create-user traits', async () => {
     request
       .mockResolvedValueOnce({ organization: { id: 99 } })
       .mockRejectedValueOnce(new NetworkError('search denied', 403));
@@ -719,7 +719,7 @@ describe('Zendesk framework router', () => {
     expect(request).toHaveBeenCalledTimes(2);
   });
 
-  it('uses legacy 400 when a group user create returns 2xx without an id', async () => {
+  it('returns 400 when a group user create returns 2xx without an id', async () => {
     request
       .mockResolvedValueOnce({ organization: { id: 99 } })
       .mockResolvedValueOnce({ users: [] })
@@ -785,7 +785,7 @@ describe('Zendesk framework router', () => {
     },
   );
 
-  it('maps a successful organization upsert without an id to legacy 400', async () => {
+  it('maps a successful organization upsert without an id to 400', async () => {
     request.mockResolvedValueOnce({ organization: {} }).mockResolvedValueOnce({ users: [] });
     const [response] = await run(
       input(37, {
@@ -812,33 +812,30 @@ describe('Zendesk framework router', () => {
       { id: 6, type: 'email', value: 'old@example.com', primary: true },
       '[Zendesk]: unable to update primary email of the user',
     ],
-  ])(
-    'keeps the legacy %s identity error message and status',
-    async (method, identity, errorMessage) => {
-      request
-        .mockResolvedValueOnce({ user: { id: 22 } })
-        .mockResolvedValueOnce({ identities: [identity] })
-        .mockRejectedValueOnce(new NetworkError('denied', 403));
-      const [response] = await run(
-        input(
-          40,
-          {
-            type: 'identify',
-            userId: 'uid',
-            traits: { email: 'e@example.com', name: 'N' },
-          },
-          { Config: { ...destination.Config, searchByExternalId: true } },
-        ),
-      );
-      expect(response).toMatchObject({ statusCode: 403, error: errorMessage });
-      expect(request).toHaveBeenNthCalledWith(
-        3,
-        method,
-        `users/22/identities/${identity.id}`,
-        ...(method === 'put' ? [expect.anything()] : []),
-      );
-    },
-  );
+  ])('returns the %s identity error message and status', async (method, identity, errorMessage) => {
+    request
+      .mockResolvedValueOnce({ user: { id: 22 } })
+      .mockResolvedValueOnce({ identities: [identity] })
+      .mockRejectedValueOnce(new NetworkError('denied', 403));
+    const [response] = await run(
+      input(
+        40,
+        {
+          type: 'identify',
+          userId: 'uid',
+          traits: { email: 'e@example.com', name: 'N' },
+        },
+        { Config: { ...destination.Config, searchByExternalId: true } },
+      ),
+    );
+    expect(response).toMatchObject({ statusCode: 403, error: errorMessage });
+    expect(request).toHaveBeenNthCalledWith(
+      3,
+      method,
+      `users/22/identities/${identity.id}`,
+      ...(method === 'put' ? [expect.anything()] : []),
+    );
+  });
 
   it('keeps raw type in missing user ID errors while dispatching capitalized types', async () => {
     const [response] = await run(
@@ -886,7 +883,7 @@ describe('Zendesk framework router', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
-  it('routes a missing type through legacy unsupported-event validation', async () => {
+  it('routes a missing type through unsupported-event validation', async () => {
     const [response] = await run(input(43, { userId: 'uid' }));
     expect(response).toMatchObject({
       statusCode: 400,
@@ -894,7 +891,7 @@ describe('Zendesk framework router', () => {
     });
   });
 
-  it('uses legacy search count and accepts a truthy numeric track email', async () => {
+  it('uses the search count and accepts a truthy numeric track email', async () => {
     request
       .mockResolvedValueOnce({ count: 0, users: [{ id: 11, email: 'old@example.com' }] })
       .mockResolvedValueOnce({ user: { id: 22, email: 'created@example.com' } });
@@ -923,7 +920,7 @@ describe('Zendesk framework router', () => {
   it.each([
     { traits: [], properties: 'text', context: { traits: 'text' } },
     { traits: 'text', properties: [], context: { traits: [] } },
-  ])('accepts legacy non-object message fields in the input schema', (values) => {
+  ])('accepts non-object message fields in the input schema', (values) => {
     const parsed = zendeskInputSchema.safeParse(
       input(45, { type: 'track', userId: 'uid', ...values }),
     );

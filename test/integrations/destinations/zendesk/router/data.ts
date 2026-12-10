@@ -1,9 +1,400 @@
-import { authHeader5, secret1, secret3, secret4 } from '../maskedSecrets';
-import { frameworkCase, frameworkData, workspaceId } from './frameworkData';
+import { authHeader1, authHeader5, secret1, secret2, secret3, secret4 } from '../maskedSecrets';
+import type MockAxiosAdapter from 'axios-mock-adapter';
 
-// Identify, group, track and page cases served by the shared Zendesk HTTP fixtures in network.ts.
-const eventCases = [
-  frameworkCase({
+const workspaceId = 'zendesk-router-fixture';
+const destinationId = 'xxxxxxxxxxxxxxxxxxxxxxxO51P';
+const destinationDefinition = {
+  DisplayName: 'Zendesk',
+  ID: '1YknZ1ENqB8UurJQJE2VrEA61tr',
+  Name: 'ZENDESK',
+};
+const destinationV1 = {
+  Config: {
+    apiToken: secret1,
+    domain: 'rudderlabshelp',
+    email: 'myDummyUserName1',
+    sourceName: 'abc',
+  },
+  DestinationDefinition: destinationDefinition,
+  Enabled: true,
+  ID: destinationId,
+  Name: 'zendesk',
+  Transformations: [],
+  WorkspaceID: workspaceId,
+  version: 1,
+};
+const oauthToken = secret2;
+const oauthSubdomain = 'oauthhelp';
+const destinationV2 = {
+  ...destinationV1,
+  version: 2,
+  Config: { sourceName: 'abc', rudderAccountId: 'zendesk-oauth-account' },
+  deliveryAccount: {
+    id: 'zendesk-oauth-account',
+    options: { subdomain: oauthSubdomain },
+    secret: {},
+    accountDefinitionName: 'DESTINATION_ZENDESK_OAUTH',
+  },
+};
+const destinationV2WithoutSubdomain = {
+  ...destinationV2,
+  deliveryAccount: { ...destinationV2.deliveryAccount, options: {} },
+};
+const message = {
+  anonymousId: '297b0750-934b-4411-b66c-9b418cdbc0c9',
+  channel: 'web',
+  context: { traits: { email: 'example124@email.com', name: 'abcd124' } },
+  event: 'test-track-event124',
+  messageId: '1c272800-d4f2-4fe6-af81-6429b7cb029f',
+  properties: { test_prop: 'test_prop_value_124' },
+  type: 'track',
+  userId: 'abcd-124',
+};
+const metadataV1 = { jobId: 101, userId: 'u1', destinationId, workspaceId, secret: null };
+const metadataV2 = { ...metadataV1, jobId: 102, secret: { accessToken: oauthToken } };
+const messageV2 = {
+  ...message,
+  context: { traits: { email: 'oauth-v2@example.com', name: 'abcd124' } },
+};
+const marketplaceHeaders = {
+  1: {
+    'X-Zendesk-Marketplace-Name': 'RudderStack',
+    'X-Zendesk-Marketplace-Organization-Id': '3339',
+    'X-Zendesk-Marketplace-App-Id': '263241',
+  },
+  2: {
+    'X-Zendesk-Marketplace-Name': 'RudderStack',
+    'X-Zendesk-Marketplace-Organization-Id': '5495',
+    'X-Zendesk-Marketplace-App-Id': '1325066',
+  },
+};
+const expectedBody = (email: string) => ({
+  event: {
+    description: 'test-track-event124',
+    type: 'test-track-event124',
+    source: 'abc',
+    properties: { test_prop: 'test_prop_value_124' },
+  },
+  profile: {
+    type: 'test-track-event124',
+    source: 'abc',
+    identifiers: [{ type: 'email', value: email }],
+  },
+});
+const expectedRequest = ({
+  authorization,
+  email,
+  subdomain = 'rudderlabshelp',
+  integrationVersion = 1,
+}: {
+  authorization: string;
+  email: string;
+  subdomain?: string;
+  integrationVersion?: 1 | 2;
+}) => ({
+  version: '1',
+  type: 'REST',
+  method: 'POST',
+  endpoint: `https://${subdomain}.zendesk.com/api/v2/users/900113780483/events`,
+  endpointPath: '/users/:id/events',
+  headers: {
+    Authorization: authorization,
+    'Content-Type': 'application/json',
+    ...marketplaceHeaders[integrationVersion],
+  },
+  params: {},
+  body: { JSON: expectedBody(email), XML: {}, JSON_ARRAY: {}, FORM: {} },
+  files: {},
+});
+
+const routerCase = ({
+  id,
+  description,
+  mockFns,
+  inputs,
+  output,
+  comment,
+}: {
+  id: string;
+  description: string;
+  mockFns?: (mock: MockAxiosAdapter) => void;
+  inputs: any[];
+  output: any[];
+  comment?: string;
+}) => ({
+  id,
+  name: 'zendesk',
+  description,
+  comment,
+  scenario: description,
+  successCriteria: description,
+  feature: 'router',
+  module: 'destination',
+  version: 'v0',
+  mockFns,
+  input: { request: { method: 'POST', body: { destType: 'zendesk', input: inputs } } },
+  output: { response: { status: 200, body: { output } } },
+});
+
+const response = (destination: any, metadata: any, batchedRequest?: any) => ({
+  ...(batchedRequest ? { batchedRequest } : {}),
+  metadata: [metadata],
+  destination,
+  batched: !!batchedRequest,
+  statusCode: batchedRequest ? 200 : 299,
+});
+const mockUserLookup =
+  (email: string, subdomain = 'rudderlabshelp') =>
+  (mock: MockAxiosAdapter) => {
+    mock
+      .onGet(
+        `https://${subdomain}.zendesk.com/api/v2/users/search.json?query=${encodeURIComponent(email)}`,
+      )
+      .reply(200, {
+        count: 1,
+        next_page: null,
+        previous_page: null,
+        users: [{ id: 900113780483 }],
+      });
+  };
+const mockFields = (type: 'user_fields' | 'organization_fields') => (mock: MockAxiosAdapter) => {
+  mock
+    .onGet(`https://rudderlabshelp.zendesk.com/api/v2/${type}.json`)
+    .reply(200, { [type]: [], next_page: null });
+};
+const mockIdentify = (mock: MockAxiosAdapter) => {
+  mockFields('user_fields')(mock);
+  mock
+    .onPost('https://rudderlabshelp.zendesk.com/api/v2/users/create_or_update.json')
+    .reply(200, { user: { id: 900113780483 } });
+};
+const mockGroup = (mock: MockAxiosAdapter) => {
+  mockFields('organization_fields')(mock);
+  mock
+    .onPost('https://rudderlabshelp.zendesk.com/api/v2/organizations/create_or_update.json')
+    .reply(200, { organization: { id: 98 } });
+  mockUserLookup('example124@email.com')(mock);
+  mock
+    .onGet(
+      'https://rudderlabshelp.zendesk.com/api/v2/users/900113780483/organization_memberships.json',
+    )
+    .reply(200, { organization_memberships: [] });
+};
+
+// Cases that register their own Zendesk HTTP mocks.
+const casesWithOwnMocks = [
+  routerCase({
+    id: 'zendesk-router-identify',
+    description: 'Identify completes its writes and emits a request-free 299',
+    mockFns: mockIdentify,
+    inputs: [
+      {
+        message: {
+          type: 'identify',
+          userId: 'abcd-124',
+          traits: { name: 'N', email: 'n@example.com' },
+        },
+        metadata: metadataV1,
+        destination: destinationV1,
+      },
+    ],
+    output: [response(destinationV1, metadataV1)],
+  }),
+  routerCase({
+    id: 'zendesk-router-group',
+    description: 'Group upserts an organization and delivers a membership',
+    mockFns: mockGroup,
+    inputs: [
+      {
+        message: {
+          type: 'group',
+          userId: 'abcd-124',
+          groupId: 'group-124',
+          traits: { name: 'Org' },
+          context: { traits: { email: 'example124@email.com' } },
+        },
+        metadata: metadataV1,
+        destination: destinationV1,
+      },
+    ],
+    output: [
+      response(destinationV1, metadataV1, {
+        ...expectedRequest({ authorization: authHeader1, email: 'example124@email.com' }),
+        endpoint: 'https://rudderlabshelp.zendesk.com/api/v2/organization_memberships.json',
+        endpointPath: '/organization_memberships.json',
+        body: {
+          JSON: { organization_membership: { user_id: 900113780483, organization_id: 98 } },
+          XML: {},
+          JSON_ARRAY: {},
+          FORM: {},
+        },
+      }),
+    ],
+  }),
+  routerCase({
+    id: 'zendesk-router-v1-track',
+    description: 'v1 track uses Basic auth with the customer API token',
+    mockFns: mockUserLookup('example124@email.com'),
+    inputs: [{ message, metadata: metadataV1, destination: destinationV1 }],
+    output: [
+      response(
+        destinationV1,
+        metadataV1,
+        expectedRequest({ authorization: authHeader1, email: 'example124@email.com' }),
+      ),
+    ],
+  }),
+  routerCase({
+    id: 'zendesk-router-v2-oauth-track',
+    description: 'v2 track uses OAuth credentials instead of the v1 API token',
+    mockFns: mockUserLookup('oauth-v2@example.com', oauthSubdomain),
+    inputs: [{ message: messageV2, metadata: metadataV2, destination: destinationV2 }],
+    output: [
+      response(
+        destinationV2,
+        metadataV2,
+        expectedRequest({
+          authorization: `Bearer ${oauthToken}`,
+          email: 'oauth-v2@example.com',
+          subdomain: oauthSubdomain,
+          integrationVersion: 2,
+        }),
+      ),
+    ],
+  }),
+  routerCase({
+    id: 'zendesk-router-mixed-v1-v2-track',
+    description: 'A mixed batch keeps each Zendesk job’s version-specific headers',
+    mockFns: (mock) => {
+      mockUserLookup('example124@email.com')(mock);
+      mockUserLookup('oauth-v2@example.com', oauthSubdomain)(mock);
+    },
+    inputs: [
+      { message, metadata: metadataV1, destination: destinationV1 },
+      { message: messageV2, metadata: metadataV2, destination: destinationV2 },
+    ],
+    output: [
+      response(
+        destinationV1,
+        metadataV1,
+        expectedRequest({ authorization: authHeader1, email: 'example124@email.com' }),
+      ),
+      response(
+        destinationV2,
+        metadataV2,
+        expectedRequest({
+          authorization: `Bearer ${oauthToken}`,
+          email: 'oauth-v2@example.com',
+          subdomain: oauthSubdomain,
+          integrationVersion: 2,
+        }),
+      ),
+    ],
+  }),
+  routerCase({
+    id: 'zendesk-router-v2-missing-subdomain',
+    description: 'v2 rejects an OAuth account without a subdomain',
+    inputs: [
+      { message: messageV2, metadata: metadataV2, destination: destinationV2WithoutSubdomain },
+    ],
+    output: [
+      {
+        metadata: [metadataV2],
+        destination: destinationV2WithoutSubdomain,
+        batched: false,
+        statusCode: 400,
+        error:
+          'destination.deliveryAccount.options.subdomain: Zendesk v2 requires a valid OAuth account subdomain',
+        statTags: {
+          destType: 'ZENDESK',
+          destinationId,
+          workspaceId,
+          errorCategory: 'dataValidation',
+          errorType: 'configuration',
+          feature: 'router',
+          implementation: 'native',
+          module: 'destination',
+        },
+      },
+    ],
+  }),
+  routerCase({
+    id: 'zendesk-router-v1-null-optional-identify',
+    description: 'v1 identify accepts null secret, event, context, and source name',
+    mockFns: mockIdentify,
+    inputs: [
+      {
+        message: {
+          type: 'identify',
+          userId: 'abcd-124',
+          traits: { name: 'N', email: 'n@example.com' },
+          event: null,
+          context: null,
+        },
+        metadata: metadataV1,
+        destination: { ...destinationV1, Config: { ...destinationV1.Config, sourceName: null } },
+      },
+    ],
+    output: [
+      response(
+        { ...destinationV1, Config: { ...destinationV1.Config, sourceName: null } },
+        metadataV1,
+      ),
+    ],
+  }),
+  routerCase({
+    id: 'zendesk-router-v1-null-optional-group',
+    description: 'v1 org-only group accepts null secret, event, context, and source name',
+    mockFns: mockFields('organization_fields'),
+    inputs: [
+      {
+        message: {
+          type: 'group',
+          userId: null,
+          groupId: 'group-124',
+          traits: { name: 'Org' },
+          event: null,
+          context: null,
+        },
+        metadata: metadataV1,
+        destination: {
+          ...destinationV1,
+          Config: { ...destinationV1.Config, sourceName: null, sendGroupCallsWithoutUserId: true },
+        },
+      },
+    ],
+    output: [
+      response(
+        {
+          ...destinationV1,
+          Config: { ...destinationV1.Config, sourceName: null, sendGroupCallsWithoutUserId: true },
+        },
+        metadataV1,
+        {
+          ...expectedRequest({ authorization: authHeader1, email: 'example124@email.com' }),
+          endpoint: 'https://rudderlabshelp.zendesk.com/api/v2/organizations/create_or_update.json',
+          endpointPath: '/organizations/create_or_update.json',
+          body: {
+            JSON: {
+              organization: {
+                name: 'Org',
+                external_id: 'group-124',
+                organization_fields: { id: 'group-124' },
+              },
+            },
+            XML: {},
+            JSON_ARRAY: {},
+            FORM: {},
+          },
+        },
+      ),
+    ],
+  }),
+];
+
+// Cases served by the shared Zendesk HTTP mocks in network.ts.
+const casesWithSharedMocks = [
+  routerCase({
     id: 'zendesk-router-identify-missing-name',
     description: 'Identify without a name trait is rejected',
     inputs: [
@@ -69,7 +460,7 @@ const eventCases = [
         },
         metadata: {
           jobId: 10000,
-          workspaceId: workspaceId,
+          workspaceId,
         },
       },
     ],
@@ -83,13 +474,13 @@ const eventCases = [
           feature: 'router',
           implementation: 'native',
           module: 'destination',
-          workspaceId: workspaceId,
+          workspaceId,
         },
         statusCode: 400,
         metadata: [
           {
             jobId: 10000,
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -116,7 +507,7 @@ const eventCases = [
       },
     ],
   }),
-  frameworkCase({
+  routerCase({
     id: 'zendesk-router-track-missing-email',
     description: 'Track without an email trait is rejected',
     inputs: [
@@ -189,7 +580,7 @@ const eventCases = [
           messageIds: null,
           rudderId: 'd1b1b23f-c855-4b86-bad7-091f7bbe99fe',
           receivedAt: '2021-03-25T20:06:47.701+05:30',
-          workspaceId: workspaceId,
+          workspaceId,
         },
         destination: {
           ID: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
@@ -253,7 +644,7 @@ const eventCases = [
           feature: 'router',
           implementation: 'native',
           module: 'destination',
-          workspaceId: workspaceId,
+          workspaceId,
         },
         statusCode: 400,
         metadata: [
@@ -266,7 +657,7 @@ const eventCases = [
             messageIds: null,
             rudderId: 'd1b1b23f-c855-4b86-bad7-091f7bbe99fe',
             receivedAt: '2021-03-25T20:06:47.701+05:30',
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -318,7 +709,7 @@ const eventCases = [
       },
     ],
   }),
-  frameworkCase({
+  routerCase({
     id: 'zendesk-router-identify-context-traits',
     description: 'Identify with context traits upserts the user and returns 299',
     inputs: [
@@ -387,7 +778,7 @@ const eventCases = [
         },
         metadata: {
           jobId: 10002,
-          workspaceId: workspaceId,
+          workspaceId,
         },
       },
     ],
@@ -396,7 +787,7 @@ const eventCases = [
         metadata: [
           {
             jobId: 10002,
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -424,7 +815,7 @@ const eventCases = [
       },
     ],
   }),
-  frameworkCase({
+  routerCase({
     id: 'zendesk-router-identify-context-company',
     description: 'Identify with a company in context traits upserts the user and returns 299',
     inputs: [
@@ -495,7 +886,7 @@ const eventCases = [
         },
         metadata: {
           jobId: 10005,
-          workspaceId: workspaceId,
+          workspaceId,
         },
       },
     ],
@@ -504,7 +895,7 @@ const eventCases = [
         metadata: [
           {
             jobId: 10005,
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -532,7 +923,7 @@ const eventCases = [
       },
     ],
   }),
-  frameworkCase({
+  routerCase({
     id: 'zendesk-router-identify-traits-company',
     description: 'Identify with a company in top-level traits upserts the user and returns 299',
     inputs: [
@@ -603,7 +994,7 @@ const eventCases = [
         },
         metadata: {
           jobId: 10006,
-          workspaceId: workspaceId,
+          workspaceId,
         },
       },
     ],
@@ -612,7 +1003,7 @@ const eventCases = [
         metadata: [
           {
             jobId: 10006,
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -640,7 +1031,7 @@ const eventCases = [
       },
     ],
   }),
-  frameworkCase({
+  routerCase({
     id: 'zendesk-router-identify-custom-trait',
     description: 'Identify with a custom trait upserts the user and returns 299',
     inputs: [
@@ -707,7 +1098,7 @@ const eventCases = [
           messageIds: null,
           rudderId: '32cea78b-a0d6-41de-9d23-201c49bd80b7',
           receivedAt: '2021-03-25T15:38:21.751+05:30',
-          workspaceId: workspaceId,
+          workspaceId,
         },
         destination: {
           ID: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
@@ -772,7 +1163,7 @@ const eventCases = [
             messageIds: null,
             rudderId: '32cea78b-a0d6-41de-9d23-201c49bd80b7',
             receivedAt: '2021-03-25T15:38:21.751+05:30',
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -825,7 +1216,7 @@ const eventCases = [
       },
     ],
   }),
-  frameworkCase({
+  routerCase({
     id: 'zendesk-router-identify-company-default-config',
     description: 'Identify with company and custom traits on default config returns 299',
     inputs: [
@@ -896,7 +1287,7 @@ const eventCases = [
           messageIds: null,
           rudderId: '32cea78b-a0d6-41de-9d23-201c49bd80b7',
           receivedAt: '2021-03-25T15:57:05.369+05:30',
-          workspaceId: workspaceId,
+          workspaceId,
         },
         destination: {
           ID: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
@@ -961,7 +1352,7 @@ const eventCases = [
             messageIds: null,
             rudderId: '32cea78b-a0d6-41de-9d23-201c49bd80b7',
             receivedAt: '2021-03-25T15:57:05.369+05:30',
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -1014,7 +1405,7 @@ const eventCases = [
       },
     ],
   }),
-  frameworkCase({
+  routerCase({
     id: 'zendesk-router-identify-company-org-removal',
     description: 'Identify with company and custom traits and organization removal returns 299',
     inputs: [
@@ -1085,7 +1476,7 @@ const eventCases = [
           messageIds: null,
           rudderId: '32cea78b-a0d6-41de-9d23-201c49bd80b7',
           receivedAt: '2021-03-25T18:18:42.193+05:30',
-          workspaceId: workspaceId,
+          workspaceId,
         },
         destination: {
           ID: 'xxxXXXXXXXXXXXxxxxxxxxxorpz',
@@ -1150,7 +1541,7 @@ const eventCases = [
             messageIds: null,
             rudderId: '32cea78b-a0d6-41de-9d23-201c49bd80b7',
             receivedAt: '2021-03-25T18:18:42.193+05:30',
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -1203,7 +1594,7 @@ const eventCases = [
       },
     ],
   }),
-  frameworkCase({
+  routerCase({
     id: 'zendesk-router-group-missing-user-id',
     description: 'Group without a userId is rejected when sendGroupCallsWithoutUserId is off',
     inputs: [
@@ -1277,7 +1668,7 @@ const eventCases = [
         },
         metadata: {
           jobId: 10012,
-          workspaceId: workspaceId,
+          workspaceId,
         },
       },
     ],
@@ -1291,13 +1682,13 @@ const eventCases = [
           feature: 'router',
           implementation: 'native',
           module: 'destination',
-          workspaceId: workspaceId,
+          workspaceId,
         },
         statusCode: 400,
         metadata: [
           {
             jobId: 10012,
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -1324,7 +1715,7 @@ const eventCases = [
       },
     ],
   }),
-  frameworkCase({
+  routerCase({
     id: 'zendesk-router-page-unsupported',
     description: 'Page events are rejected as unsupported',
     inputs: [
@@ -1398,7 +1789,7 @@ const eventCases = [
         },
         metadata: {
           jobId: 10013,
-          workspaceId: workspaceId,
+          workspaceId,
         },
       },
     ],
@@ -1412,13 +1803,13 @@ const eventCases = [
           feature: 'router',
           implementation: 'native',
           module: 'destination',
-          workspaceId: workspaceId,
+          workspaceId,
         },
         statusCode: 400,
         metadata: [
           {
             jobId: 10013,
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -1445,7 +1836,7 @@ const eventCases = [
       },
     ],
   }),
-  frameworkCase({
+  routerCase({
     id: 'zendesk-router-group-without-user-id',
     description:
       'Group without a userId upserts the organization when sendGroupCallsWithoutUserId is on',
@@ -1520,7 +1911,7 @@ const eventCases = [
         },
         metadata: {
           jobId: 10014,
-          workspaceId: workspaceId,
+          workspaceId,
         },
       },
     ],
@@ -1561,7 +1952,7 @@ const eventCases = [
         metadata: [
           {
             jobId: 10014,
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -1589,7 +1980,7 @@ const eventCases = [
       },
     ],
   }),
-  frameworkCase({
+  routerCase({
     id: 'zendesk-router-identify-company-no-email',
     description: 'Identify with a company and no email upserts the user and returns 299',
     inputs: [
@@ -1659,7 +2050,7 @@ const eventCases = [
         },
         metadata: {
           jobId: 10015,
-          workspaceId: workspaceId,
+          workspaceId,
         },
       },
     ],
@@ -1668,7 +2059,7 @@ const eventCases = [
         metadata: [
           {
             jobId: 10015,
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -1696,7 +2087,7 @@ const eventCases = [
       },
     ],
   }),
-  frameworkCase({
+  routerCase({
     id: 'zendesk-router-identify-search-by-external-id',
     description: 'Identify with searchByExternalId upserts the user and returns 299',
     inputs: [
@@ -1761,7 +2152,7 @@ const eventCases = [
         },
         metadata: {
           jobId: 10016,
-          workspaceId: workspaceId,
+          workspaceId,
         },
       },
     ],
@@ -1770,7 +2161,7 @@ const eventCases = [
         metadata: [
           {
             jobId: 10016,
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -1799,7 +2190,7 @@ const eventCases = [
       },
     ],
   }),
-  frameworkCase({
+  routerCase({
     id: 'zendesk-router-group-missing-traits',
     description: 'Group without organization traits is rejected',
     inputs: [
@@ -1869,7 +2260,7 @@ const eventCases = [
         },
         metadata: {
           jobId: 10019,
-          workspaceId: workspaceId,
+          workspaceId,
         },
       },
     ],
@@ -1883,13 +2274,13 @@ const eventCases = [
           feature: 'router',
           implementation: 'native',
           module: 'destination',
-          workspaceId: workspaceId,
+          workspaceId,
         },
         statusCode: 400,
         metadata: [
           {
             jobId: 10019,
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -1916,7 +2307,7 @@ const eventCases = [
       },
     ],
   }),
-  frameworkCase({
+  routerCase({
     id: 'zendesk-router-identify-primary-email-other-identities',
     description:
       'searchByExternalId: user whose primary identities are phone and email gets the new primary email',
@@ -1981,7 +2372,7 @@ const eventCases = [
         },
         metadata: {
           jobId: 10020,
-          workspaceId: workspaceId,
+          workspaceId,
         },
       },
     ],
@@ -1990,7 +2381,7 @@ const eventCases = [
         metadata: [
           {
             jobId: 10020,
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -2018,7 +2409,7 @@ const eventCases = [
       },
     ],
   }),
-  frameworkCase({
+  routerCase({
     id: 'zendesk-router-identify-no-primary-email',
     description: 'searchByExternalId: user with no primary email gets the new email',
     inputs: [
@@ -2083,7 +2474,7 @@ const eventCases = [
         },
         metadata: {
           jobId: 10021,
-          workspaceId: workspaceId,
+          workspaceId,
         },
       },
     ],
@@ -2092,7 +2483,7 @@ const eventCases = [
         metadata: [
           {
             jobId: 10021,
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -2121,7 +2512,7 @@ const eventCases = [
       },
     ],
   }),
-  frameworkCase({
+  routerCase({
     id: 'zendesk-router-identify-same-primary-email',
     description: 'searchByExternalId: user whose primary email already matches is left unchanged',
     inputs: [
@@ -2186,7 +2577,7 @@ const eventCases = [
         },
         metadata: {
           jobId: 10022,
-          workspaceId: workspaceId,
+          workspaceId,
         },
       },
     ],
@@ -2195,7 +2586,7 @@ const eventCases = [
         metadata: [
           {
             jobId: 10022,
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -2224,7 +2615,7 @@ const eventCases = [
       },
     ],
   }),
-  frameworkCase({
+  routerCase({
     id: 'zendesk-router-identify-secondary-email-to-primary',
     description: 'searchByExternalId: an existing secondary email is made primary',
     inputs: [
@@ -2289,7 +2680,7 @@ const eventCases = [
         },
         metadata: {
           jobId: 10023,
-          workspaceId: workspaceId,
+          workspaceId,
         },
       },
     ],
@@ -2298,7 +2689,7 @@ const eventCases = [
         metadata: [
           {
             jobId: 10023,
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -2327,7 +2718,7 @@ const eventCases = [
       },
     ],
   }),
-  frameworkCase({
+  routerCase({
     id: 'zendesk-router-identify-fields-as-string',
     description: 'Identify when Zendesk returns fields as a string instead of an array returns 299',
     inputs: [
@@ -2351,7 +2742,7 @@ const eventCases = [
         },
         metadata: {
           jobId: 10024,
-          workspaceId: workspaceId,
+          workspaceId,
         },
       },
     ],
@@ -2360,7 +2751,7 @@ const eventCases = [
         metadata: [
           {
             jobId: 10024,
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -2375,7 +2766,7 @@ const eventCases = [
       },
     ],
   }),
-  frameworkCase({
+  routerCase({
     id: 'zendesk-router-identify-router-context-traits',
     description: 'Identify with context traits and organization settings returns 299',
     inputs: [
@@ -2403,7 +2794,7 @@ const eventCases = [
         metadata: {
           jobId: 2,
           userId: 'u1',
-          workspaceId: workspaceId,
+          workspaceId,
         },
         message: {
           anonymousId: '297b0750-934b-4411-b66c-9b418cdbc0c9',
@@ -2455,7 +2846,7 @@ const eventCases = [
           {
             jobId: 2,
             userId: 'u1',
-            workspaceId: workspaceId,
+            workspaceId,
           },
         ],
         destination: {
@@ -2485,4 +2876,4 @@ const eventCases = [
   }),
 ];
 
-export const data = [...frameworkData, ...eventCases];
+export const data = [...casesWithOwnMocks, ...casesWithSharedMocks];

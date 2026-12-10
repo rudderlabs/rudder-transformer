@@ -5,8 +5,8 @@ import { OAUTH_ACCOUNT_DEFINITION } from './constants';
 const V1_SUBDOMAIN_PATTERN = /^[\da-z](?:[\da-z-]*[\da-z])?$/i;
 const OAUTH_SUBDOMAIN_PATTERN = /^[\dA-Za-z](?:[\dA-Za-z-]{0,61}[\dA-Za-z])?$/;
 const id = z.union([z.string(), z.number(), z.null()]).optional();
-const legacyValue = z.unknown().optional();
-const legacyFlag = z.union([z.boolean(), z.string(), z.null()]).optional();
+const looseValue = z.unknown().optional();
+const looseFlag = z.union([z.boolean(), z.string(), z.null()]).optional();
 
 const config = z
   .object({
@@ -14,10 +14,10 @@ const config = z
     email: z.string().optional(),
     apiToken: z.string().optional(),
     rudderAccountId: z.string().optional(),
-    createUsersAsVerified: legacyFlag,
-    sendGroupCallsWithoutUserId: legacyFlag,
-    removeUsersFromOrganization: legacyFlag,
-    searchByExternalId: legacyFlag,
+    createUsersAsVerified: looseFlag,
+    sendGroupCallsWithoutUserId: looseFlag,
+    removeUsersFromOrganization: looseFlag,
+    searchByExternalId: looseFlag,
   })
   .passthrough();
 
@@ -26,8 +26,8 @@ const message = z
     type: z.string().optional(),
     userId: id,
     groupId: id,
-    properties: legacyValue,
-    traits: legacyValue,
+    properties: looseValue,
+    traits: looseValue,
   })
   .passthrough();
 

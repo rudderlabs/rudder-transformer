@@ -233,7 +233,7 @@ const updateCartItemsInRedis = async (cartToken, newCartItemsHash, metricMetadat
       writeKey: metricMetadata.writeKey,
       source: metricMetadata.source,
     });
-    await RedisDB.setVal(`${cartToken}`, value);
+    await RedisDB.setVal(`${cartToken}`, value, undefined, { retryOnFailover: true });
   } catch (e) {
     logger.debug(`{{SHOPIFY::}} itemsHash set call Failed due redis error ${e}`);
     stats.increment('shopify_redis_failures', {

@@ -7,6 +7,15 @@ const timeoutPromise = () =>
   new Promise((_, reject) => {
     setTimeout(() => reject(new Error('Timeout while connecting to redis')), 1200);
   });
+
+// After a primary failover the connection can still point at the demoted node, which rejects
+// writes with READONLY; inside MULTI that surfaces from exec() as EXECABORT.
+const READONLY_ERROR_PREFIX = 'READONLY';
+const EXECABORT_ERROR_PREFIX = 'EXECABORT';
+const isFailoverWriteError = (error) =>
+  [READONLY_ERROR_PREFIX, EXECABORT_ERROR_PREFIX].some((prefix) =>
+    error?.message?.startsWith(prefix),
+  );
 const RedisDB = {
   init() {
     this.host = process.env.REDIS_HOST || 'localhost';
@@ -31,6 +40,8 @@ const RedisDB = {
         logger.error(`Redis is down at ${this.host}:${this.port}`);
         return false; // stop retrying
       },
+      // 1 = reconnect only; the failed MULTI is retried as a whole by setVal
+      reconnectOnError: (error) => (error.message.startsWith(READONLY_ERROR_PREFIX) ? 1 : false),
       tls: {},
     });
     this.client.on('ready', () => {
@@ -92,32 +103,50 @@ const RedisDB = {
     }
   },
   /**
+   * Writes the value and its TTL in one MULTI transaction, connecting first if needed
+   */
+  async writeVal(key, value, expiryTimeInSec) {
+    await this.checkAndConnectConnection();
+    if (typeof value === 'object') {
+      const valueToStore = value.map((element) => {
+        if (typeof element === 'object') {
+          return JSON.stringify(element);
+        }
+        return element;
+      });
+      await this.client
+        .multi()
+        .hmset(key, ...valueToStore)
+        .expire(key, expiryTimeInSec)
+        .exec();
+    } else {
+      await this.client.multi().set(key, value).expire(key, expiryTimeInSec).exec();
+    }
+  },
+  /**
    * Used to set value in redis depending on the key and the value type
    * @param {*} key key for which value needs to be stored
    * @param {*} value to be stored in redis send it in array format [field1, value1, field2, value2]
    *                  if Value is an object
    * @param {*} expiryTimeInSec expiry time of data in redis by default 1 hr
-   * @param {*} isValJson set to false if value is not a json object
+   * @param {Object} options
+   * @param {boolean} options.retryOnFailover retry the write once on READONLY/EXECABORT (default false)
    *
    */
-  async setVal(key, value, expiryTimeInSec = process.env.REDIS_EXPIRY_TIME_IN_SEC || 3600) {
+  async setVal(
+    key,
+    value,
+    expiryTimeInSec = process.env.REDIS_EXPIRY_TIME_IN_SEC || 3600,
+    { retryOnFailover = false } = {},
+  ) {
     try {
-      await this.checkAndConnectConnection(); // check if redis is connected and if not, connect
-      if (typeof value === 'object') {
-        const valueToStore = value.map((element) => {
-          if (typeof element === 'object') {
-            return JSON.stringify(element);
-          }
-          return element;
-        });
-        await this.client
-          .multi()
-          .hmset(key, ...valueToStore)
-          .expire(key, expiryTimeInSec)
-          .exec();
-      } else {
-        await this.client.multi().set(key, value).expire(key, expiryTimeInSec).exec();
-      }
+      await this.writeVal(key, value, expiryTimeInSec).catch((e) => {
+        if (!retryOnFailover || !isFailoverWriteError(e)) {
+          throw e;
+        }
+        logger.warn(`Retrying Redis write after failover error: ${e}`);
+        return this.writeVal(key, value, expiryTimeInSec);
+      });
     } catch (e) {
       stats.increment('redis_error', {
         operation: 'set',

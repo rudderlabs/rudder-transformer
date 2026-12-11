@@ -296,7 +296,7 @@ const processIdentifierEvent = async (event, metricMetadata) => {
       source: metricMetadata.source,
       writeKey: metricMetadata.writeKey,
     });
-    await RedisDB.setVal(`${cartToken}`, value);
+    await RedisDB.setVal(`${cartToken}`, value, undefined, { retryOnFailover: true });
   } catch (e) {
     logger.debug(`{{SHOPIFY::}} cartToken map set call Failed due redis error ${e}`, {
       type: 'set',

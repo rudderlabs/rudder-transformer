@@ -44,6 +44,7 @@ describe('Shopify Utils Tests', () => {
         'pixel:cart123',
         ['anonymousId', 'anon123'],
         43200,
+        { retryOnFailover: true },
       );
     });
 
@@ -63,7 +64,21 @@ describe('Shopify Utils Tests', () => {
         },
         statusCode: 200,
       });
-      expect(RedisDB.setVal).toHaveBeenCalledWith('pixel:anon123', ['userId', 'user123'], 86400);
+      expect(RedisDB.setVal).toHaveBeenCalledWith('pixel:anon123', ['userId', 'user123'], 86400, {
+        retryOnFailover: true,
+      });
+    });
+
+    it('should reject when the userId mapping write fails', async () => {
+      RedisDB.setVal.mockRejectedValue(new Error('Error setting value in Redis'));
+      const event = {
+        event: 'rudderIdentifier',
+        anonymousId: 'anon123',
+        userId: 'user123',
+        action: 'stitchUserIdToAnonId',
+      };
+
+      await expect(processIdentifierEvent(event)).rejects.toThrow('Error setting value in Redis');
     });
   });
 
@@ -73,7 +88,9 @@ describe('Shopify Utils Tests', () => {
       const userId = 'user123';
 
       await updateAnonymousIdToUserIdInRedis(anonymousId, userId);
-      expect(RedisDB.setVal).toHaveBeenCalledWith('pixel:anon123', ['userId', 'user123'], 86400);
+      expect(RedisDB.setVal).toHaveBeenCalledWith('pixel:anon123', ['userId', 'user123'], 86400, {
+        retryOnFailover: true,
+      });
       expect(stats.increment).toHaveBeenCalledWith('shopify_pixel_userid_mapping', {
         action: 'stitchUserIdToAnonId',
         operation: 'set',

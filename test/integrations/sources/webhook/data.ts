@@ -16,6 +16,14 @@ const userIdBody = {
   array_id: ['user-123'],
   items: [{ id: 'item-user' }],
   data: { user: { id: 'deep-user' } },
+  padded_id: ' u1 ',
+  // Keys containing a dot must not be read as a path.
+  'user.id': 'flat',
+  user: { id: 'nested' },
+  'x.y': 'flat',
+  x: { y: { z: 'xyz' } },
+  'm.n': {},
+  m: { n: 'hello' },
 };
 
 type UserIdPathCase = {
@@ -54,6 +62,26 @@ const userIdPathCases: UserIdPathCase[] = [
   { title: 'array length is not read', config: { userIdPath: 'array_id.length' } },
   { title: 'empty path', config: { userIdPath: '' } },
   { title: 'non-string path', config: { userIdPath: 123 } },
+  {
+    title: 'inherited function property does not throw',
+    config: { userIdPath: 'constructor.caller.id' },
+  },
+  {
+    title: 'dotted key does not shadow nested field',
+    config: { userIdPath: 'user.id' },
+    userId: 'nested',
+  },
+  {
+    title: 'dotted key does not block nested path',
+    config: { userIdPath: 'x.y.z' },
+    userId: 'xyz',
+  },
+  { title: 'dotted key does not bypass the length check', config: { userIdPath: 'm.n.length' } },
+  {
+    title: 'surrounding whitespace in the value is kept',
+    config: { userIdPath: 'padded_id' },
+    userId: ' u1 ',
+  },
 ];
 
 const userIdPathRequest = (config: Record<string, unknown>) => ({

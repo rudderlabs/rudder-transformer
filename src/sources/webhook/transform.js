@@ -1,4 +1,3 @@
-const { isPlainObject } = require('lodash');
 const { flattenQueryParams: flattenMapWithArrayValues } = require('@rudderstack/integrations-lib');
 const {
   removeUndefinedAndNullValues,
@@ -15,10 +14,11 @@ function getUserId(body, userIdPath) {
   if (!USER_ID_PATH_REGEX.test(path)) {
     return undefined;
   }
-  // Own fields of plain objects only: skips inherited keys, `length` and dotted keys.
+  // Own fields of JSON objects only: skips inherited keys, `length` and dotted keys.
   let value = body;
   for (const segment of path.split('.')) {
-    if (!isPlainObject(value) || !Object.prototype.hasOwnProperty.call(value, segment)) {
+    const isObject = value !== null && typeof value === 'object' && !Array.isArray(value);
+    if (!isObject || !Object.prototype.hasOwnProperty.call(value, segment)) {
       return undefined;
     }
     value = value[segment];

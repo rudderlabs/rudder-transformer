@@ -74,7 +74,7 @@ const destinationCapabilities: Record<string, DestinationCapabilities> = {
   CAMPAIGN_MANAGER: { routerTransform: true, transformerProxy: true },
   SENDGRID: { routerTransform: true, regulations: true },
   SENDINBLUE: { routerTransform: true },
-  ZENDESK: { routerTransform: true },
+  ZENDESK: { routerTransform: true, batching: true },
   MP: { routerTransform: true, regulations: true, transformerProxy: true },
   TIKTOK_ADS_OFFLINE_EVENTS: { routerTransform: true },
   CRITEO_AUDIENCE: { routerTransform: true, transformerProxy: true },

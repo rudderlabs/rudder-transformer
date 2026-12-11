@@ -1,6 +1,6 @@
 # Zendesk Destination
 
-Implementation in **TypeScript/JavaScript** (`transform.ts`, `util.js`, `config.js`)
+Implementation in **TypeScript** on the `DestinationIntegration` batching framework (`routerTransform.ts`, with `identify.ts`, `group.ts`, `track.ts`, `lookup.ts`, `utils.ts` and `delivery.ts`)
 
 ## Overview
 
@@ -34,18 +34,10 @@ Consent keys (`oneTrustCookieCategories`, `ketchConsentPurposes`, `consentManage
 
 ### What the code uses today
 
-On the framework path, v1 requests (transform-time and delivered) use **HTTP Basic auth with a customer API token**; v2 requests use **OAuth Bearer auth** with the linked account's access token. The legacy v1 `processSingleMessage` (`transform.ts`) builds Basic auth as follows:
-
-```js
-const unencodedBase64Str = `${destinationConfig.email}/token:${destinationConfig.apiToken}`;
-headers = {
-  Authorization: `Basic ${Buffer.from(unencodedBase64Str).toString('base64')}`,
-  'Content-Type': 'application/json',
-};
-```
+v1 requests (transform-time and delivered) use **HTTP Basic auth with a customer API token** (`Authorization: Basic base64("{email}/token:{apiToken}")`); v2 requests use **OAuth Bearer auth** with the linked account's access token. `createClient` (`utils.ts`) builds the headers for both.
 
 - v1 uses `email`, `apiToken` and `domain`; v2 uses the linked OAuth account's subdomain and `metadata.secret.accessToken`.
-- On the framework path, **every Zendesk request** (transform-time calls and delivered requests) carries Marketplace headers: `X-Zendesk-Marketplace-Name: RudderStack` for both majors, `X-Zendesk-Marketplace-Organization-Id: 3339` and `X-Zendesk-Marketplace-App-Id: 263241` for v1, or `X-Zendesk-Marketplace-Organization-Id: 5495` and `X-Zendesk-Marketplace-App-Id: 1325066` for v2. The legacy v1 delivered-request headers in `config.js` are unchanged.
+- **Every Zendesk request** (transform-time calls and delivered requests) carries Marketplace headers: `X-Zendesk-Marketplace-Name: RudderStack` for both majors, `X-Zendesk-Marketplace-Organization-Id: 3339` and `X-Zendesk-Marketplace-App-Id: 263241` for v1, or `X-Zendesk-Marketplace-Organization-Id: 5495` and `X-Zendesk-Marketplace-App-Id: 1325066` for v2.
 
 ### What Zendesk now says
 
@@ -65,7 +57,7 @@ Zendesk's [Security and authentication](https://developer.zendesk.com/api-refere
 
 ### Impact
 
-- Legacy v1 uses customer API tokens while identifying itself as a Marketplace app; v2 uses OAuth.
+- v1 uses customer API tokens while identifying itself as a Marketplace app; v2 uses OAuth.
 - New Zendesk accounts (created on or after Jul 28, 2026) cannot use v1 API tokens. From Oct 27, 2026 customers cannot create a new token for v1. Existing v1 token connections stop authenticating on **Apr 30, 2027**.
 
 ## Integration Functionalities
@@ -86,14 +78,14 @@ Supported source types: `android`, `androidKotlin`, `ios`, `iosSwift`, `web`, `u
 
 ### Implementation
 
-- **Language**: TypeScript (`transform.ts`) with JavaScript helpers. Not CDK v2.
+- **Language**: TypeScript on the `DestinationIntegration` framework (`ZENDESK: { routerTransform: true, batching: true }` in `src/features.ts`). Not CDK v2.
 - **Location**: `src/v0/destinations/zendesk/`
-- **Processor vs Router**: Router destination (`transformAtV1: "router"`). `processRouterDest` uses `mapInBatches` with `sequentialProcessing: true`, so events in a router request are transformed one at a time, in order.
+- **Processor vs Router**: Router only (`transformAtV1: "router"`). There is no processor transform.
 - **`saveDestinationResponse`**: `true`
 
 ### Batching Support
 
-- **Supported**: No. Each event produces its own request(s).
+- **Supported**: No. The framework batch strategy is `ChunkBatchStrategy({ maxItems: 1 })`, so each event produces its own request.
 
 ### Rate Limits
 
@@ -113,7 +105,7 @@ Endpoint limits relevant to this destination:
 | `POST users/create_or_update.json` | Identify, Group, Track | 5 requests per minute per unique end user ([Users](https://developer.zendesk.com/api-reference/ticketing/users/users/)) |
 | Other endpoints used               | All                    | Account limit only. NEEDS REVIEW: Events API (`users/{id}/events`) limits                                               |
 
-A 429 from an intermediate call becomes a `NetworkError` with a retryable error type (via `getDynamicErrorType`) for calls that throw. Calls that only log (see below) swallow it.
+A 429 from an intermediate call throws `ThrottledError` and a 5xx throws `RetryableError`, so rudder-server retries the event; the transformer does not retry in place. Calls that only log (see below) swallow failures.
 
 ### Intermediate Calls
 
@@ -121,7 +113,7 @@ Framework intermediate calls go to `https://{subdomain}.zendesk.com/api/v2/` wit
 
 #### Identify
 
-1. `GET user_fields.json`: reads existing user fields. On failure, logs and continues.
+1. `GET user_fields.json`: reads existing user fields, cached per destination for 1 hour (`lookup.ts`). On failure, logs and continues.
 2. `POST user_fields.json` (one per new trait): creates a user field for each non-object trait not already present and not in the default list (`email`, `name`, `organizationId`, `timezone`, `phone`, `userId`, `id`). Failures are logged only.
 3. `POST users/create_or_update.json`: **the actual create/update of the user**. Failure throws `NetworkError`.
 4. If `searchByExternalId` and `traits.email`:
@@ -143,7 +135,7 @@ Why: Zendesk only stores custom user data in pre-defined user fields, and identi
    - `POST organizations/create_or_update.json`: creates/updates the organization to get its ID. A failure becomes `Couldn't create user membership ... as Organization ... wasn't created`.
    - `GET users/search.json?query={context.traits.email}`: finds the Zendesk user.
    - `POST users/create_or_update.json`: creates the user if not found and `context.traits` has `name` and `email`. Otherwise `User not found`.
-   - `GET users/{id}/organization_memberships.json`: if the first membership is already this organization, the event fails with `User is already associated with organization`.
+   - `GET users/{id}/organization_memberships.json`: if the user is already a member of this organization, the event returns 299 with no delivered request.
    - Delivered request: `POST organization_memberships.json`.
 
 #### Track
@@ -154,7 +146,7 @@ Why: Zendesk only stores custom user data in pre-defined user fields, and identi
 
 ### Proxy Delivery
 
-- **Supported**: No. There is no `networkHandler.js`.
+- **Supported**: Yes. Delivered requests go through the transformer proxy (`transformerProxy` follows from `batching: true` in `src/features.ts`). `delivery.ts` maps a v2 401 with an invalid OAuth token to an expired-auth response so the token is refreshed; every other status uses the framework default. There is no `networkHandler.js`.
 
 ### User Deletion
 
@@ -184,7 +176,6 @@ Why: Zendesk only stores custom user data in pre-defined user fields, and identi
 | Group    | `userId` required unless `sendGroupCallsWithoutUserId`                            | `UserId is a mandatory field for group`                                                           |
 | Group    | `traits` required                                                                 | `Organisation Traits are missing. Aborting.`                                                      |
 | Group    | User must exist or `context.traits.name` + `context.traits.email` must be present | `User not found`                                                                                  |
-| Group    | User must not already be in the organization (first membership only)              | `User is already associated with organization`                                                    |
 
 ## General Queries
 
@@ -192,7 +183,7 @@ Why: Zendesk only stores custom user data in pre-defined user fields, and identi
 
 #### Identify
 
-Required. Identify overwrites user attributes and can change the primary email, so an older event processed later writes stale data. The router processes events sequentially within a request.
+Required. Identify overwrites user attributes and can change the primary email, so an older event processed later writes stale data.
 
 #### Group
 
@@ -211,12 +202,12 @@ Not strictly required. Events carry no timestamp from the RudderStack payload (t
 
 #### Already Delivered Data Replay
 
-- **Identify / Group**: Idempotent in effect (`create_or_update` upserts). Group replays with a user already in the organization fail with `User is already associated with organization`.
+- **Identify / Group**: Idempotent in effect (`create_or_update` upserts). Group replays with a user already in the organization return 299 without a new membership request.
 - **Track**: Not safe. The Events API has no dedupe key in the payload this destination sends, so replays create duplicate events. NEEDS REVIEW against the [Events API](https://developer.zendesk.com/api-reference/ticketing/users/events-api/events-api/) docs.
 
 ### Multiplexing
 
-- **Identify**: Yes. Can return up to 4 responses: identity delete, identity update, membership delete and the user `create_or_update`. All of them have already been executed during transformation and are returned with status 299, so the server does not send them again.
+- **Identify**: No. The user `create_or_update`, identity delete/update and membership delete all run during transformation, and the event returns a single 299 response with no request, so the server does not send anything again.
 - **Group / Track**: No. One delivered request each, plus the intermediate calls listed above.
 
 ## Version Information
@@ -224,7 +215,7 @@ Not strictly required. Events carry no timestamp from the RudderStack payload (t
 ### Current Version
 
 - **Version:** `v2`
-- **Where in code:** `src/v0/destinations/zendesk/config.js` (`getBaseEndpoint`)
+- **Where in code:** `src/v0/destinations/zendesk/constants.ts` (`BASE_PATH`, `baseUrlFor`)
 
 Track uses the Events API (`/api/v2/users/{user_id}/events`), which is also under `/api/v2`.
 

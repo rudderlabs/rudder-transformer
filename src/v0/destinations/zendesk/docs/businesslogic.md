@@ -2,9 +2,9 @@
 
 ## Overview
 
-On the framework path, each event is routed by `routerTransform.ts` using a client configured for its integration major: v1 uses Basic auth and the configured `domain`, while v2 uses OAuth Bearer auth and the linked account's subdomain. Most Zendesk writes happen as intermediate calls during transformation; group and track return a request for delivery.
+Each event is routed by `routerTransform.ts` using a client configured for its integration major: v1 uses Basic auth and the configured `domain`, while v2 uses OAuth Bearer auth and the linked account's subdomain. Most Zendesk writes happen as intermediate calls during transformation; group and track return a request for delivery.
 
-Headers on framework transform-time calls and delivered requests (legacy v1 delivery retains the same v1 Marketplace values):
+Headers on transform-time calls and delivered requests:
 
 | Header                                  | v1 value                                   | v2 value               |
 | --------------------------------------- | ------------------------------------------ | ---------------------- |
@@ -179,16 +179,18 @@ Delivered `POST organization_memberships.json` body:
 
 ## Error Handling
 
-| Situation                                                     | Result                                                                                       |
-| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| Validation failures                                           | `InstrumentationError` / `ConfigurationError` (aborted)                                      |
-| `create_or_update` user fails (identify)                      | `NetworkError` with status from Zendesk; type from `getDynamicErrorType` (5xx/429 retryable) |
-| User search fails (track)                                     | `NetworkError` with Zendesk status                                                           |
-| User creation fails (track, group)                            | `NetworkInstrumentationError`, which track re-wraps as `NetworkError`                        |
-| Organization create fails (group with user)                   | `NetworkInstrumentationError`                                                                |
-| Identity update/delete fails (identify)                       | `NetworkError` from `util.js`                                                                |
-| Identity lookup, field fetch/create, membership removal fails | Logged only, flow continues                                                                  |
-| Delivered request fails (group, track)                        | Normal rudder-server retry/abort by status code                                              |
+| Situation                                                     | Result                                                                                  |
+| ------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Validation failures                                           | `InstrumentationError` / `ConfigurationError` (aborted)                                 |
+| Any intermediate call returns 429 or 5xx                      | `ThrottledError` / `RetryableError`; rudder-server retries the event                    |
+| `create_or_update` user fails with 4xx (identify)             | `NetworkError` `[Zendesk]: unable to create or update user` with Zendesk's status       |
+| User search fails (track)                                     | `NetworkError` with Zendesk status                                                      |
+| User creation fails (track, group)                            | `NetworkInstrumentationError`, which track re-wraps as `NetworkError`                   |
+| Organization create fails (group with user)                   | `NetworkInstrumentationError`                                                           |
+| Identity update/delete fails with 4xx (identify)              | `NetworkError` `[Zendesk]: unable to update primary email of the user` / `remove email` |
+| User already a member of the organization (group)             | 299 with no delivered request                                                           |
+| Identity lookup, field fetch/create, membership removal fails | Logged only, flow continues                                                             |
+| Delivered request fails (group, track)                        | Normal rudder-server retry/abort by status code                                         |
 
 ## Validations
 

@@ -30,6 +30,7 @@ describe('features destination capabilities', () => {
       EVERFLOW: true,
       POSTHOG: true,
       REDDIT_AUDIENCE: true,
+      ZENDESK: true,
     });
     expect(defaultFeaturesConfig.transformerProxy).not.toHaveProperty('CUSTOM_AUDIENCE');
     expect(defaultFeaturesConfig.transformerProxy).not.toHaveProperty('HTTP');
@@ -52,6 +53,7 @@ describe('features destination capabilities', () => {
       ROKT: true,
       PUSHWOOSH: true,
       HTTP: true,
+      ZENDESK: true,
     });
   });
 

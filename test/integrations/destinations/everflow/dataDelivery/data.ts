@@ -5,19 +5,23 @@ import { destination, endpoint, metadata } from '../common';
 
 const proxyMetadata = metadata(1) as unknown as ProxyMetdata;
 const params = (transactionId: string) => ({ nid: 'network-1', transaction_id: transactionId });
-const payload = (transactionId: string) =>
+const payload = (requestParams: Record<string, unknown>) =>
   generateProxyV1Payload(
     {
       endpoint,
       endpointPath: 'postback',
       method: 'GET',
-      params: params(transactionId),
+      params: requestParams,
       JSON: {},
     },
     [proxyMetadata],
     destination.Config,
   );
 const failedJob = (error: string) => ({ error, statusCode: 400, metadata: proxyMetadata });
+const rejectedReason = (sent: string) =>
+  `Everflow rejected the conversion (status 204); attribution parameters sent: ${sent}. Check that nid, oid and event IDs are valid and belong together. See Everflow Conversion Report → Show Rejected for the rejection reason.`;
+const rejectedWithAttribution = rejectedReason('transaction_id');
+const rejectedWithoutAttribution = rejectedReason('none');
 const statTags = {
   errorCategory: 'network',
   errorType: 'aborted',
@@ -39,7 +43,7 @@ const scenarios: ProxyV1TestData[] = [
     feature: 'dataDelivery',
     module: 'destination',
     version: 'v1',
-    input: { request: { method: 'POST', body: payload('accepted') } },
+    input: { request: { method: 'POST', body: payload(params('accepted')) } },
     output: {
       response: {
         status: 200,
@@ -62,20 +66,47 @@ const scenarios: ProxyV1TestData[] = [
     feature: 'dataDelivery',
     module: 'destination',
     version: 'v1',
-    input: { request: { method: 'POST', body: payload('rejected-204') } },
+    input: { request: { method: 'POST', body: payload(params('rejected-204')) } },
     output: {
       response: {
         status: 200,
         body: {
           output: {
             status: 204,
-            message:
-              '[EVERFLOW] Everflow rejected the conversion (status 204); no error detail returned. Check the Everflow conversion report.',
-            response: [
-              failedJob(
-                'Everflow rejected the conversion (status 204); no error detail returned. Check the Everflow conversion report.',
-              ),
-            ],
+            message: `[EVERFLOW] ${rejectedWithAttribution}`,
+            response: [failedJob(rejectedWithAttribution)],
+            statTags,
+          },
+        },
+      },
+    },
+  },
+  {
+    id: 'everflow-delivery-204-no-attribution',
+    name: 'everflow',
+    description: 'Everflow bodyless 204 names no attribution parameters without exposing values',
+    scenario: 'Native batching delivery',
+    successCriteria: 'A rejected postback without attribution points to the conversion report',
+    feature: 'dataDelivery',
+    module: 'destination',
+    version: 'v1',
+    input: {
+      request: {
+        method: 'POST',
+        body: payload({
+          nid: 'network-1',
+          verification_token: 'verification-token-1',
+        }),
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: {
+            status: 204,
+            message: `[EVERFLOW] ${rejectedWithoutAttribution}`,
+            response: [failedJob(rejectedWithoutAttribution)],
             statTags,
           },
         },
@@ -91,7 +122,7 @@ const scenarios: ProxyV1TestData[] = [
     feature: 'dataDelivery',
     module: 'destination',
     version: 'v1',
-    input: { request: { method: 'POST', body: payload('string-failure') } },
+    input: { request: { method: 'POST', body: payload(params('string-failure')) } },
     output: {
       response: {
         status: 200,
@@ -115,7 +146,7 @@ const scenarios: ProxyV1TestData[] = [
     feature: 'dataDelivery',
     module: 'destination',
     version: 'v1',
-    input: { request: { method: 'POST', body: payload('object-failure') } },
+    input: { request: { method: 'POST', body: payload(params('object-failure')) } },
     output: {
       response: {
         status: 200,
@@ -140,7 +171,7 @@ const scenarios: ProxyV1TestData[] = [
     feature: 'dataDelivery',
     module: 'destination',
     version: 'v1',
-    input: { request: { method: 'POST', body: payload('empty-failure') } },
+    input: { request: { method: 'POST', body: payload(params('empty-failure')) } },
     output: {
       response: {
         status: 200,

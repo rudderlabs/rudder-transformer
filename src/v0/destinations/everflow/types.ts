@@ -6,6 +6,7 @@ export const EverflowDestinationConfigSchema = z
     postbackUrl: z.string().regex(POSTBACK_URL_PATTERN, POSTBACK_URL_ERROR),
     networkId: z.string().min(1),
     verificationToken: z.string().optional(),
+    advertiserId: z.union([z.string(), z.number()]).optional(),
   })
   .passthrough();
 

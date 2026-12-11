@@ -53,8 +53,8 @@ const track = (
   ...overrides,
 });
 
-const transform = (message = track()) =>
-  new Integration(destination).transformEvent(
+const transform = (message = track(), config = destination.Config) =>
+  new Integration({ ...destination, Config: config }).transformEvent(
     input(message) as unknown as Parameters<InstanceType<typeof Integration>['transformEvent']>[0],
   );
 
@@ -223,6 +223,55 @@ describe('EverflowIntegration', () => {
     );
   });
 
+  it('uses the account advertiser ID when the event has none', () => {
+    const params = transform(track({ properties: { oid: 'offer-1', affid: 'partner-1' } }), {
+      ...destination.Config,
+      advertiserId: 123,
+    }).params;
+    expect(params).toMatchObject({ oid: 'offer-1', affid: 'partner-1', aid: 123 });
+    expect(params).not.toHaveProperty('transaction_id');
+  });
+
+  it.each([
+    ['aid', { aid: 456 }, 456],
+    ['advertiserId', { advertiserId: '457' }, '457'],
+    ['advertiser_id', { advertiser_id: 458 }, 458],
+  ])('maps the %s advertiser ID alias over the configured default', (_name, properties, aid) => {
+    expect(
+      transform(track({ properties }), { ...destination.Config, advertiserId: 'account-123' })
+        .params,
+    ).toMatchObject({ aid });
+  });
+
+  it('uses the first event advertiser ID alias even when others are set', () => {
+    expect(
+      transform(track({ properties: { aid: 7, advertiserId: 8, advertiser_id: 9 } }), {
+        ...destination.Config,
+        advertiserId: 10,
+      }).params,
+    ).toMatchObject({ aid: 7 });
+  });
+
+  it('falls back to the account when the event advertiser ID is whitespace', () => {
+    const { params } = transform(track({ properties: { aid: '   ' } }), {
+      ...destination.Config,
+      advertiserId: 123,
+    });
+    expect(params).toHaveProperty('aid', 123);
+  });
+
+  it('skips a whitespace-only aid in favour of the next advertiser ID alias', () => {
+    const { params } = transform(track({ properties: { aid: '   ', advertiserId: 789 } }), {
+      ...destination.Config,
+      advertiserId: 123,
+    });
+    expect(params).toHaveProperty('aid', 789);
+  });
+
+  it('omits a whitespace-only event advertiser ID when no account is configured', () => {
+    expect(transform(track({ properties: { aid: '   ' } })).params).not.toHaveProperty('aid');
+  });
+
   // Everflow attributes clickless postbacks via oid+affid, coupon or email; it 204s what it can't.
   it('omits transaction_id without synthetic fallbacks when the event has none', () => {
     const { params } = transform(
@@ -235,6 +284,20 @@ describe('EverflowIntegration', () => {
     );
     expect(params).not.toHaveProperty('transaction_id');
     expect(params).toMatchObject({ oid: 'offer-1', affid: 'affiliate-1', user_id: 'user-1' });
+  });
+
+  it('still sends postbacks with no attribution route for Everflow to decide', async () => {
+    const [result] = await processDestinationIntegration(
+      [input(track({ properties: {}, userId: undefined }))],
+      Integration,
+      {},
+    );
+    expect(result).toMatchObject({
+      statusCode: 200,
+      batchedRequest: { params: { nid: 'network-1' } },
+    });
+    expect(result).not.toHaveProperty('batchedRequest.params.transaction_id');
+    expect(result).not.toHaveProperty('batchedRequest.params.aid');
   });
 
   it.each([

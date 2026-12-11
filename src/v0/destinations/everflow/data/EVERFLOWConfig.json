@@ -76,6 +76,7 @@
       "metadata": { "type": "toString" }
     }
   ],
+  "advertiserIdPaths": ["properties.aid", "properties.advertiserId", "properties.advertiser_id"],
   "amountPaths": ["properties.revenue", "properties.total", "properties.value", "properties.price"],
   "currencyPath": "properties.currency",
   "timestampPaths": ["timestamp", "originalTimestamp"]

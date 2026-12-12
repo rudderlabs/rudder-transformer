@@ -789,6 +789,49 @@ export const networkCallsData = [
     },
   },
   {
+    httpReq: {
+      version: '1',
+      type: 'REST',
+      method: 'DELETE',
+      endpoint: 'https://graph.facebook.com/v25.0/aud-new/users',
+      headers: {
+        'test-dest-response-key': 'audiencePermissionDenied',
+      },
+      params: {
+        access_token: secret1,
+      },
+      userId: '',
+      body: {
+        JSON: {
+          payload: {
+            is_raw: true,
+            data_source: {
+              sub_type: 'ANYTHING',
+            },
+            schema: ['DOBY', 'PHONE', 'GEN', 'FI', 'MADID', 'ZIP', 'ST', 'COUNTRY'],
+            data: [['2013', '@09432457768', 'f', 'Ms.', 'ABC', 'ZIP ', '123abc ', 'IN']],
+          },
+        },
+        XML: {},
+        JSON_ARRAY: {},
+        FORM: {},
+      },
+      files: {},
+    },
+    httpRes: {
+      data: {
+        error: {
+          message:
+            'This audience is not eligible for marketing messages processing. Verify that the ad account and calling app are permitted to manage subscriber lists.',
+          type: 'OAuthException',
+          code: 10,
+          fbtrace_id: 'fbtrace_id',
+        },
+      },
+      status: 400,
+    },
+  },
+  {
     // Reproduces the shape observed in the INT-6978 incident: a non-2xx status from
     // Facebook's edge/infra layer with no `{ error: {...} }` envelope (empty body).
     httpReq: {

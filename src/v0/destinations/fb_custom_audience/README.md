@@ -202,6 +202,7 @@ The destination implements comprehensive error handling for various failure scen
 
 The following Facebook API error codes are configured as abortable (will not be retried):
 
+- **Code 10**: Permission denied for the app or ad account
 - **Code 200**: Permissions error
 - **Code 100**: Invalid parameter or general API error
 - **Code 2650**: Custom audience related error

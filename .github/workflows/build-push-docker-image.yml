@@ -53,7 +53,7 @@ jobs:
         with:
           egress-policy: audit
 
-      # The PR author, not github.actor: a human re-running a Dependabot PR's job changes the actor.
+      # The PR author, not github.actor: a human pushing to a Dependabot branch becomes the actor.
       - name: Check actor
         id: check
         env:

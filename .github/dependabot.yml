@@ -4,7 +4,9 @@ version: 2
 # fixes grouped into one PR. Security updates don't wait for the schedule.
 updates:
   - package-ecosystem: 'github-actions'
-    directory: '/'
+    directories:
+      - '/'
+      - '/.github/actions/*' # composite actions
     schedule:
       interval: 'weekly'
     open-pull-requests-limit: 5
@@ -24,7 +26,9 @@ updates:
   # Base images are public (node, ubuntu). rudderstack/* images live in private ECR, which
   # Dependabot can't read, so they are ignored by name.
   - package-ecosystem: 'docker'
-    directory: '/'
+    directories:
+      - '/'
+      - '/.github/scripts/integrations_audit' # Integration Audit image
     schedule:
       interval: 'weekly'
     open-pull-requests-limit: 5

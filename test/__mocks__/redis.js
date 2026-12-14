@@ -31,6 +31,7 @@ class Redis {
             this.username = data.username,
             this.enableReadyCheck = data.enableReadyCheck,
             this.retryStrategy = data.retryStrategy;
+        this.reconnectOnError = data.reconnectOnError;
         this.status = "connecting";
     };
 
@@ -72,8 +73,13 @@ class Redis {
         }
         return {
             expire: (key, expiryTime) => {
+                Redis.expireCalls.push({ key, expiryTime });
                 return {
-                    exec: () => { }
+                    exec: () => {
+                        Redis.execCalls += 1;
+                        const error = Redis.execErrors.shift();
+                        return error ? Promise.reject(error) : Promise.resolve([]);
+                    }
                 }
             }
         }
@@ -107,6 +113,16 @@ class Redis {
     disconnect() {
         this.status = "closed";
     }
+};
+
+// Errors queued here make the next exec() calls reject, one error per call
+Redis.execErrors = [];
+Redis.execCalls = 0;
+Redis.expireCalls = [];
+Redis.resetExecState = () => {
+    Redis.execErrors = [];
+    Redis.execCalls = 0;
+    Redis.expireCalls = [];
 };
 
 module.exports = Redis;

@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.175.0](https://github.com/rudderlabs/rudder-transformer/compare/v1.174.0...v1.175.0) (2026-12-14)
+
+
+### Features
+
+* **webhook:** map a configured event field to userId ([#5880](https://github.com/rudderlabs/rudder-transformer/issues/5880)) ([705b863](https://github.com/rudderlabs/rudder-transformer/commit/705b86313be7266454d99a20cd16e41540464566))
+
+
+### Bug Fixes
+
+* abort facebook error code 10 instead of retrying ([#5885](https://github.com/rudderlabs/rudder-transformer/issues/5885)) ([3efedf5](https://github.com/rudderlabs/rudder-transformer/commit/3efedf5c54336df1820484c43314090693be19ff))
+* **bloomreach:** abort malformed v1 delivery responses ([#5877](https://github.com/rudderlabs/rudder-transformer/issues/5877)) ([0035e3a](https://github.com/rudderlabs/rudder-transformer/commit/0035e3af64876b9ae2189b806bc30fc1f098900e))
+* recover shopify redis writes after primary failover ([#5883](https://github.com/rudderlabs/rudder-transformer/issues/5883)) ([e32484d](https://github.com/rudderlabs/rudder-transformer/commit/e32484d873288108dbde9a8d1f89aff20b032f2e)), closes [/github.com/redis/ioredis/blob/v5.5.0/lib/redis/event_handler.ts#L136](https://github.com/rudderlabs//github.com/redis/ioredis/blob/v5.5.0/lib/redis/event_handler.ts/issues/L136) [/github.com/redis/ioredis/blob/v5.5.0/lib/redis/event_handler.ts#L165](https://github.com/rudderlabs//github.com/redis/ioredis/blob/v5.5.0/lib/redis/event_handler.ts/issues/L165)
+* **topsort:** cast position, page, pageSize and quantity to integers ([#5864](https://github.com/rudderlabs/rudder-transformer/issues/5864)) ([1286c9e](https://github.com/rudderlabs/rudder-transformer/commit/1286c9e001d6bf4488af6413289a5fd80975e85b))
+* upgrade integrations-lib to 0.2.80 to patch websocket-driver ([#5891](https://github.com/rudderlabs/rudder-transformer/issues/5891)) ([ddcb906](https://github.com/rudderlabs/rudder-transformer/commit/ddcb9067af2b2ce6ad364b240f0d1540a2da417d))
+* **zendesk:** send Marketplace headers for v2 app 1325066 ([#5879](https://github.com/rudderlabs/rudder-transformer/issues/5879)) ([0c8d280](https://github.com/rudderlabs/rudder-transformer/commit/0c8d28005c0da5d8630f4e5d7e1cec96a08462fd))
+
 ## [1.174.0](https://github.com/rudderlabs/rudder-transformer/compare/v1.173.0...v1.174.0) (2026-12-07)
 
 

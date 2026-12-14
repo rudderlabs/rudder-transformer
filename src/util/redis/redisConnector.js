@@ -129,19 +129,13 @@ const RedisDB = {
    * @param {*} value to be stored in redis send it in array format [field1, value1, field2, value2]
    *                  if Value is an object
    * @param {*} expiryTimeInSec expiry time of data in redis by default 1 hr
-   * @param {Object} options
-   * @param {boolean} options.retryOnFailover retry the write once on READONLY/EXECABORT (default false)
    *
+   * Retries the write once on READONLY/EXECABORT (primary failover); nothing was written, so it is safe to replay.
    */
-  async setVal(
-    key,
-    value,
-    expiryTimeInSec = process.env.REDIS_EXPIRY_TIME_IN_SEC || 3600,
-    { retryOnFailover = false } = {},
-  ) {
+  async setVal(key, value, expiryTimeInSec = process.env.REDIS_EXPIRY_TIME_IN_SEC || 3600) {
     try {
       await this.writeVal(key, value, expiryTimeInSec).catch((e) => {
-        if (!retryOnFailover || !isFailoverWriteError(e)) {
+        if (!isFailoverWriteError(e)) {
           throw e;
         }
         logger.warn(`Retrying Redis write after failover error: ${e}`);

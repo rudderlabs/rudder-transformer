@@ -134,7 +134,7 @@ describe('setVal retry on failover', () => {
     'should retry the transaction once after $name and keep the TTL',
     async ({ errors }) => {
       MockRedis.execErrors.push(...errors);
-      await RedisDB.setVal('pixel:anon', ['userId', 'user'], 86400, { retryOnFailover: true });
+      await RedisDB.setVal('pixel:anon', ['userId', 'user'], 86400);
       expect(MockRedis.execCalls).toBe(2);
       expect(MockRedis.expireCalls).toEqual([
         { key: 'pixel:anon', expiryTime: 86400 },
@@ -147,7 +147,6 @@ describe('setVal retry on failover', () => {
     {
       name: 'second failover error, with no third attempt',
       errors: [execAbort(), execAbort()],
-      options: { retryOnFailover: true },
       expectedExecCalls: 2,
       expectedError:
         'Error setting value in Redis due Error: EXECABORT Transaction discarded because of previous errors.',
@@ -155,27 +154,18 @@ describe('setVal retry on failover', () => {
     {
       name: 'unrelated error, without retrying',
       errors: [new Error('ERR wrong number of arguments')],
-      options: { retryOnFailover: true },
       expectedExecCalls: 1,
       expectedError: 'Error setting value in Redis due Error: ERR wrong number of arguments',
-    },
-    {
-      name: 'failover error when retryOnFailover is not set',
-      errors: [execAbort()],
-      options: undefined,
-      expectedExecCalls: 1,
-      expectedError:
-        'Error setting value in Redis due Error: EXECABORT Transaction discarded because of previous errors.',
     },
   ];
 
   it.each(failedCases)(
     'should throw RedisError on $name',
-    async ({ errors, options, expectedExecCalls, expectedError }) => {
+    async ({ errors, expectedExecCalls, expectedError }) => {
       MockRedis.execErrors.push(...errors);
-      await expect(
-        RedisDB.setVal('pixel:anon', ['userId', 'user'], 86400, options),
-      ).rejects.toThrow(new RedisError(expectedError));
+      await expect(RedisDB.setVal('pixel:anon', ['userId', 'user'], 86400)).rejects.toThrow(
+        new RedisError(expectedError),
+      );
       expect(MockRedis.execCalls).toBe(expectedExecCalls);
     },
   );

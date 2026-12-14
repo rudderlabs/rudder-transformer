@@ -228,6 +228,14 @@ const errorDetailsMap = {
       .setMessage('Marketing Messaging TOS not accepted.')
       .build(),
   },
+  // Permission denied: the app or ad account is not permitted to perform this action
+  // ref: https://developers.facebook.com/docs/graph-api/guides/error-handling/
+  10: {
+    default: new ErrorDetailsExtractorBuilder()
+      .setStatus(400)
+      .setMessageField('error_user_msg')
+      .build(),
+  },
   200: {
     default: new ErrorDetailsExtractorBuilder()
       .setStatus(403)

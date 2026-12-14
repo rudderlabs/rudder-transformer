@@ -209,6 +209,25 @@ describe('errorResponseHandler', () => {
       expectedStatus: 429,
     },
     {
+      name: 'NetworkError with permission denied code and no error_user_msg',
+      destResponse: {
+        response: {
+          error: {
+            message:
+              'This audience is not eligible for marketing messages processing. Verify that the ad account and calling app are permitted to manage subscriber lists.',
+            type: 'OAuthException',
+            code: 10,
+            fbtrace_id: 'fbtrace_id',
+          },
+        },
+        status: 400,
+      },
+      expectedErrorClass: NetworkError,
+      expectedMessage:
+        'This audience is not eligible for marketing messages processing. Verify that the ad account and calling app are permitted to manage subscriber lists.. Facebook responded with error code: 10',
+      expectedStatus: 400,
+    },
+    {
       name: 'NetworkError with generic unhandled error',
       destResponse: {
         response: {

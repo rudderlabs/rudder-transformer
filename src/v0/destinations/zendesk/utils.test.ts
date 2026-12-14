@@ -54,7 +54,15 @@ describe('Zendesk transport', () => {
         'X-Zendesk-Marketplace-App-Id': '263241',
       },
     },
-    { version: 2, header: 'Bearer oauth-token', marketplaceHeaders: {} },
+    {
+      version: 2,
+      header: 'Bearer oauth-token',
+      marketplaceHeaders: {
+        'X-Zendesk-Marketplace-Name': 'RudderStack',
+        'X-Zendesk-Marketplace-Organization-Id': '5495',
+        'X-Zendesk-Marketplace-App-Id': '1325066',
+      },
+    },
   ])(
     'applies v$version authentication and Marketplace headers to transform and delivery requests',
     async ({ version, header, marketplaceHeaders }) => {

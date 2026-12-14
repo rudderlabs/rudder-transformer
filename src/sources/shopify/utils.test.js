@@ -65,6 +65,18 @@ describe('Shopify Utils Tests', () => {
       });
       expect(RedisDB.setVal).toHaveBeenCalledWith('pixel:anon123', ['userId', 'user123'], 86400);
     });
+
+    it('should reject when the userId mapping write fails', async () => {
+      RedisDB.setVal.mockRejectedValue(new Error('Error setting value in Redis'));
+      const event = {
+        event: 'rudderIdentifier',
+        anonymousId: 'anon123',
+        userId: 'user123',
+        action: 'stitchUserIdToAnonId',
+      };
+
+      await expect(processIdentifierEvent(event)).rejects.toThrow('Error setting value in Redis');
+    });
   });
 
   describe('updateAnonymousIdToUserIdInRedis', () => {

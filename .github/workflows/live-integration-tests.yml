@@ -181,7 +181,8 @@ jobs:
 
   live:
     needs: discover
-    if: needs.discover.outputs.has_work == 'true'
+    # Dependabot PRs get no OIDC token or secrets for Vault and AWS.
+    if: needs.discover.outputs.has_work == 'true' && github.event.pull_request.user.login != 'dependabot[bot]'
     name: live (${{ matrix.destination }})
     # required: puts the job in infra1-us → PrivateLink path to dev Vault
     runs-on: arc-amd64
@@ -240,7 +241,7 @@ jobs:
 
       - name: Log in to Amazon ECR
         if: matrix.oauth
-        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # 2.2.0
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # 2.2.1
 
       - name: Pre-pull rudder-auth image (surface ECR/pull errors before the test run)
         if: matrix.oauth
@@ -254,7 +255,7 @@ jobs:
         # Notify on push to main/develop, and on PRs from release/hotfix-release branches only.
         if: >-
           ${{ failure() && (github.event_name == 'push' || (github.event_name == 'pull_request' && (startsWith(github.event.pull_request.head.ref, 'release/') || startsWith(github.event.pull_request.head.ref, 'hotfix-release/')))) }}
-        uses: slackapi/slack-github-action@45a88b9581bfab2566dc881e2cd66d334e621e2c # v3.0.3
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         continue-on-error: true # a failed notification must not mask the test failure
         env:
           CHANNEL_ID: ${{ secrets.SLACK_LIVE_TEST_CHANNEL_ID }}

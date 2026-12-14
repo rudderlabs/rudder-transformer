@@ -17,6 +17,8 @@ const destination: Destination = {
       { from: 'Product Viewed', to: 'impressions' },
       { from: 'Order Completed', to: 'purchases' },
       { from: 'Checkout Started', to: 'impressions' },
+      { from: 'Promotion Viewed', to: 'impressions' },
+      { from: 'Promotion Clicked', to: 'clicks' },
     ],
   },
   DestinationDefinition: { ID: 'destDef-1', Name: 'TOPSORT', DisplayName: 'Topsort', Config: {} },
@@ -263,6 +265,66 @@ describe('Topsort placement', () => {
     events.forEach((event) => expect(event).not.toHaveProperty('placement'));
     expect(failedJobIds(results)).toEqual([]);
   });
+
+  // Topsort types position, page and pageSize as integers.
+  it.each([
+    {
+      name: 'casts numeric strings to integers',
+      properties: { position: '3', pageNumber: '2', pageSize: '20' },
+      expected: { position: 3, page: 2, pageSize: 20 },
+    },
+    {
+      name: 'leaves out a non-numeric position',
+      properties: { position: 'home_banner_top' },
+      expected: {},
+    },
+  ])('$name', async ({ properties, expected }) => {
+    const results = await run([withPath(makeInput(1, 'Product Clicked', properties))]);
+
+    expect(requestBodies(results)).toEqual([
+      {
+        clicks: [
+          expect.objectContaining({
+            placement: { path: '/category/123', productId: 'p-1', ...expected },
+          }),
+        ],
+      },
+    ]);
+  });
+});
+
+describe('Topsort banner promotions', () => {
+  // RudderStack's Promotion events carry no product, and their position is a slot name.
+  it.each([
+    { event: 'Promotion Viewed', type: 'impressions' },
+    { event: 'Promotion Clicked', type: 'clicks' },
+  ])('sends $event as $type with its resolvedBidId', async ({ event, type }) => {
+    const input = makeInput(1, event, {
+      product_id: undefined,
+      price: undefined,
+      resolvedBidId: 'bid-banner',
+      promotion_id: 'promo-1',
+      creative: 'hero',
+      position: 'home_banner_top',
+    });
+    const results = await run([
+      { ...input, message: { ...input.message, context: { page: { path: '/home' } } } },
+    ]);
+
+    expect(requestBodies(results)).toEqual([
+      {
+        [type]: [
+          {
+            id: 'msg-1',
+            occurredAt: '2024-11-05T15:19:08+00:00',
+            opaqueUserId: 'anon-1',
+            resolvedBidId: 'bid-banner',
+            placement: { path: '/home' },
+          },
+        ],
+      },
+    ]);
+  });
 });
 
 describe('Topsort validation', () => {
@@ -357,7 +419,7 @@ describe('Topsort validation', () => {
 describe('Topsort zero-price and unpriced purchase lines', () => {
   it('drops only the zero-priced and unpriced lines of a purchase', async () => {
     const products = [
-      { product_id: 'paid', price: 10, quantity: 1 },
+      { product_id: 'paid', price: 10, quantity: '2' },
       { product_id: 'free', price: 0, quantity: 1 },
       { product_id: 'free-string', price: '0', quantity: 1 },
       { product_id: 'unpriced', quantity: 1 },
@@ -369,7 +431,7 @@ describe('Topsort zero-price and unpriced purchase lines', () => {
       {
         purchases: [
           expect.objectContaining({
-            items: [{ productId: 'paid', unitPrice: 10, quantity: 1 }],
+            items: [{ productId: 'paid', unitPrice: 10, quantity: 2 }],
           }),
         ],
       },

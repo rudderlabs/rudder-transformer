@@ -24,12 +24,18 @@ const tags = require('../../../v0/util/tags');
 //   "success": true
 // }
 const checkIfEventIsAbortableAndExtractErrorMessage = (element) => {
+  if (element === null || typeof element !== 'object') {
+    return { isAbortable: true, errorMsg: 'BLOOMREACH: Invalid result entry' };
+  }
   if (element.success) {
     return { isAbortable: false, errorMsg: '' };
   }
 
-  const errorMsg = element.errors.join(', ');
-  return { isAbortable: true, errorMsg };
+  // Only plain string errors are joined; anything else can't be safely stringified.
+  if (Array.isArray(element.errors) && element.errors.every((err) => typeof err === 'string')) {
+    return { isAbortable: true, errorMsg: element.errors.join(', ') };
+  }
+  return { isAbortable: true, errorMsg: 'BLOOMREACH: Command rejected by destination' };
 };
 
 const responseHandler = (responseParams) => {
@@ -41,7 +47,10 @@ const responseHandler = (responseParams) => {
 
   if (isHttpStatusSuccess(status)) {
     // check for Partial Event failures and Successes
-    const { results } = response;
+    const results = response?.results;
+    if (!Array.isArray(results)) {
+      throw new TransformerProxyError('BLOOMREACH: Unexpected response shape', 400);
+    }
     results.forEach((event, idx) => {
       const proxyOutput = {
         statusCode: 200,

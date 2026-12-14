@@ -1,6 +1,10 @@
+import MockAdapter from 'axios-mock-adapter';
 import { ProxyV1TestData } from '../../../testTypes';
-import { destType, headers, updateEndpoint } from '../common';
 import { generateMetadata, generateProxyV1Payload } from '../../../testUtils';
+import { destType, headers, updateEndpoint, proxyV1RetryableErrorStatTags } from '../common';
+
+const malformedEndpoint = `${updateEndpoint}/malformed-response`;
+const malformedJobs = [generateMetadata(6), generateMetadata(7)];
 
 export const data: ProxyV1TestData[] = [
   {
@@ -195,6 +199,52 @@ export const data: ProxyV1TestData[] = [
                 error: 'Fields [unprinted1] are not properly defined.',
               },
             ],
+          },
+        },
+      },
+    },
+  },
+  {
+    id: 'bloomreach_catalog_v1_malformed_2xx',
+    name: destType,
+    description:
+      '[Proxy v1 API] :: A malformed 2xx response aborts every job without echoing the body',
+    successCriteria: 'Should return per-job 400 without response text',
+    scenario: 'Framework',
+    feature: 'dataDelivery',
+    module: 'destination',
+    version: 'v1',
+    input: {
+      request: {
+        body: generateProxyV1Payload(
+          {
+            endpoint: malformedEndpoint,
+            headers,
+            JSON_ARRAY: { batch: JSON.stringify([{ item_id: 'item-1' }, { item_id: 'item-2' }]) },
+          },
+          malformedJobs,
+        ),
+        method: 'POST',
+      },
+    },
+    mockFns: (mockAdapter: MockAdapter) => {
+      mockAdapter
+        .onPost(malformedEndpoint)
+        .replyOnce(200, { success: true, probe: 'unexpected response text' });
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: {
+            status: 400,
+            message: 'BLOOMREACH_CATALOG: Unexpected response shape',
+            statTags: { ...proxyV1RetryableErrorStatTags, errorType: 'aborted' },
+            response: malformedJobs.map((metadata) => ({
+              statusCode: 400,
+              metadata,
+              error: 'BLOOMREACH_CATALOG: Unexpected response shape',
+            })),
           },
         },
       },

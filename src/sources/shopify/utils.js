@@ -45,7 +45,7 @@ const processIdentifierEvent = async (event) => {
     });
   }
   if (action === 'stitchUserIdToAnonId') {
-    updateAnonymousIdToUserIdInRedis(anonymousId, userId);
+    await updateAnonymousIdToUserIdInRedis(anonymousId, userId);
   }
   return NO_OPERATION_SUCCESS;
 };

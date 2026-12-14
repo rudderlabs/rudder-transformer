@@ -1,0 +1,73 @@
+{
+  "name": "webhook",
+  "description": "userIdPath maps a body field to userId",
+  "input": {
+    "request": {
+      "query": {
+        "writeKey": ["write_key"]
+      },
+      "body": "{\"user_id\":\"user-123\",\"numeric_id\":42,\"empty_id\":\"\",\"blank_id\":\"   \",\"bool_id\":true,\"object_id\":{\"id\":\"nested\"},\"array_id\":[\"user-123\"],\"items\":[{\"id\":\"item-user\"}],\"data\":{\"user\":{\"id\":\"deep-user\"}},\"padded_id\":\" u1 \",\"user.id\":\"flat\",\"user\":{\"id\":\"nested\"},\"x.y\":\"flat\",\"x\":{\"y\":{\"z\":\"xyz\"}},\"m.n\":{},\"m\":{\"n\":\"hello\"}}",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "method": "POST"
+    },
+    "source": {
+      "config": "{\"userIdPath\":\"user_id.length\"}"
+    }
+  },
+  "output": {
+    "response": {
+      "status": 200,
+      "body": "OK"
+    },
+    "queue": [
+      {
+        "type": "track",
+        "event": "webhook_source_event",
+        "properties": {
+          "user_id": "user-123",
+          "numeric_id": 42,
+          "empty_id": "",
+          "blank_id": "   ",
+          "bool_id": true,
+          "object_id": {
+            "id": "nested"
+          },
+          "array_id": ["user-123"],
+          "items": [
+            {
+              "id": "item-user"
+            }
+          ],
+          "data": {
+            "user": {
+              "id": "deep-user"
+            }
+          },
+          "padded_id": " u1 ",
+          "user.id": "flat",
+          "user": {
+            "id": "nested"
+          },
+          "x.y": "flat",
+          "x": {
+            "y": {
+              "z": "xyz"
+            }
+          },
+          "m.n": {},
+          "m": {
+            "n": "hello"
+          }
+        },
+        "anonymousId": "97fcd7b2-cc24-47d7-b776-057b7b199513",
+        "context": {},
+        "receivedAt": "2024-03-03T04:48:29.000Z",
+        "request_ip": "192.0.2.30",
+        "messageId": "00000000-0000-0000-0000-000000000000"
+      }
+    ],
+    "errQueue": []
+  }
+}

@@ -522,8 +522,11 @@ export const data = [
                   params: { verbose: 2 },
                   body: {
                     JSON: {},
-                    JSON_ARRAY: {
-                      batch: JSON.stringify([
+                    JSON_ARRAY: {},
+                    XML: {},
+                    FORM: {},
+                    GZIP: {
+                      payload: JSON.stringify([
                         {
                           $append: {
                             $transactions: { $time: '2023-07-06T06:29:02.402Z', $amount: 18.9 },
@@ -533,8 +536,6 @@ export const data = [
                         },
                       ]),
                     },
-                    XML: {},
-                    FORM: {},
                   },
                   files: {},
                 },
@@ -633,8 +634,11 @@ export const data = [
                   params: { verbose: 2 },
                   body: {
                     JSON: {},
-                    JSON_ARRAY: {
-                      batch: JSON.stringify([
+                    JSON_ARRAY: {},
+                    XML: {},
+                    FORM: {},
+                    GZIP: {
+                      payload: JSON.stringify([
                         {
                           $set: {
                             $email: 'mickey@disney.com',
@@ -693,8 +697,6 @@ export const data = [
                         },
                       ]),
                     },
-                    XML: {},
-                    FORM: {},
                   },
                   files: {},
                 },
@@ -774,8 +776,11 @@ export const data = [
                   params: { verbose: 2 },
                   body: {
                     JSON: {},
-                    JSON_ARRAY: {
-                      batch: JSON.stringify([
+                    JSON_ARRAY: {},
+                    XML: {},
+                    FORM: {},
+                    GZIP: {
+                      payload: JSON.stringify([
                         {
                           $token: secret2,
                           $distinct_id: 'userId06',
@@ -784,8 +789,6 @@ export const data = [
                         },
                       ]),
                     },
-                    XML: {},
-                    FORM: {},
                   },
                   files: {},
                 },
@@ -801,8 +804,11 @@ export const data = [
                   params: { verbose: 2 },
                   body: {
                     JSON: {},
-                    JSON_ARRAY: {
-                      batch: JSON.stringify([
+                    JSON_ARRAY: {},
+                    XML: {},
+                    FORM: {},
+                    GZIP: {
+                      payload: JSON.stringify([
                         {
                           $token: secret2,
                           $group_key: 'company',
@@ -811,8 +817,6 @@ export const data = [
                         },
                       ]),
                     },
-                    XML: {},
-                    FORM: {},
                   },
                   files: {},
                 },
@@ -1405,8 +1409,11 @@ export const data = [
                   params: { verbose: 2 },
                   body: {
                     JSON: {},
-                    JSON_ARRAY: {
-                      batch: JSON.stringify([
+                    JSON_ARRAY: {},
+                    XML: {},
+                    FORM: {},
+                    GZIP: {
+                      payload: JSON.stringify([
                         {
                           $append: {
                             $transactions: { $time: '2023-07-06T06:29:02.402Z', $amount: 18.9 },
@@ -1416,8 +1423,6 @@ export const data = [
                         },
                       ]),
                     },
-                    XML: {},
-                    FORM: {},
                   },
                   files: {},
                 },
@@ -1516,8 +1521,11 @@ export const data = [
                   params: { verbose: 2 },
                   body: {
                     JSON: {},
-                    JSON_ARRAY: {
-                      batch: JSON.stringify([
+                    JSON_ARRAY: {},
+                    XML: {},
+                    FORM: {},
+                    GZIP: {
+                      payload: JSON.stringify([
                         {
                           $set: {
                             $email: 'mickey@disney.com',
@@ -1576,8 +1584,6 @@ export const data = [
                         },
                       ]),
                     },
-                    XML: {},
-                    FORM: {},
                   },
                   files: {},
                 },
@@ -1657,8 +1663,11 @@ export const data = [
                   params: { verbose: 2 },
                   body: {
                     JSON: {},
-                    JSON_ARRAY: {
-                      batch: JSON.stringify([
+                    JSON_ARRAY: {},
+                    XML: {},
+                    FORM: {},
+                    GZIP: {
+                      payload: JSON.stringify([
                         {
                           $token: secret2,
                           $distinct_id: 'userId06',
@@ -1667,8 +1676,6 @@ export const data = [
                         },
                       ]),
                     },
-                    XML: {},
-                    FORM: {},
                   },
                   files: {},
                 },
@@ -1684,8 +1691,11 @@ export const data = [
                   params: { verbose: 2 },
                   body: {
                     JSON: {},
-                    JSON_ARRAY: {
-                      batch: JSON.stringify([
+                    JSON_ARRAY: {},
+                    XML: {},
+                    FORM: {},
+                    GZIP: {
+                      payload: JSON.stringify([
                         {
                           $token: secret2,
                           $group_key: 'company',
@@ -1694,8 +1704,6 @@ export const data = [
                         },
                       ]),
                     },
-                    XML: {},
-                    FORM: {},
                   },
                   files: {},
                 },
@@ -1772,14 +1780,10 @@ export const data = [
   },
   {
     name: 'mp',
-    description: 'Gzip /engage for an enabled workspace and /import without a header',
+    description: 'Gzip /engage and /import',
     feature: 'router',
     module: 'destination',
     version: 'v0',
-    envOverrides: {
-      MP_GZIP_ENGAGE_ENABLED_WORKSPACE_IDS: 'gzip-workspace',
-      MP_GZIP_GROUPS_ENABLED_WORKSPACE_IDS: 'other-workspace',
-    },
     input: {
       request: {
         method: 'POST',
@@ -1877,14 +1881,10 @@ export const data = [
   },
   {
     name: 'mp',
-    description: 'Gzip /groups independently while /engage stays JSON_ARRAY',
+    description: 'Gzip /groups and /engage in the same request',
     feature: 'router',
     module: 'destination',
     version: 'v0',
-    envOverrides: {
-      MP_GZIP_ENGAGE_ENABLED_WORKSPACE_IDS: 'other-workspace',
-      MP_GZIP_GROUPS_ENABLED_WORKSPACE_IDS: 'gzip-workspace',
-    },
     input: {
       request: {
         method: 'POST',
@@ -1921,8 +1921,11 @@ export const data = [
                   params: { verbose: 2 },
                   body: {
                     JSON: {},
-                    JSON_ARRAY: {
-                      batch: JSON.stringify([
+                    JSON_ARRAY: {},
+                    XML: {},
+                    FORM: {},
+                    GZIP: {
+                      payload: JSON.stringify([
                         {
                           $token: secret2,
                           $distinct_id: 'group-user',
@@ -1930,8 +1933,6 @@ export const data = [
                         },
                       ]),
                     },
-                    XML: {},
-                    FORM: {},
                   },
                   files: {},
                 },

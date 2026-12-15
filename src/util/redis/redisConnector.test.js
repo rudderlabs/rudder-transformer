@@ -118,6 +118,7 @@ describe('reconnectOnError', () => {
 describe('setVal retry on failover', () => {
   const MockRedis = require('../../../test/__mocks__/redis');
   const execAbort = () => new Error('EXECABORT Transaction discarded because of previous errors.');
+  const connectionClose = () => new Error('Command aborted due to connection close');
   const readOnly = () => new Error("READONLY You can't write against a read only replica.");
 
   beforeEach(() => {
@@ -128,6 +129,7 @@ describe('setVal retry on failover', () => {
   const recoveredCases = [
     { name: 'EXECABORT', errors: [execAbort()] },
     { name: 'READONLY', errors: [readOnly()] },
+    { name: 'connection close', errors: [connectionClose()] },
   ];
 
   it.each(recoveredCases)(

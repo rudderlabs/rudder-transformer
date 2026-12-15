@@ -36,7 +36,7 @@ describe('Zendesk delivery authentication', () => {
     },
     { name: 'v1 invalid_token', version: 1, response: { error: 'invalid_token' }, refresh: false },
   ])('$name returns the expected verdict', ({ version, response, refresh }) => {
-    const fallback = jest.fn(() => retry('legacy 401'));
+    const fallback = jest.fn(() => retry('default 401'));
     const result = spec.statusOverrides[401]?.(context(version, response), fallback);
     if (refresh) {
       expect(result).toEqual({
@@ -46,7 +46,7 @@ describe('Zendesk delivery authentication', () => {
       });
       expect(fallback).not.toHaveBeenCalled();
     } else {
-      expect(result).toEqual(retry('legacy 401'));
+      expect(result).toEqual(retry('default 401'));
       expect(fallback).toHaveBeenCalledTimes(1);
     }
   });

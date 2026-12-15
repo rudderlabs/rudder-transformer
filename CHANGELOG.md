@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.176.0](https://github.com/rudderlabs/rudder-transformer/compare/v1.175.0...v1.176.0) (2026-12-15)
+
+
+### Features
+
+* **zendesk:** make the batching framework GA and remove the legacy path ([#5882](https://github.com/rudderlabs/rudder-transformer/issues/5882)) ([d9674ad](https://github.com/rudderlabs/rudder-transformer/commit/d9674adbcbb8458638f44089a53861d8bc90682d))
+
+
+### Bug Fixes
+
+* retry redis writes aborted by a connection close ([#5894](https://github.com/rudderlabs/rudder-transformer/issues/5894)) ([320bd83](https://github.com/rudderlabs/rudder-transformer/commit/320bd83e06b2874bcacbc648f54321ba14143375)), closes [#5883](https://github.com/rudderlabs/rudder-transformer/issues/5883) [#5883](https://github.com/rudderlabs/rudder-transformer/issues/5883)
+
 ## [1.175.0](https://github.com/rudderlabs/rudder-transformer/compare/v1.174.0...v1.175.0) (2026-12-14)
 
 

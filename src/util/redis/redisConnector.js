@@ -12,8 +12,10 @@ const timeoutPromise = () =>
 // writes with READONLY; inside MULTI that surfaces from exec() as EXECABORT.
 const READONLY_ERROR_PREFIX = 'READONLY';
 const EXECABORT_ERROR_PREFIX = 'EXECABORT';
+// Raised by ioredis, not Redis, when the connection closes mid-transaction
+const CONNECTION_CLOSE_ERROR_PREFIX = 'Command aborted due to connection close';
 const isFailoverWriteError = (error) =>
-  [READONLY_ERROR_PREFIX, EXECABORT_ERROR_PREFIX].some((prefix) =>
+  [READONLY_ERROR_PREFIX, EXECABORT_ERROR_PREFIX, CONNECTION_CLOSE_ERROR_PREFIX].some((prefix) =>
     error?.message?.startsWith(prefix),
   );
 const RedisDB = {
@@ -130,7 +132,7 @@ const RedisDB = {
    *                  if Value is an object
    * @param {*} expiryTimeInSec expiry time of data in redis by default 1 hr
    *
-   * Retries the write once on READONLY/EXECABORT (primary failover); nothing was written, so it is safe to replay.
+   * Retries the write once on failover errors; safe to replay as it sets a fixed value and TTL.
    */
   async setVal(key, value, expiryTimeInSec = process.env.REDIS_EXPIRY_TIME_IN_SEC || 3600) {
     try {

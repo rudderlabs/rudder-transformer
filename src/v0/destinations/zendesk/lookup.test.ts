@@ -168,10 +168,10 @@ describe('Zendesk custom field cache', () => {
     },
   );
 
-  it('keeps legacy organization trait fields and lets traits.id override groupId', async () => {
+  it('creates details, notes and role organization fields and lets traits.id override groupId', async () => {
     request.mockResolvedValueOnce({ organization_fields: [], next_page: null });
     const result = await group(
-      client('org-legacy-fields'),
+      client('org-standard-trait-fields'),
       {
         type: 'group',
         groupId: 'group-id',
@@ -213,10 +213,10 @@ describe('Zendesk custom field cache', () => {
     });
   });
 
-  it('retains legacy user trait keys in the upsert payload', async () => {
+  it('creates details, notes and role user fields and keeps them in the upsert payload', async () => {
     request.mockResolvedValueOnce(fields).mockResolvedValueOnce({ user: { id: 123 } });
     await identify(
-      client('user-legacy-fields'),
+      client('user-standard-trait-fields'),
       {
         type: 'identify',
         userId: 'uid',

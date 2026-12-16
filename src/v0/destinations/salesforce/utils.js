@@ -142,10 +142,10 @@ const salesforceResponseHandler = (destResponse, sourceMessage, authKey, authori
  * Utility method to construct the header to be used for SFDC API calls
  * The "Authorization: Bearer <token>" header element needs to be passed
  * for authentication for all SFDC REST API calls
- * @param {destination: Record<string, any>, metadata: Record<string, object>}
+ * @param {{ destination: Record<string, any>, metadata: Record<string, object> }} event
  * @returns
  */
-const getAccessTokenOauth = (metadata) => {
+const getAccessTokenOauth = ({ destination, metadata }) => {
   if (!isDefinedAndNotNull(metadata?.secret)) {
     throw new OAuthSecretError(
       'Secret is undefined/null. This might be a platform issue. Please contact RudderStack support for assistance.',
@@ -158,7 +158,11 @@ const getAccessTokenOauth = (metadata) => {
     );
   }
 
-  if (!isDefinedAndNotNullAndNotEmpty(metadata.secret?.instance_url)) {
+  const optionsInstanceUrl = destination?.deliveryAccount?.options?.instance_url;
+  const instanceUrl = isDefinedAndNotNullAndNotEmpty(optionsInstanceUrl)
+    ? optionsInstanceUrl
+    : metadata.secret?.instance_url;
+  if (!isDefinedAndNotNullAndNotEmpty(instanceUrl)) {
     throw new OAuthSecretError(
       'instance_url is undefined/null. This might be a platform issue. Please contact RudderStack support for assistance.',
     );
@@ -166,7 +170,7 @@ const getAccessTokenOauth = (metadata) => {
 
   return {
     token: metadata.secret?.access_token,
-    instanceUrl: metadata.secret?.instance_url,
+    instanceUrl,
   };
 };
 
@@ -232,7 +236,7 @@ const collectAuthorizationInfo = async (event) => {
   const lowerCaseName = Name?.toLowerCase?.();
   if (isDefinedAndNotNull(event?.metadata?.secret) || lowerCaseName === SALESFORCE_OAUTH_SANDBOX) {
     authorizationFlow = OAUTH;
-    authorizationData = getAccessTokenOauth(event.metadata);
+    authorizationData = getAccessTokenOauth(event);
   } else {
     authorizationFlow = LEGACY;
     authorizationData = await getAccessToken(event);

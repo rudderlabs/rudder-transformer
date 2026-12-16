@@ -21,8 +21,6 @@ const {
   addExternalIdToTraits,
   getDestinationExternalIDObjectForRetl,
   handleRtTfSingleEventError,
-  generateErrorObject,
-  getErrorRespEvents,
 } = require('../../util');
 const {
   collectAuthorizationInfo,
@@ -261,9 +259,8 @@ async function processSingleMessage({ message, destination, metadata }, stateInf
   return response;
 }
 
-async function process(event) {
+async function getStateInfo(event) {
   const authInfo = await collectAuthorizationInfo(event);
-
   let salesforceSdk;
   const { destination, metadata } = event;
   if (
@@ -278,53 +275,16 @@ async function process(event) {
       instanceUrl,
     });
   }
-  const stateInfo = {
-    authInfo,
-    salesforceSdk,
-  };
-  const response = await processSingleMessage(event, stateInfo);
-  return response;
+  return { authInfo, salesforceSdk };
 }
 
-const processRouterDest = async (inputs, reqMetadata) => {
-  let authInfo;
-  let salesforceSdk;
-  try {
-    authInfo = await collectAuthorizationInfo(inputs[0]);
-  } catch (error) {
-    const errObj = generateErrorObject(error);
-    const respEvents = getErrorRespEvents(
-      inputs.map((input) => input.metadata),
-      errObj.status,
-      `Authorisation failed: ${error.message}`,
-      errObj.statTags,
-    );
-    return [{ ...respEvents, destination: inputs?.[0]?.destination }];
-  }
+async function process(event) {
+  const stateInfo = await getStateInfo(event);
+  return processSingleMessage(event, stateInfo);
+}
 
-  try {
-    const workspaceId = inputs?.[0]?.metadata?.workspaceId ?? '';
-    const destinationDefinitionName = inputs?.[0]?.destination?.DestinationDefinition?.Name ?? '';
-    if (isWorkspaceAndDestTypeSupportedForSoql(destinationDefinitionName, workspaceId)) {
-      const { token, instanceUrl } = authInfo.authorizationData;
-
-      salesforceSdk = new SalesforceSDK.Salesforce({
-        accessToken: token,
-        instanceUrl,
-      });
-    }
-  } catch (error) {
-    const errObj = generateErrorObject(error);
-    const respEvents = getErrorRespEvents(
-      inputs.map((input) => input.metadata),
-      errObj.status,
-      `Failed to create Salesforce SDK: ${error.message}`,
-      errObj.statTags,
-    );
-    return [{ ...respEvents, destination: inputs?.[0]?.destination }];
-  }
-
-  const respList = await Promise.all(
+const processRouterDest = async (inputs, reqMetadata) =>
+  Promise.all(
     inputs.map(async (input) => {
       try {
         if (input.message.statusCode) {
@@ -332,11 +292,7 @@ const processRouterDest = async (inputs, reqMetadata) => {
           return getSuccessRespEvents(input.message, [input.metadata], input.destination);
         }
 
-        // unprocessed payload
-        const stateInfo = {
-          authInfo,
-          salesforceSdk,
-        };
+        const stateInfo = await getStateInfo(input);
         return getSuccessRespEvents(
           await processSingleMessage(input, stateInfo),
           [input.metadata],
@@ -347,8 +303,6 @@ const processRouterDest = async (inputs, reqMetadata) => {
       }
     }),
   );
-  return respList;
-};
 
 /**
  * This function takes the transformed output containing metadata and returns the updated metadata

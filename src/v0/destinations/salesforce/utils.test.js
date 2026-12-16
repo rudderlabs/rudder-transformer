@@ -4,6 +4,7 @@ const {
   ThrottledError,
   AbortedError,
   InstrumentationError,
+  OAuthSecretError,
 } = require('@rudderstack/integrations-lib');
 const { handleHttpRequest } = require('../../../adapters/network');
 const { isHttpStatusSuccess } = require('../../util');
@@ -16,6 +17,8 @@ const {
   getSalesforceIdForLeadUsingSdk,
   getSalesforceIdForLeadUsingHttp,
   getSalesforceIdForLead,
+  getAccessTokenOauth,
+  collectAuthorizationInfo,
 } = require('./utils');
 
 // Mock dependencies
@@ -37,6 +40,113 @@ describe('Salesforce Utils', () => {
 
   afterEach(() => {
     process.env = originalEnv;
+  });
+
+  describe('getAccessTokenOauth', () => {
+    const validCases = [
+      {
+        name: 'options-only instance_url',
+        optionsUrl: 'https://options.salesforce.com',
+        secretUrl: undefined,
+        expectedUrl: 'https://options.salesforce.com',
+      },
+      {
+        name: 'options instance_url takes precedence over the secret',
+        optionsUrl: 'https://options.salesforce.com',
+        secretUrl: 'https://secret.salesforce.com',
+        expectedUrl: 'https://options.salesforce.com',
+      },
+      {
+        name: 'secret-only instance_url during rollout',
+        optionsUrl: undefined,
+        secretUrl: 'https://secret.salesforce.com',
+        expectedUrl: 'https://secret.salesforce.com',
+      },
+      {
+        name: 'empty options instance_url falls back to the secret',
+        optionsUrl: '',
+        secretUrl: 'https://secret.salesforce.com',
+        expectedUrl: 'https://secret.salesforce.com',
+      },
+    ];
+    const accountDefinitions = ['DESTINATION_SALESFORCE_OAUTH_V2', 'DESTINATION_SALESFORCE_OAUTH'];
+
+    it.each(validCases)('resolves $name', ({ optionsUrl, secretUrl, expectedUrl }) => {
+      const event = {
+        destination: { deliveryAccount: { options: { instance_url: optionsUrl } } },
+        metadata: { secret: { access_token: 'oauth-access-token', instance_url: secretUrl } },
+      };
+
+      expect(getAccessTokenOauth(event)).toEqual({
+        token: 'oauth-access-token',
+        instanceUrl: expectedUrl,
+      });
+    });
+
+    it.each(accountDefinitions)(
+      'selects options for account definition %s',
+      async (accountDefinition) => {
+        const event = {
+          destination: {
+            DestinationDefinition: { Name: 'SALESFORCE_OAUTH' },
+            deliveryAccount: {
+              accountDefinition,
+              options: { instance_url: 'https://options.salesforce.com' },
+            },
+          },
+          metadata: { secret: { access_token: 'oauth-access-token' } },
+        };
+
+        expect(await collectAuthorizationInfo(event)).toEqual({
+          authorizationFlow: 'oauth',
+          authorizationData: {
+            token: 'oauth-access-token',
+            instanceUrl: 'https://options.salesforce.com',
+          },
+        });
+      },
+    );
+
+    it('selects options for the sandbox OAuth destination', async () => {
+      const event = {
+        destination: {
+          DestinationDefinition: { Name: 'SALESFORCE_OAUTH_SANDBOX' },
+          deliveryAccount: { options: { instance_url: 'https://sandbox.salesforce.com' } },
+        },
+        metadata: { secret: { access_token: 'oauth-access-token' } },
+      };
+
+      expect(await collectAuthorizationInfo(event)).toEqual({
+        authorizationFlow: 'oauth',
+        authorizationData: {
+          token: 'oauth-access-token',
+          instanceUrl: 'https://sandbox.salesforce.com',
+        },
+      });
+    });
+
+    it('throws the existing OAuthSecretError when neither URL is present', () => {
+      expect(() =>
+        getAccessTokenOauth({
+          destination: { deliveryAccount: { options: {} } },
+          metadata: { secret: { access_token: 'oauth-access-token' } },
+        }),
+      ).toThrow(
+        new OAuthSecretError(
+          'instance_url is undefined/null. This might be a platform issue. Please contact RudderStack support for assistance.',
+        ),
+      );
+    });
+
+    it('still requires the OAuth secret and access_token with an options URL', () => {
+      const destination = {
+        deliveryAccount: { options: { instance_url: 'https://options.salesforce.com' } },
+      };
+      expect(() => getAccessTokenOauth({ destination, metadata: {} })).toThrow(OAuthSecretError);
+      expect(() => getAccessTokenOauth({ destination, metadata: { secret: {} } })).toThrow(
+        'access_token is undefined/null',
+      );
+    });
   });
 
   describe('isWorkspaceAndDestTypeSupportedForSoql', () => {

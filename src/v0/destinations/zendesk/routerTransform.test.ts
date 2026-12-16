@@ -108,6 +108,131 @@ describe('Zendesk framework router', () => {
     expect(responses[0]).not.toHaveProperty('batchedRequest');
   });
 
+  describe('identify primary email with searchByExternalId enabled', () => {
+    const matchingEmails = [
+      { name: 'exactly matching', sent: 'new@example.com', returned: 'new@example.com' },
+      {
+        name: 'case and whitespace differences',
+        sent: '  New@Example.com  ',
+        returned: 'new@example.com',
+      },
+    ];
+    const lookupEmails = [
+      { name: 'a different primary email', returned: 'old@example.com' },
+      { name: 'no primary email in the response', returned: undefined },
+    ];
+
+    it.each(matchingEmails)('skips identities for $name', async ({ sent, returned }) => {
+      request.mockResolvedValueOnce({ user: { id: 22, email: returned } });
+      const event = input(
+        42,
+        { type: 'identify', userId: 'uid', traits: { name: 'N', email: sent } },
+        { Config: { ...destination.Config, searchByExternalId: true } },
+      );
+
+      expect(await run(event)).toEqual([
+        {
+          metadata: [event.metadata],
+          destination: event.destination,
+          batched: false,
+          statusCode: 299,
+        },
+      ]);
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(request).toHaveBeenNthCalledWith(1, 'post', 'users/create_or_update.json', {
+        user: { name: 'N', email: sent, external_id: 'uid', user_fields: { id: 'uid' } },
+      });
+    });
+
+    it.each(lookupEmails)('looks up identities for $name', async ({ returned }) => {
+      request
+        .mockResolvedValueOnce({ user: { id: 22, ...(returned ? { email: returned } : {}) } })
+        .mockResolvedValueOnce({
+          identities: [
+            { id: 5, type: 'email', value: 'new@example.com', primary: false },
+            { id: 6, type: 'email', value: 'old@example.com', primary: true },
+          ],
+        })
+        .mockResolvedValueOnce({})
+        .mockResolvedValueOnce({});
+      const event = input(
+        43,
+        { type: 'identify', userId: 'uid', traits: { name: 'N', email: 'new@example.com' } },
+        {
+          Config: { ...destination.Config, searchByExternalId: true, createUsersAsVerified: true },
+        },
+      );
+
+      expect(await run(event)).toEqual([
+        {
+          metadata: [event.metadata],
+          destination: event.destination,
+          batched: false,
+          statusCode: 299,
+        },
+      ]);
+      expect(request).toHaveBeenCalledTimes(4);
+      expect(request).toHaveBeenNthCalledWith(1, 'post', 'users/create_or_update.json', {
+        user: {
+          name: 'N',
+          email: 'new@example.com',
+          external_id: 'uid',
+          user_fields: { id: 'uid' },
+          verified: true,
+        },
+      });
+      expect(request).toHaveBeenNthCalledWith(2, 'get', 'users/22/identities');
+      expect(request).toHaveBeenNthCalledWith(3, 'delete', 'users/22/identities/5');
+      expect(request).toHaveBeenNthCalledWith(4, 'put', 'users/22/identities/6', {
+        identity: { type: 'email', value: 'new@example.com', verified: true },
+      });
+    });
+
+    it('still removes organization membership when the primary email matches', async () => {
+      request
+        .mockResolvedValueOnce({ user: { id: 22, email: 'new@example.com' } })
+        .mockResolvedValueOnce({ users: [{ id: 22 }] })
+        .mockResolvedValueOnce({ organization_memberships: [{ id: 8, organization_id: 99 }] })
+        .mockResolvedValueOnce({});
+      const event = input(
+        44,
+        {
+          type: 'identify',
+          userId: 'uid',
+          traits: { name: 'N', email: 'new@example.com', company: { id: 99, remove: true } },
+        },
+        {
+          Config: {
+            ...destination.Config,
+            searchByExternalId: true,
+            removeUsersFromOrganization: true,
+          },
+        },
+      );
+
+      expect(await run(event)).toEqual([
+        {
+          metadata: [event.metadata],
+          destination: event.destination,
+          batched: false,
+          statusCode: 299,
+        },
+      ]);
+      expect(request).toHaveBeenCalledTimes(4);
+      expect(request).toHaveBeenNthCalledWith(
+        2,
+        'get',
+        'users/search.json?query=new%40example.com',
+      );
+      expect(request).toHaveBeenNthCalledWith(3, 'get', 'users/22/organization_memberships.json');
+      expect(request).toHaveBeenNthCalledWith(
+        4,
+        'delete',
+        'users/22/organization_memberships/8.json',
+      );
+    });
+  });
+
   it('keeps a no-id identify separate from a track request in a mixed batch', async () => {
     request.mockResolvedValueOnce({ user: {} }).mockResolvedValueOnce({ users: [{ id: 22 }] });
     const identify = input(1, { type: 'identify', userId: 'uid', traits: { name: 'N' } });

@@ -82,14 +82,23 @@ export const identify = async (
       error.destinationResponse,
     );
   }
-  const userId = userOf(response)?.id;
+  const returnedUser = userOf(response);
+  const userId = returnedUser?.id;
   if (!userId) {
     logger.warn('Zendesk user upsert returned no user ID; skipping identity update', {
       destinationId: client.destinationId,
     });
   }
 
-  if (userId && config.searchByExternalId && traits.email) {
+  const sentEmail = typeof traits.email === 'string' ? traits.email.trim().toLowerCase() : '';
+  const returnedEmail =
+    typeof returnedUser?.email === 'string' ? returnedUser.email.trim().toLowerCase() : '';
+  if (
+    userId &&
+    config.searchByExternalId &&
+    traits.email &&
+    !(sentEmail && returnedEmail && sentEmail === returnedEmail)
+  ) {
     let identities: unknown;
     try {
       identities = await client.request('get', `users/${userId}/identities`);

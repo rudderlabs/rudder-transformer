@@ -1,4 +1,4 @@
-import { authHeader1 } from '../maskedSecrets';
+import { authHeader1, authHeader2, secret2 } from '../maskedSecrets';
 
 // The router path shares processIdentify with the processor, so these cases pin the mapping
 // switch there too: legacy keeps the pre-fix mapping, Salesforce V2 honours the switch.
@@ -111,6 +111,14 @@ const mappingOffRouterCases = [
     rudderTraits,
   ),
 ];
+
+const optionsOnlyOauthDestination = {
+  Config: { mapProperties: false },
+  DestinationDefinition: { Name: 'SALESFORCE_OAUTH' },
+  ID: 'oauth-options-destination',
+  deliveryAccount: { options: { instance_url: 'https://options.salesforce.com' } },
+};
+
 export const data = [
   {
     name: 'salesforce',
@@ -1177,4 +1185,70 @@ export const data = [
     },
   },
   ...mappingOffRouterCases,
+  {
+    name: 'salesforce',
+    description: 'Salesforce OAuth router resolves instance_url from deliveryAccount.options',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: {
+          input: [
+            {
+              message: {
+                type: 'identify',
+                userId: 'oauth-options-user',
+                traits: { Email: 'options@example.com' },
+                context: { externalId: [{ type: 'Salesforce-Lead', id: 'sf-lead-id' }] },
+              },
+              metadata: { jobId: 1, secret: { access_token: secret2 } },
+              destination: optionsOnlyOauthDestination,
+            },
+          ],
+          destType: 'salesforce',
+        },
+        method: 'POST',
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              batchedRequest: [
+                {
+                  version: '1',
+                  type: 'REST',
+                  method: 'POST',
+                  endpoint:
+                    'https://options.salesforce.com/services/data/v50.0/sobjects/Lead/sf-lead-id?_HttpMethod=PATCH',
+                  headers: { 'Content-Type': 'application/json', Authorization: authHeader2 },
+                  params: {},
+                  body: {
+                    JSON: { Email: 'options@example.com' },
+                    XML: {},
+                    JSON_ARRAY: {},
+                    FORM: {},
+                  },
+                  files: {},
+                },
+              ],
+              metadata: [
+                {
+                  destInfo: { authKey: 'oauth-options-destination' },
+                  jobId: 1,
+                  secret: { access_token: secret2 },
+                },
+              ],
+              batched: false,
+              statusCode: 200,
+              destination: optionsOnlyOauthDestination,
+            },
+          ],
+        },
+      },
+    },
+  },
 ];

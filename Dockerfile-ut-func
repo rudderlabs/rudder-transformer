@@ -64,15 +64,23 @@ RUN npm ci --ignore-scripts --omit=dev --no-audit --cache .npm && \
 npm run prepare && \
 npm run clean:node
 
-FROM base as production
-ENV HUSKY 0
+FROM ubuntu:22.04@sha256:0a9887931b0e38af2e3487ed39e29436b0535c4f3f52e57745baaf79d1898956 AS production
+ENV HUSKY=0
 # isolated-vm requires this on Node >= 20. A deployment that sets its own NODE_OPTIONS replaces it.
 ENV NODE_OPTIONS=--no-node-snapshot
 
-ARG version
-ARG GIT_COMMIT_SHA
-ENV transformer_build_version=$version
-ENV git_commit_sha=$GIT_COMMIT_SHA
+# Keep runtime free of build tools and bundled package managers; copy only the node binary.
+RUN apt-get update \
+  && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl libatomic1 libstdc++6 tini \
+  && apt-get autoremove -y \
+  && apt-get clean \
+  && rm -rf /var/lib/apt/lists/* \
+  && adduser --disabled-password --gecos "" --uid 1000 node \
+  && mkdir -p /home/node/app/node_modules \
+  && chown -R node:node /home/node/app
+
+COPY --from=nodejs /usr/local/bin/node /usr/local/bin/node
 
 WORKDIR /home/node/app
 
@@ -84,9 +92,16 @@ COPY --chown=node:node --from=prodDepsBuilder /home/node/app/node_modules ./node
 
 COPY --chown=node:node --from=development /home/node/app/dist/ ./dist
 
+ARG version
+ARG GIT_COMMIT_SHA
+ENV transformer_build_version=$version
+ENV git_commit_sha=$GIT_COMMIT_SHA
+
+ENTRYPOINT ["/usr/bin/tini", "--"]
+
 HEALTHCHECK --interval=1s --timeout=30s --retries=30 \
 CMD curl --fail --silent --show-error http://localhost:9090/health || exit 1
 
-CMD [ "npm", "start" ]
+CMD [ "node", "dist/src/index.js" ]
 
 EXPOSE 9090/tcp

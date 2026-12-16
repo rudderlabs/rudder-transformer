@@ -1,4 +1,6 @@
 /* eslint-disable global-require, import/no-dynamic-require */
+import fs from 'fs';
+import path from 'path';
 import { Context } from 'koa';
 import defaultFeaturesConfig, { getDestinationHandlerName } from '../features';
 import { Metadata, SourceHydrationRequest, SourceHydrationOutput } from '../types';
@@ -9,6 +11,29 @@ export interface Hydrator {
 }
 
 const serialisedFeaturesConfig = JSON.stringify(defaultFeaturesConfig);
+
+const PACKAGE_JSON = 'package.json';
+
+function readPackageVersion(): string | undefined {
+  const candidates = [
+    path.resolve(__dirname, '..', '..', PACKAGE_JSON),
+    path.resolve(__dirname, '..', '..', '..', PACKAGE_JSON),
+    path.resolve(process.cwd(), PACKAGE_JSON),
+  ];
+  for (const filePath of candidates) {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+      if (typeof parsed.version === 'string' && parsed.version.length > 0) {
+        return parsed.version;
+      }
+    } catch {
+      // Try next candidate path (source vs compiled dist layout).
+    }
+  }
+  return undefined;
+}
+
+const packageVersion = readPackageVersion();
 
 export class MiscService {
   public static getDestHandler(dest: string, version: string) {
@@ -71,7 +96,7 @@ export class MiscService {
   }
 
   public static getVersion() {
-    return process.env.npm_package_version || 'Version Info not found';
+    return process.env.npm_package_version || packageVersion || 'Version Info not found';
   }
 
   public static getFeatures() {

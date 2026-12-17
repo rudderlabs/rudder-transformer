@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.176.1](https://github.com/rudderlabs/rudder-transformer/compare/v1.176.0...v1.176.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **salesforce:** read OAuth instance URL from account options ([#5899](https://github.com/rudderlabs/rudder-transformer/issues/5899)) ([9bf1ca7](https://github.com/rudderlabs/rudder-transformer/commit/9bf1ca7c842a08374ab69e0551f79d4adb4dcab7))
+* **webhook:** correct Content-Length in userIdPath request-details testcase ([#5902](https://github.com/rudderlabs/rudder-transformer/issues/5902)) ([6a373fc](https://github.com/rudderlabs/rudder-transformer/commit/6a373fc93fb0f277a1c710ad3e95f997c0718f3b)), closes [#5880](https://github.com/rudderlabs/rudder-transformer/issues/5880) [rudderlabs/rudder-server#7759](https://github.com/rudderlabs/rudder-server/issues/7759) [rudderlabs/rudder-server#7768](https://github.com/rudderlabs/rudder-server/issues/7768)
+* **zendesk:** skip redundant identify identities lookup ([#5898](https://github.com/rudderlabs/rudder-transformer/issues/5898)) ([08958e4](https://github.com/rudderlabs/rudder-transformer/commit/08958e459381d4fd51292a5c4948f6bd4bac2ea6))
+
 ## [1.176.0](https://github.com/rudderlabs/rudder-transformer/compare/v1.175.0...v1.176.0) (2026-12-15)
 
 

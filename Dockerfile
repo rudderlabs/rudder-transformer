@@ -53,13 +53,15 @@ RUN npm ci --ignore-scripts --omit=dev --no-audit --cache .npm && \
 npm run prepare && \
 npm run clean:node
 
-FROM base as production
-ENV HUSKY 0
+FROM node:26.15.0-alpine3.24@sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392 AS production
+ENV HUSKY=0
 
-ARG version
-ARG GIT_COMMIT_SHA
-ENV transformer_build_version=$version
-ENV git_commit_sha=$GIT_COMMIT_SHA
+# Keep runtime free of build tools and bundled package managers; CMD launches node directly under tini.
+RUN apk --no-cache upgrade \
+  && apk --no-cache add tini \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn* \
+  && mkdir -p /home/node/app/node_modules \
+  && chown -R node:node /home/node/app
 
 WORKDIR /home/node/app
 
@@ -71,11 +73,16 @@ COPY --chown=node:node --from=prodDepsBuilder /home/node/app/node_modules ./node
 
 COPY --chown=node:node --from=development /home/node/app/dist/ ./dist
 
+ARG version
+ARG GIT_COMMIT_SHA
+ENV transformer_build_version=$version
+ENV git_commit_sha=$GIT_COMMIT_SHA
+
 ENTRYPOINT ["/sbin/tini", "--"]
 
 HEALTHCHECK --interval=1s --timeout=30s --retries=30 \
 CMD wget --no-verbose --tries=5 --spider http://localhost:9090/health || exit 1
 
-CMD [ "npm", "start" ]
+CMD [ "node", "dist/src/index.js" ]
 
 EXPOSE 9090/tcp

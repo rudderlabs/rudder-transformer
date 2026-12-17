@@ -68,3 +68,26 @@ describe('Misc | getFeatures', () => {
     expect(JSON.parse(features).secretPaths).toEqual(defaultFeaturesConfig.secretPaths);
   });
 });
+
+describe('Misc | getVersion', () => {
+  const originalVersion = process.env.npm_package_version;
+
+  afterEach(() => {
+    if (originalVersion === undefined) {
+      delete process.env.npm_package_version;
+    } else {
+      process.env.npm_package_version = originalVersion;
+    }
+  });
+
+  it('should return npm_package_version when set', () => {
+    process.env.npm_package_version = '9.9.9-test';
+    expect(MiscService.getVersion()).toBe('9.9.9-test');
+  });
+
+  it('should fall back to package.json version when npm_package_version is unset', () => {
+    delete process.env.npm_package_version;
+    const expected = require('../../../package.json').version;
+    expect(MiscService.getVersion()).toBe(expected);
+  });
+});

@@ -34,6 +34,15 @@ const v2Destination = (config: Record<string, unknown>) => ({
   Transformations: [],
 });
 
+const sandboxV2Destination = {
+  ...v2Destination({ mapProperties: false }),
+  DestinationDefinition: {
+    ...v2Destination({ mapProperties: false }).DestinationDefinition,
+    Name: 'SALESFORCE_OAUTH_SANDBOX',
+  },
+  deliveryAccount: { options: { instance_url: 'https://sandbox-options.salesforce.com' } },
+};
+
 const v2Metadata = { secret: { access_token: secret2, instance_url: 'https://dummyurl.com' } };
 
 const identifyLead = (traits: Record<string, unknown>) => ({
@@ -122,6 +131,37 @@ const v2Case = (
   });
 
 const mappingSwitchCases = [
+  ...['DESTINATION_SALESFORCE_OAUTH_V2', 'DESTINATION_SALESFORCE_OAUTH'].map(
+    (accountDefinitionName) =>
+      mappingSwitchCase({
+        description: `Salesforce V2: ${accountDefinitionName} uses options-only instance_url`,
+        destination: {
+          ...v2Destination({ mapProperties: false }),
+          deliveryAccount: {
+            accountDefinitionName,
+            options: { instance_url: 'https://options.salesforce.com' },
+          },
+        },
+        metadata: { secret: { access_token: secret2 } },
+        message: identifyLead(apiNameTraits),
+        expected: restCall(
+          'https://options.salesforce.com/services/data/v50.0/sobjects/Lead/sf-lead-id?_HttpMethod=PATCH',
+          authHeader2,
+          apiNameTraits,
+        ),
+      }),
+  ),
+  mappingSwitchCase({
+    description: 'Salesforce OAuth sandbox: options instance_url wins over secret instance_url',
+    destination: sandboxV2Destination,
+    metadata: v2Metadata,
+    message: identifyLead(apiNameTraits),
+    expected: restCall(
+      'https://sandbox-options.salesforce.com/services/data/v50.0/sobjects/Lead/sf-lead-id?_HttpMethod=PATCH',
+      authHeader2,
+      apiNameTraits,
+    ),
+  }),
   v2Case(
     'mapProperties false sends traits verbatim',
     { mapProperties: false },

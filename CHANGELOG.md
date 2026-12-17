@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.176.2](https://github.com/rudderlabs/rudder-transformer/compare/v1.176.1...v1.176.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **ci:** harden workflow input handling ([#5905](https://github.com/rudderlabs/rudder-transformer/issues/5905)) ([be21d6c](https://github.com/rudderlabs/rudder-transformer/commit/be21d6ccea0d48cc42c545f1d38d44e77f4d3222))
+
 ### [1.176.1](https://github.com/rudderlabs/rudder-transformer/compare/v1.176.0...v1.176.1) (2026-12-17)
 
 

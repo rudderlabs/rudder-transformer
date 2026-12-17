@@ -155,7 +155,7 @@ export const data = [
                 'User-Agent': ['Go-http-client/1.1'],
                 'X-Forwarded-For': ['192.0.2.30'],
                 Connection: ['keep-alive'],
-                'Content-Length': ['18'],
+                'Content-Length': ['36'],
                 'Content-Type': ['application/json'],
               },
               query_parameters: {
@@ -194,7 +194,7 @@ export const data = [
                       'User-Agent': 'Go-http-client/1.1',
                       'X-Forwarded-For': '192.0.2.30',
                       Connection: 'keep-alive',
-                      'Content-Length': '18',
+                      'Content-Length': '36',
                       'Content-Type': 'application/json',
                     },
                     query_parameters: {

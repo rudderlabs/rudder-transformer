@@ -1,7 +1,7 @@
 # The Integration Audit agent's environment: Node (same version as .nvmrc), the Cursor CLI and the audit tools.
 # The workflow runs it locked down (read-only, non-root, no capabilities); see integrations_audit.yml.
 # Build context: this folder. The bookworm image (not slim) keeps curl and git for the agent's shell.
-FROM node:26.15.0-bookworm@sha256:b355f0cc26c413eda7a4e04be3d14a992b5aa37ee2a5d772f626f01f77c47255
+FROM node:26.15.1-bookworm@sha256:8bca02af86d9d9204c2e7c0fcb8da0a862a7f78bd3c7a2523d42d6c4c956ac85
 
 # Cursor ships the CLI only as tarballs, so Dependabot can't update it. To bump: take the version from
 # https://cursor.com/install, and both checksums from <tarball url>.sha256 for linux/x64 and linux/arm64.

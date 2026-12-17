@@ -216,7 +216,9 @@ jobs:
 
       - name: Resolve secret name
         id: secret
-        run: echo "name=LIVE_SECRET_$(echo '${{ matrix.destination }}' | tr 'a-z' 'A-Z')" >> "$GITHUB_OUTPUT"
+        env:
+          MATRIX_DESTINATION: ${{ matrix.destination }}
+        run: echo "name=LIVE_SECRET_$(echo "$MATRIX_DESTINATION" | tr 'a-z' 'A-Z')" >> "$GITHUB_OUTPUT"
 
       - name: Import secrets from dev Vault (OIDC/JWT)
         id: vault
@@ -249,7 +251,9 @@ jobs:
 
       - name: Run live tests
         # LOG_LEVEL=100 suppresses body logging so tokens can't leak.
-        run: LOG_LEVEL=100 npm run test:live -- --destination=${{ matrix.destination }}
+        env:
+          MATRIX_DESTINATION: ${{ matrix.destination }}
+        run: LOG_LEVEL=100 npm run test:live -- --destination="$MATRIX_DESTINATION"
 
       - name: Notify Slack on failure
         # Notify on push to main/develop, and on PRs from release/hotfix-release branches only.

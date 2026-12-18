@@ -11,6 +11,7 @@ import {
   createGroupUserAndWait,
   createMergeUsers,
   createSubscriptionUser,
+  waitForAnonymousUser,
 } from './setup';
 import {
   baseEvent,
@@ -144,6 +145,59 @@ export const live = {
       // that alias. The /users/identify branch still fires during this run (that's the path under
       // test); this confirms the combined identify + track landed on the external_id profile.
       verify: { check: verifyProfileByExternalId(identityResolutionTraits), ...READBACK },
+    },
+    {
+      // identify without traits → only the /users/identify merge (299), or nothing at all (298). The
+      // anonymous profile's traits can reach the external_id profile only through that merge.
+      id: 'braze-identify-without-traits',
+      description:
+        'identify without traits merges the anonymous profile, and is filtered when there is no merge',
+      cleanup: async (ctx) => {
+        await deleteUserByExternalId(ctx);
+        await deleteAnonymousUser(ctx);
+      },
+      steps: [
+        {
+          stepType: 'pipeline',
+          name: 'setup: create anonymous profile',
+          expectedOutputs: 1,
+          expectedProxyRequests: 1,
+          seed: (ctx) => ({
+            ...baseEvent(ctx, 'no-traits-anon'),
+            type: 'identify',
+            anonymousId: ctx.identity('anon'),
+            context: { ...brazeLibraryContext, traits: identifyAnonymousTraits(ctx) },
+          }),
+        },
+        {
+          stepType: 'action',
+          name: 'setup: wait for anonymous profile',
+          run: waitForAnonymousUser,
+        },
+        {
+          stepType: 'pipeline',
+          name: 'identify without traits (merge, no merge)',
+          acceptsFilterCodes: true,
+          expectedStatuses: [299, 298],
+          expectedProxyRequests: 0,
+          seed: (ctx) => [
+            {
+              ...baseEvent(ctx, 'no-traits-merge'),
+              type: 'identify',
+              userId: ctx.identity('user'),
+              anonymousId: ctx.identity('anon'),
+              context: brazeLibraryContext,
+            },
+            {
+              ...baseEvent(ctx, 'no-traits-no-merge'),
+              type: 'identify',
+              userId: ctx.identity('no-merge-user'),
+              context: brazeLibraryContext,
+            },
+          ],
+        },
+      ],
+      verify: { check: verifyProfileByExternalId(identifyAnonymousTraits), ...READBACK },
     },
     {
       // track with a custom event → /users/track events[]; the seeded traits also produce an

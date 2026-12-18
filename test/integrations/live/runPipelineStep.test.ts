@@ -635,6 +635,45 @@ describe('runPipelineStep — outputs rudder-server does not deliver', () => {
     expect(proxyCalls(calls)).toHaveLength(0);
   });
 
+  it.each([
+    [true, { 'X-Feature-Filter-Code': '?1' }],
+    [undefined, undefined],
+  ])('with acceptsFilterCodes %s, sends headers %j', async (acceptsFilterCodes, expected) => {
+    const { post } = stubHttpWithStatuses([], () => 299);
+    const headersSent: unknown[] = [];
+    await run(
+      { stepType: 'pipeline', name: 'headers', seed: () => event('a'), acceptsFilterCodes },
+      {
+        post: (url, body, onVendorResponse, headers) => {
+          headersSent.push(headers);
+          return post(url, body, onVendorResponse, headers);
+        },
+      },
+    );
+    expect(headersSent).toEqual([expected]);
+  });
+
+  it('checks expectedStatuses against each event in seed order', async () => {
+    const step: PipelineStep = {
+      stepType: 'pipeline',
+      name: 'statuses',
+      seed: () => [event('a'), event('b')],
+      expectedStatuses: [299, 298],
+    };
+    await expect(
+      run(
+        step,
+        stubHttpWithStatuses([], (index) => [299, 298][index]),
+      ),
+    ).resolves.toBeUndefined();
+    await expect(
+      run(
+        step,
+        stubHttpWithStatuses([], (index) => [298, 299][index]),
+      ),
+    ).rejects.toThrow('toEqual');
+  });
+
   it('proxies only the 200 output when a batch mixes delivered and suppressed jobs', async () => {
     const calls: { url: string; body: unknown }[] = [];
     await run(

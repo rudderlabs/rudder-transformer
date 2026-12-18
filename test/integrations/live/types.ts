@@ -116,6 +116,12 @@ interface PipelineStep extends Step {
   // Exact number of proxy requests across all outputs (where a dontBatch regression would slip
   // through). Omit to keep the loose per-output `> 0` assertion.
   expectedProxyRequests?: number;
+  // Send the header rudder-server uses to say it accepts 298/299, for transforms that fall back to
+  // 400 without it.
+  acceptsFilterCodes?: boolean;
+  // Final status of each seeded event, in seed order. Use it to tell 298 (filtered) from 299
+  // (handled by the transformer), which are both complete without a delivery.
+  expectedStatuses?: readonly number[];
   // Opt-in checks for each actual router request and its vendor response, in delivery order.
   // The response predicate must return a boolean; the runner reports only the endpoint and HTTP
   // status on failure, never the request or partner body (both may contain credentials).
@@ -348,6 +354,7 @@ interface LiveHttpClient {
     url: string,
     body: object,
     onVendorResponse?: (response: VendorResponseObservation) => void,
+    headers?: Record<string, string>,
   ) => Promise<LiveHttpResponse>;
 }
 

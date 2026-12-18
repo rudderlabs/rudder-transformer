@@ -182,6 +182,8 @@ scenario-level `cleanup`. There are no lifecycle hooks. Each step declares a req
   batching live: whether N events collapse into one delivery request, and whether a batch response
   is attributed back to every job. Pin the outcome with `expectedOutputs`/`expectedProxyRequests`,
   since a grouping regression that fans events out still delivers 2xx on each.
+  `expectedStatuses` pins each event's final status in seed order, e.g. `[299, 298]`. Set
+  `acceptsFilterCodes: true` for a transform that returns 298/299 only when rudder-server accepts them.
   `expectedRequests` pins the request count and each endpoint, and checks the vendor's response
   against `accepts(status, body)`. Set `bodyFormat: 'GZIP'` to require an exclusive non-empty router
   GZIP body and verify that the sent request uses gzip encoding and decompresses exactly to that

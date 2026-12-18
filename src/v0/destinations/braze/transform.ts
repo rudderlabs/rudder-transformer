@@ -66,7 +66,7 @@ import logger from '../../../logger';
 import { handleHttpRequest } from '../../../adapters/network';
 import { getDynamicErrorType } from '../../../adapters/utils/networkUtils';
 import { processBatchedIdentify } from './identityResolutionUtils';
-import { JSON_MIME_TYPE } from '../../util/constant';
+import { HTTP_STATUS_CODES, JSON_MIME_TYPE } from '../../util/constant';
 import { ProcessorTransformationOutput } from '../../../types';
 
 function buildResponse(
@@ -273,7 +273,14 @@ function processTrackWithUserAttributes(
   mappingJson: Record<string, Record<string, unknown>>,
   processParams: BrazeProcessParams,
   reqMetadata: Record<string, unknown>,
+  isMergeRequested: boolean,
 ) {
+  const acceptsNewStatusCodes = isNewStatusCodesAccepted(reqMetadata);
+  // Nothing to send to /users/track: 299 if the merge was already requested, 298 if there was nothing to do.
+  const nothingToSendStatus = isMergeRequested
+    ? HTTP_STATUS_CODES.SUPPRESS_EVENTS
+    : HTTP_STATUS_CODES.FILTER_EVENTS;
+
   let payload = getUserAttributesObject(message, mappingJson, destination);
   if (payload && Object.keys(payload).length > 0) {
     payload = setExternalIdOrAliasObject(payload, message);
@@ -287,9 +294,10 @@ function processTrackWithUserAttributes(
       );
       if (dedupedAttributePayload) {
         requestJson.attributes = [dedupedAttributePayload];
-      } else if (isNewStatusCodesAccepted(reqMetadata)) {
+      } else if (acceptsNewStatusCodes) {
         throw new FilteredEventsError(
           '[Braze Deduplication]: Duplicate user detected, the user is dropped',
+          nothingToSendStatus,
         );
       } else {
         throw new InstrumentationError(
@@ -302,6 +310,15 @@ function processTrackWithUserAttributes(
       destination,
       requestJson,
       getTrackEndPoint(getEndpointFromConfig(destination)),
+    );
+  }
+
+  if (acceptsNewStatusCodes) {
+    throw new FilteredEventsError(
+      isMergeRequested
+        ? 'Identity merge requested, no attributes found to update the user profile'
+        : 'No attributes found to update the user profile',
+      nothingToSendStatus,
     );
   }
   throw new InstrumentationError('No attributes found to update the user profile');
@@ -580,7 +597,8 @@ async function process(
 
       const brazeExternalID =
         getDestinationExternalID(message, 'brazeExternalId') || message.userId;
-      if ((message.anonymousId || isAliasPresent) && brazeExternalID) {
+      const isMergeRequested = Boolean((message.anonymousId || isAliasPresent) && brazeExternalID);
+      if (isMergeRequested) {
         await processIdentify({
           message,
           destination,
@@ -595,6 +613,7 @@ async function process(
         mappingConfig[category.name],
         processParams,
         reqMetadata,
+        isMergeRequested,
       );
       break;
     }

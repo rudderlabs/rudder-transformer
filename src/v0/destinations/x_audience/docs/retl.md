@@ -8,7 +8,7 @@
 
 - **JSON Mapper**: Not supported (`disableJsonMapper: true`).
 - **VDM V1**: Supported flag set (`supportsVisualMapper: true`).
-- **VDM V2**: **Supported**. `supportedMessageTypes.cloud` is `["record"]` and `transform.js` handles `record` events.
+- **VDM V2**: **Supported**. `supportedMessageTypes.cloud` is `["record"]` and `transform.ts` handles `record` events.
 - Audience destination: `isAudienceSupported: true`, `supportsBlankAudienceCreation: true`, `syncBehaviours: ["mirror"]`.
 
 ## Connection config

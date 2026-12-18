@@ -65,10 +65,6 @@ Request body (hashing on):
 
 ## Known Issues
 
-- **Config validation never runs.** `processRecordEvent` does `const { accountId, audienceId } = { config };`, which always yields `undefined`, and the checks are inverted (`if (accountId) throw`). Missing IDs are not reported as `ConfigurationError`.
-- **Crash after a size split in `getOperationObjectList`.** When a group overflows 4 MB it sets `currentMetadata = event.metadata` (an object, not an array). The next `currentMetadata.push(...)` throws, and the final `metadataList` is an object. Should be `[event.metadata]`.
-- `currentUserList = event.message.params.users` aliases the event's array, so later pushes mutate it.
-- `processRouterDest` uses `inputs.map(async ...)` without awaiting. It works only because the callback has no `await`.
 - Uses host `ads-api.twitter.com`; X docs now use `ads-api.x.com`.
 
 ## Use Cases

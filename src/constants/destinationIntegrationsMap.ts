@@ -1,4 +1,5 @@
 import { getGaDestinationIntegrations } from '../features';
+import { getWorkspaceIdsFromEnv, matchesWorkspace } from '../util/workspaceRollout';
 
 // Destinations that have completed GA for the batching framework.
 // Once a destination is added here, it always uses the new path regardless of env var.
@@ -8,25 +9,8 @@ export const destinationIntegrationsMap: Record<string, true> = getGaDestination
 // Values: comma-separated workspace IDs, or 'ALL' for all workspaces
 // Example: POSTHOG_BATCHING_FRAMEWORK_ENABLED_WORKSPACE_IDS="ws-1,ws-2" or "ALL"
 // If not set or empty → disabled for that destination (legacy path)
-export const getEnabledWorkspaceIds = (destType: string): string[] => {
-  const envKey = `${destType.toUpperCase()}_BATCHING_FRAMEWORK_ENABLED_WORKSPACE_IDS`;
-  return (
-    process.env[envKey]
-      ?.split(',')
-      ?.map((s) => s.trim())
-      ?.filter((s) => s) ?? []
-  );
-};
-
-export const matchesWorkspace = (enabledWorkspaceIds: string[], workspaceId: string): boolean => {
-  if (enabledWorkspaceIds.length === 0) {
-    return false;
-  }
-  if (enabledWorkspaceIds.includes('ALL')) {
-    return true;
-  }
-  return enabledWorkspaceIds.includes(workspaceId?.trim());
-};
+export const getEnabledWorkspaceIds = (destType: string): string[] =>
+  getWorkspaceIdsFromEnv(`${destType.toUpperCase()}_BATCHING_FRAMEWORK_ENABLED_WORKSPACE_IDS`);
 
 /**
  * Whether the batching framework owns this destination and workspace — **both** the router

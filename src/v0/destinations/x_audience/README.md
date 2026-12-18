@@ -71,6 +71,7 @@ Implementation in **TypeScript** (v0), `src/v0/destinations/x_audience/`. Adds a
 
 - Sync behaviour `mirror` only (`syncBehaviours`).
 - Field values can be comma-separated lists; each is split and hashed individually.
+- Normalization before hashing is rolled out per workspace with `X_AUDIENCE_NORMALIZATION_ENABLED_WORKSPACE_IDS` (workspace IDs or `ALL`). See [businesslogic.md](docs/businesslogic.md#normalization-rollout-behind-x_audience_normalization_enabled_workspace_ids).
 
 ## General Queries
 

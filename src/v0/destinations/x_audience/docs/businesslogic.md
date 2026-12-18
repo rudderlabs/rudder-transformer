@@ -36,7 +36,26 @@
 | `expires_at`      | `params.expires_at`   | No                       |
 
 - Each identifier is split on `,` and sent as an array.
-- No normalization (trim, lowercase) is applied before hashing. X requires normalized values (lowercase email, E.164 phone, etc.), so warehouse data must already be normalized. NEEDS REVIEW: consider normalizing in code.
+
+### Normalization (rollout behind `X_AUDIENCE_NORMALIZATION_ENABLED_WORKSPACE_IDS`)
+
+Set the env var to comma-separated workspace IDs, or `ALL`. Unset means the legacy path: values are split and hashed as sent, with no trim or lowercase.
+
+For enabled workspaces, `normalization.ts` runs every split value through `processAudienceRecord` (`src/v0/util/audienceUtils.ts`), following [X's user data rules](https://docs.x.com/x-ads-api/audiences):
+
+| Field             | Normalize                           | Valid when   |
+| ----------------- | ----------------------------------- | ------------ |
+| `email`           | trim, lowercase                     | email format |
+| `phone_number`    | trim (X documents no format)        | not empty    |
+| `handle`          | trim, lowercase, drop a leading `@` | not empty    |
+| `device_id`       | trim, case kept (AdID, Android ID)  | not empty    |
+| `twitter_id`      | trim                                | digits only  |
+| `partner_user_id` | trim, never hashed                  | not empty    |
+
+- Empty and invalid values are dropped and counted on `x_audience_invalid_field`.
+- `enableHash` on with a value that already looks like SHA-256, or off with one that doesn't, fails the record (`audience_hashing_inconsistency`).
+- With hashing off, pre-hashed values are sent as received, after the split trim.
+- A record with no valid identifier left fails with `[X AUDIENCE]: No valid identifier after normalization`.
 
 ## Example
 

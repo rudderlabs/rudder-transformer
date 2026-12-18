@@ -8,7 +8,11 @@ import { handleRtTfSingleEventError } from '../../util';
 import { batchEvents, buildResponseWithJSON, getDestinationConfig, getUserDetails } from './utils';
 import type { TransformedEvent, XAudienceEvent, XAudienceOperation } from './types';
 
-const processRecordEvent = ({ message, destination }: XAudienceEvent): XAudienceOperation => {
+const processRecordEvent = ({
+  message,
+  destination,
+  metadata,
+}: XAudienceEvent): XAudienceOperation => {
   const { fields, action, type } = message;
   // The event is not schema-validated, so other types can still reach here
   if ((type as string) !== 'record') {
@@ -21,7 +25,12 @@ const processRecordEvent = ({ message, destination }: XAudienceEvent): XAudience
   if (!config.audienceId) {
     throw new ConfigurationError('[X AUDIENCE]: Audience Id not found');
   }
-  const users = [getUserDetails(fields, config)];
+  const users = [
+    getUserDetails(fields, config, {
+      workspaceId: metadata.workspaceId ?? destination.WorkspaceID,
+      destinationId: destination.ID,
+    }),
+  ];
 
   return {
     operation_type: action !== 'delete' ? 'Update' : 'Delete',

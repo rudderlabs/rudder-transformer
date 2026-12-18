@@ -134,7 +134,7 @@ const scenarios = [
   },
   {
     id: 'x-audience-membership-window',
-    description: 'effective_at and expires_at are accepted, and split users into operations',
+    description: 'users with different windows become separate operations in one request',
     cleanup: removeUsers('a', 'b'),
     steps: [
       {
@@ -163,7 +163,7 @@ const scenarios = [
         name: 'add a valid user next to one with a malformed expires_at',
         expectedOutputs: 1,
         expectedProxyRequests: 1,
-        expectedFailure: {},
+        expectedFailure: { items: [0, 1] },
         seed: (ctx) => [
           record(ctx, 'insert', rawUser('a')(ctx)),
           record(ctx, 'insert', { ...rawUser('b')(ctx), expires_at: 'not-a-timestamp' }),

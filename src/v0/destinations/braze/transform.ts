@@ -66,6 +66,7 @@ import logger from '../../../logger';
 import { handleHttpRequest } from '../../../adapters/network';
 import { getDynamicErrorType } from '../../../adapters/utils/networkUtils';
 import { processBatchedIdentify } from './identityResolutionUtils';
+import { maskApiKey } from './maskApiKey';
 import { HTTP_STATUS_CODES, JSON_MIME_TYPE } from '../../util/constant';
 import { ProcessorTransformationOutput } from '../../../types';
 
@@ -232,7 +233,7 @@ async function processIdentify(params: {
     return;
   }
   const { endpoint } = getIdentifyEndpoint(getEndpointFromConfig(destination));
-  const { processedResponse: brazeIdentifyResp } = await handleHttpRequest(
+  const { processedResponse } = await handleHttpRequest(
     'post',
     endpoint,
     identifyPayload,
@@ -253,6 +254,7 @@ async function processIdentify(params: {
     },
   );
 
+  const brazeIdentifyResp = maskApiKey(processedResponse);
   if (!isHttpStatusSuccess(brazeIdentifyResp.status)) {
     throw new NetworkError(
       `Braze identify failed - ${JSON.stringify(brazeIdentifyResp.response)}`,

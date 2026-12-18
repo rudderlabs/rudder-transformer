@@ -8,6 +8,7 @@ import { getIdentifyEndpoint, IDENTIFY_BRAZE_MAX_REQ_COUNT } from './config';
 import * as stats from '../../../util/stats';
 import * as tags from '../../util/tags';
 import * as logger from '../../../logger';
+import { maskApiKey } from './maskApiKey';
 import type { BrazeIdentifyCall } from './types';
 
 interface BrazePartialError {
@@ -49,26 +50,27 @@ async function processSingleBatch(
     (identifyCall) => identifyCall.identifyPayload.aliases_to_identify,
   );
 
-  const { processedResponse: brazeIdentifyResp }: { processedResponse: BrazeResponse } =
-    await handleHttpRequest(
-      'post',
-      endpoint,
-      { aliases_to_identify: aliasesToIdentify, merge_behavior: 'merge' },
-      {
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-          Authorization: `Bearer ${destination.Config.restApiKey}`,
-        },
+  const { processedResponse }: { processedResponse: BrazeResponse } = await handleHttpRequest(
+    'post',
+    endpoint,
+    { aliases_to_identify: aliasesToIdentify, merge_behavior: 'merge' },
+    {
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: `Bearer ${destination.Config.restApiKey}`,
       },
-      {
-        destType: 'braze',
-        feature: 'transformation',
-        requestMethod: 'POST',
-        module: 'router',
-        endpointPath: '/users/identify',
-      },
-    );
+    },
+    {
+      destType: 'braze',
+      feature: 'transformation',
+      requestMethod: 'POST',
+      module: 'router',
+      endpointPath: '/users/identify',
+    },
+  );
+
+  const brazeIdentifyResp = maskApiKey(processedResponse);
 
   // Handle network/connection errors (already processed by handleHttpRequest)
   if (!isHttpStatusSuccess(brazeIdentifyResp.status)) {

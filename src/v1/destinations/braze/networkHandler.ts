@@ -11,6 +11,7 @@ import type {
   ProxyMetdata,
   ProxyV1Request,
 } from '../../../types';
+import { maskApiKey } from '../../../v0/destinations/braze/maskApiKey';
 import type { BrazeError, BrazeResponseHandlerParams } from '../../../v0/destinations/braze/types';
 
 const DESTINATION = 'braze';
@@ -181,7 +182,8 @@ const countAbortedStates = (states: DeliveryJobState[], labels: MetricLabels): v
 };
 
 const responseHandler = (params: BrazeResponseHandlerParams): DeliveryV1Response => {
-  const { destinationResponse, rudderJobMetadata, destinationRequest } = params;
+  const { rudderJobMetadata, destinationRequest } = params;
+  const destinationResponse = maskApiKey(params.destinationResponse);
   const { response, status } = destinationResponse;
 
   // Guard 1: non-2xx HTTP status — destination rejected the request entirely

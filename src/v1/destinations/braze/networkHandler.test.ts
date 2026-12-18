@@ -537,6 +537,25 @@ describe('Braze v1 networkHandler responseHandler', () => {
   });
 
   describe('upstream 4xx — aborted error type', () => {
+    it('masks the API key that Braze repeats in its 401 message', () => {
+      const destinationResponse = {
+        response: { message: 'Invalid API key: fake-key-123' },
+        status: 401,
+      };
+
+      let thrown: unknown;
+      try {
+        responseHandler({ destinationResponse, rudderJobMetadata: [createMetadata(10)] });
+      } catch (err) {
+        thrown = err;
+      }
+
+      expect(thrown).toMatchObject({
+        status: 401,
+        destinationResponse: { status: 401, response: { message: 'Invalid API key: ******' } },
+      });
+    });
+
     it('throws TransformerProxyError without eagerly building per-job entries and keeps aborted statTag for 401', () => {
       const response = { message: 'Invalid API Key' };
       const destinationResponse = { response, status: 401 };

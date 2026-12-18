@@ -263,6 +263,18 @@ describe('identityResolutionUtils', () => {
         );
       });
 
+      it('masks the API key that Braze repeats in its 401 message', async () => {
+        const masked = JSON.stringify({ message: 'Invalid API key: ******' });
+        mockedHandleHttpRequest.mockResolvedValue(
+          createMockBrazeResponse(401, { message: 'Invalid API key: fake-key-123' }),
+        );
+
+        const result = await processSingleBatch([createMockIdentifyCall()], 'test-dest-id');
+
+        expect(result.error?.message).toBe(`Braze identify failed - ${masked}`);
+        expect(mockedLoggerError).toHaveBeenCalledWith('Braze identity resolution failed', masked);
+      });
+
       it('should handle 5xx server errors', async () => {
         const identifyCall = createMockIdentifyCall();
         const mockResponse = createMockBrazeResponse(500, { message: 'Internal Server Error' });

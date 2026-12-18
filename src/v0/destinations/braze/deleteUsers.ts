@@ -5,6 +5,7 @@ import tags from '../../util/tags';
 import { isHttpStatusSuccess } from '../../util';
 import { executeCommonValidations } from '../../util/regulation-api';
 import { DEL_MAX_BATCH_SIZE } from './config';
+import { maskApiKey } from './maskApiKey';
 import { getUserIdBatches } from '../../util/deleteUserUtils';
 import { JSON_MIME_TYPE } from '../../util/constant';
 import type { BrazeDeleteUserEvent, BrazeDestinationConfig } from './types';
@@ -51,7 +52,7 @@ const userDeletionHandler = async (
         requestMethod: 'POST',
         module: 'deletion',
       });
-      const handledDelResponse = processAxiosResponse(resp);
+      const handledDelResponse = maskApiKey(processAxiosResponse(resp));
       if (!isHttpStatusSuccess(handledDelResponse.status) && handledDelResponse.status !== 404) {
         throw new NetworkError(
           'User deletion request failed',

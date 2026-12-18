@@ -73,12 +73,11 @@ const getFinalResponseList = (
   const responses: RouterTransformationResponse[] = [];
   let currentOperations: XAudienceOperation[] = [];
   let currentMetadata: XAudienceMetadata[] = [];
-  let secret: XAudienceMetadata['secret'];
 
   const flush = () => {
     responses.push(
       getSuccessRespEvents(
-        buildResponseWithJSON(currentOperations, config, { secret }),
+        buildResponseWithJSON(currentOperations, config, currentMetadata[0]),
         currentMetadata,
         destination,
         true,
@@ -87,10 +86,10 @@ const getFinalResponseList = (
   };
 
   operationObjectList.forEach(({ payload, metadataList }) => {
-    secret = metadataList[0].secret;
     if (
-      currentOperations.length >= MAX_OPERATIONS ||
-      jsonSize([...currentOperations, payload]) > MAX_PAYLOAD_SIZE_IN_BYTES
+      currentOperations.length > 0 &&
+      (currentOperations.length >= MAX_OPERATIONS ||
+        jsonSize([...currentOperations, payload]) > MAX_PAYLOAD_SIZE_IN_BYTES)
     ) {
       flush();
       currentOperations = [payload];
@@ -132,7 +131,10 @@ const getOperationObjectList = (
 
     events.forEach(({ message, metadata }) => {
       const { users } = message.params;
-      if (jsonSize([...currentUsers, ...users]) < MAX_PAYLOAD_SIZE_IN_BYTES) {
+      if (
+        currentUsers.length === 0 ||
+        jsonSize([...currentUsers, ...users]) < MAX_PAYLOAD_SIZE_IN_BYTES
+      ) {
         currentUsers.push(...users);
         currentMetadata.push(metadata);
       } else {

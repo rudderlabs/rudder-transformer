@@ -8,6 +8,16 @@ export const destination = {
   ID: 'xpixel-1234',
 };
 
+export const missingAccountIdDestination = {
+  ...destination,
+  Config: { audienceId: destination.Config.audienceId },
+};
+
+export const missingAudienceIdDestination = {
+  ...destination,
+  Config: { accountId: destination.Config.accountId },
+};
+
 export const generateMetadata = (jobId: number, userId?: string): any => {
   return {
     jobId,

@@ -1,4 +1,10 @@
-import { destination, authHeaderConstant, generateMetadata } from '../common';
+import {
+  destination,
+  authHeaderConstant,
+  generateMetadata,
+  missingAccountIdDestination,
+  missingAudienceIdDestination,
+} from '../common';
 
 export const data = [
   {
@@ -205,6 +211,176 @@ export const data = [
                 errorCategory: 'dataValidation',
                 destinationId: 'default-destinationId',
                 errorType: 'instrumentation',
+                destType: 'X_AUDIENCE',
+                module: 'destination',
+                implementation: 'native',
+                workspaceId: 'default-workspaceId',
+                feature: 'router',
+              },
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
+    name: 'x_audience',
+    id: 'router-test-2',
+    description: 'every record fails with a configuration error when the account id is missing',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: {
+          input: [
+            {
+              destination: missingAccountIdDestination,
+              message: {
+                type: 'record',
+                action: 'insert',
+                fields: { email: 'email1@abc.com' },
+                channel: 'sources',
+                context: {},
+                recordId: '1',
+              },
+              metadata: generateMetadata(1),
+            },
+            {
+              destination: missingAccountIdDestination,
+              message: {
+                type: 'record',
+                action: 'insert',
+                fields: { email: 'email2@abc.com' },
+                channel: 'sources',
+                context: {},
+                recordId: '2',
+              },
+              metadata: generateMetadata(2),
+            },
+          ],
+          destType: 'x_audience',
+        },
+        method: 'POST',
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              metadata: [generateMetadata(1)],
+              destination: missingAccountIdDestination,
+              batched: false,
+              statusCode: 400,
+              error: '[X AUDIENCE]: Account Id not found',
+              statTags: {
+                errorCategory: 'dataValidation',
+                destinationId: 'default-destinationId',
+                errorType: 'configuration',
+                destType: 'X_AUDIENCE',
+                module: 'destination',
+                implementation: 'native',
+                workspaceId: 'default-workspaceId',
+                feature: 'router',
+              },
+            },
+            {
+              metadata: [generateMetadata(2)],
+              destination: missingAccountIdDestination,
+              batched: false,
+              statusCode: 400,
+              error: '[X AUDIENCE]: Account Id not found',
+              statTags: {
+                errorCategory: 'dataValidation',
+                destinationId: 'default-destinationId',
+                errorType: 'configuration',
+                destType: 'X_AUDIENCE',
+                module: 'destination',
+                implementation: 'native',
+                workspaceId: 'default-workspaceId',
+                feature: 'router',
+              },
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
+    name: 'x_audience',
+    id: 'router-test-3',
+    description: 'every record fails with a configuration error when the audience id is missing',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: {
+          input: [
+            {
+              destination: missingAudienceIdDestination,
+              message: {
+                type: 'record',
+                action: 'insert',
+                fields: { email: 'email1@abc.com' },
+                channel: 'sources',
+                context: {},
+                recordId: '1',
+              },
+              metadata: generateMetadata(1),
+            },
+            {
+              destination: missingAudienceIdDestination,
+              message: {
+                type: 'record',
+                action: 'insert',
+                fields: { email: 'email2@abc.com' },
+                channel: 'sources',
+                context: {},
+                recordId: '2',
+              },
+              metadata: generateMetadata(2),
+            },
+          ],
+          destType: 'x_audience',
+        },
+        method: 'POST',
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              metadata: [generateMetadata(1)],
+              destination: missingAudienceIdDestination,
+              batched: false,
+              statusCode: 400,
+              error: '[X AUDIENCE]: Audience Id not found',
+              statTags: {
+                errorCategory: 'dataValidation',
+                destinationId: 'default-destinationId',
+                errorType: 'configuration',
+                destType: 'X_AUDIENCE',
+                module: 'destination',
+                implementation: 'native',
+                workspaceId: 'default-workspaceId',
+                feature: 'router',
+              },
+            },
+            {
+              metadata: [generateMetadata(2)],
+              destination: missingAudienceIdDestination,
+              batched: false,
+              statusCode: 400,
+              error: '[X AUDIENCE]: Audience Id not found',
+              statTags: {
+                errorCategory: 'dataValidation',
+                destinationId: 'default-destinationId',
+                errorType: 'configuration',
                 destType: 'X_AUDIENCE',
                 module: 'destination',
                 implementation: 'native',

@@ -1,4 +1,5 @@
 import {
+  ConfigurationError,
   InstrumentationError,
   removeUndefinedAndNullAndEmptyValues,
 } from '@rudderstack/integrations-lib';
@@ -13,7 +14,14 @@ const processRecordEvent = ({ message, destination }: XAudienceEvent): XAudience
   if ((type as string) !== 'record') {
     throw new InstrumentationError(`[X AUDIENCE]: ${type} is not supported`);
   }
-  const users = [getUserDetails(fields, getDestinationConfig(destination))];
+  const config = getDestinationConfig(destination);
+  if (!config.accountId) {
+    throw new ConfigurationError('[X AUDIENCE]: Account Id not found');
+  }
+  if (!config.audienceId) {
+    throw new ConfigurationError('[X AUDIENCE]: Audience Id not found');
+  }
+  const users = [getUserDetails(fields, config)];
 
   return {
     operation_type: action !== 'delete' ? 'Update' : 'Delete',

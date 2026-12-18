@@ -40,7 +40,7 @@ Implementation in **TypeScript** (v0), `src/v0/destinations/x_audience/`. Adds a
 ### Validations
 
 - `type` must be `record`.
-- `accountId` and `audienceId` are not checked (see [businesslogic.md](docs/businesslogic.md#known-issues)), so missing values only fail at `JSON.parse` or at X.
+- `accountId` and `audienceId` must be set. Otherwise each event fails with a `ConfigurationError`.
 
 ### Batching Support
 

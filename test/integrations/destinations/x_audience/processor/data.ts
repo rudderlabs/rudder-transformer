@@ -1,4 +1,10 @@
-import { destination, authHeaderConstant, generateMetadata } from '../common';
+import {
+  destination,
+  authHeaderConstant,
+  generateMetadata,
+  missingAccountIdDestination,
+  missingAudienceIdDestination,
+} from '../common';
 
 const fields = {
   email: 'abc@xyz.com,a+1@xyz.com',
@@ -361,6 +367,100 @@ export const data = [
               errorCategory: 'platform',
               destinationId: 'default-destinationId',
               errorType: 'oAuthSecret',
+              destType: 'X_AUDIENCE',
+              module: 'destination',
+              implementation: 'native',
+              workspaceId: 'default-workspaceId',
+              feature: 'processor',
+            },
+          },
+        ],
+      },
+    },
+  },
+  {
+    name: 'x_audience',
+    description: 'Destination config has no account id',
+    successCriteria: 'It should fail with a configuration error',
+    feature: 'processor',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: [
+          {
+            destination: missingAccountIdDestination,
+            message: {
+              type: 'record',
+              action: 'insert',
+              fields,
+              context: {},
+              recordId: '1',
+            },
+            metadata: generateMetadata(1),
+          },
+        ],
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: [
+          {
+            metadata: generateMetadata(1),
+            statusCode: 400,
+            error: '[X AUDIENCE]: Account Id not found',
+            statTags: {
+              errorCategory: 'dataValidation',
+              destinationId: 'default-destinationId',
+              errorType: 'configuration',
+              destType: 'X_AUDIENCE',
+              module: 'destination',
+              implementation: 'native',
+              workspaceId: 'default-workspaceId',
+              feature: 'processor',
+            },
+          },
+        ],
+      },
+    },
+  },
+  {
+    name: 'x_audience',
+    description: 'Destination config has no audience id',
+    successCriteria: 'It should fail with a configuration error',
+    feature: 'processor',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: [
+          {
+            destination: missingAudienceIdDestination,
+            message: {
+              type: 'record',
+              action: 'insert',
+              fields,
+              context: {},
+              recordId: '1',
+            },
+            metadata: generateMetadata(1),
+          },
+        ],
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: [
+          {
+            metadata: generateMetadata(1),
+            statusCode: 400,
+            error: '[X AUDIENCE]: Audience Id not found',
+            statTags: {
+              errorCategory: 'dataValidation',
+              destinationId: 'default-destinationId',
+              errorType: 'configuration',
               destType: 'X_AUDIENCE',
               module: 'destination',
               implementation: 'native',

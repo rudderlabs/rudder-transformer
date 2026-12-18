@@ -65,7 +65,6 @@ Request body (hashing on):
 
 ## Known Issues
 
-- **`accountId` and `audienceId` are not validated.** Missing IDs are not reported as `ConfigurationError`.
 - Uses host `ads-api.twitter.com`; X docs now use `ads-api.x.com`.
 
 ## Use Cases

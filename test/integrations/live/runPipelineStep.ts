@@ -39,6 +39,8 @@ const isDelivered = (status: number): boolean =>
 // those would send a write production never sends (router/worker.go).
 const isDeliverableOutput = (status: number): boolean => status === HttpStatusCode.Ok;
 
+const FILTER_CODE_HEADERS = { 'X-Feature-Filter-Code': '?1' };
+
 const sleep = (ms: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, ms);
@@ -173,7 +175,12 @@ const attemptDelivery = async ({
     destinationOverride: step.destinationOverride,
   });
 
-  const routerResponse = await http.post('/routerTransform', routerBody);
+  const routerResponse = await http.post(
+    '/routerTransform',
+    routerBody,
+    undefined,
+    step.acceptsFilterCodes ? FILTER_CODE_HEADERS : undefined,
+  );
   expect(routerResponse.status).toEqual(HttpStatusCode.Ok);
 
   const routerOutputs = parseRouterOutputs(routerResponse.body);
@@ -316,6 +323,10 @@ const attemptDelivery = async ({
 
   const unaccounted = events.filter((e) => !verdictByJobId.has(e.jobId)).map((e) => e.jobId);
   expect({ unaccountedJobIds: unaccounted }).toEqual({ unaccountedJobIds: [] });
+
+  if (step.expectedStatuses) {
+    expect(events.map((e) => verdictByJobId.get(e.jobId))).toEqual(step.expectedStatuses);
+  }
 
   // The other half of the attribution claim: a job the step expected to fail must actually have
   // failed. Without this, a delivery spec that blamed every item — or none — would still satisfy

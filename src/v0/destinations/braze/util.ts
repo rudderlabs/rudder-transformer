@@ -1279,7 +1279,10 @@ const processBatchWithDeliveryMapping = (
       failureResponses.push(transformedEvent);
       return;
     }
-    if (transformedEvent.statusCode === HTTP_STATUS_CODES.FILTER_EVENTS) {
+    if (
+      transformedEvent.statusCode === HTTP_STATUS_CODES.FILTER_EVENTS ||
+      transformedEvent.statusCode === HTTP_STATUS_CODES.SUPPRESS_EVENTS
+    ) {
       filteredResponses.push(transformedEvent);
       return;
     }

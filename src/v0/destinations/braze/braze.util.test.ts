@@ -36,7 +36,7 @@ import {
   RudderBrazeMessage,
 } from './types';
 import { ProcessorTransformationOutput } from '../../../types/destinationTransformation';
-import { process as processBrazeEvent } from './transform';
+import { process as processBrazeEvent, processRouterDest } from './transform';
 
 // Mock the handleHttpRequest function
 jest.mock('../../../adapters/network');
@@ -1237,6 +1237,19 @@ describe('processBatchWithDeliveryMapping', () => {
       expect(Array.isArray((out as any).batchedRequest)).toBe(false);
       expect((out as any).batched).toBe(true);
     }
+  });
+
+  test.each([298, 299])('returns a %i event as is alongside batched events', (statusCode) => {
+    const handled: BrazeTransformedEvent = {
+      destination,
+      statusCode,
+      error: 'nothing to send',
+      metadata: [{ jobId: 2, workspaceId: 'workspace-non-mau' }],
+    };
+    const result = processBatchWithDeliveryMapping([buildTrackEvent(1), handled]);
+    expect(result).toHaveLength(2);
+    expect(result[0].statusCode).toBe(200);
+    expect(result[1]).toEqual(handled);
   });
 
   test('V1 chunks track outputs by per-type caps (75); every job has a destInfo positional map', () => {
@@ -2739,6 +2752,97 @@ const jobIdsOf = (out: BrazeBatchResponse): number[] =>
   (out.metadata ?? [])
     .map((meta) => meta.jobId)
     .filter((jobId): jobId is number => jobId !== undefined);
+
+describe('identify without traits', () => {
+  const destination = brazeDestFor();
+  const acceptsNewCodes = { features: { 'filter-code': true } };
+  const noAttributes = 'No attributes found to update the user profile';
+  const mergeOnly = 'Identity merge requested, no attributes found to update the user profile';
+
+  const buildInput = (jobId: number, fields: Record<string, unknown>): BrazeRouterRequest =>
+    ({
+      destination,
+      metadata: { jobId, workspaceId: 'workspace-non-mau' },
+      message: { type: 'identify', ...fields },
+    }) as unknown as BrazeRouterRequest;
+
+  const identifyCalls = () =>
+    mockedHandleHttpRequest.mock.calls.filter(([, url]) => String(url).endsWith('/users/identify'));
+
+  beforeEach(() => {
+    mockedHandleHttpRequest.mockReset();
+    mockedHandleHttpRequest.mockResolvedValue({
+      processedResponse: { status: 201, response: { aliases_processed: 1, message: 'success' } },
+    } as any);
+  });
+
+  const cases = [
+    {
+      name: 'userId and anonymousId',
+      fields: { userId: 'u1', anonymousId: 'a1' },
+      reqMetadata: acceptsNewCodes,
+      expected: { statusCode: 299, error: mergeOnly, merges: 1 },
+    },
+    {
+      name: 'userId and custom alias',
+      fields: {
+        userId: 'u1',
+        integrations: { BRAZE: { alias: { alias_name: 'a1', alias_label: 'l1' } } },
+      },
+      reqMetadata: acceptsNewCodes,
+      expected: { statusCode: 299, error: mergeOnly, merges: 1 },
+    },
+    {
+      name: 'userId only',
+      fields: { userId: 'u1' },
+      reqMetadata: acceptsNewCodes,
+      expected: { statusCode: 298, error: noAttributes, merges: 0 },
+    },
+    {
+      name: 'anonymousId only',
+      fields: { anonymousId: 'a1' },
+      reqMetadata: acceptsNewCodes,
+      expected: { statusCode: 298, error: noAttributes, merges: 0 },
+    },
+    {
+      name: 'server that does not accept the new status codes',
+      fields: { userId: 'u1', anonymousId: 'a1' },
+      reqMetadata: {},
+      expected: { statusCode: 400, error: noAttributes, merges: 1 },
+    },
+  ];
+
+  test.each(cases)(
+    'returns $expected.statusCode for $name',
+    async ({ fields, reqMetadata, expected }) => {
+      const result = await processRouterDest([buildInput(1, fields)], reqMetadata);
+      expect(result).toHaveLength(1);
+      expect(result[0]).toMatchObject({
+        statusCode: expected.statusCode,
+        error: expected.error,
+        metadata: [{ jobId: 1 }],
+      });
+      expect(result[0]).not.toHaveProperty('batchedRequest');
+      expect(identifyCalls()).toHaveLength(expected.merges);
+    },
+  );
+
+  test('returns each job once for a batch mixing delivered, merge-only and filtered events', async () => {
+    const result = await processRouterDest(
+      [
+        buildInput(1, { userId: 'u1', anonymousId: 'a1', traits: { plan: 'pro' } }),
+        buildInput(2, { userId: 'u2', anonymousId: 'a2' }),
+        buildInput(3, { userId: 'u3' }),
+      ],
+      acceptsNewCodes,
+    );
+    const statuses = result.flatMap((out) =>
+      (out.metadata ?? []).map((meta) => [meta.jobId, out.statusCode]),
+    );
+    expect(statuses).toHaveLength(3);
+    expect(Object.fromEntries(statuses)).toEqual({ 1: 200, 2: 299, 3: 298 });
+  });
+});
 
 describe('router in/out job accounting', () => {
   const destination = brazeDestFor();

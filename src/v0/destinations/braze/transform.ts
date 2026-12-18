@@ -66,7 +66,7 @@ import logger from '../../../logger';
 import { handleHttpRequest } from '../../../adapters/network';
 import { getDynamicErrorType } from '../../../adapters/utils/networkUtils';
 import { processBatchedIdentify } from './identityResolutionUtils';
-import { JSON_MIME_TYPE } from '../../util/constant';
+import { HTTP_STATUS_CODES, JSON_MIME_TYPE } from '../../util/constant';
 import { ProcessorTransformationOutput } from '../../../types';
 
 function buildResponse(
@@ -273,6 +273,7 @@ function processTrackWithUserAttributes(
   mappingJson: Record<string, Record<string, unknown>>,
   processParams: BrazeProcessParams,
   reqMetadata: Record<string, unknown>,
+  isMergeRequested: boolean,
 ) {
   let payload = getUserAttributesObject(message, mappingJson, destination);
   if (payload && Object.keys(payload).length > 0) {
@@ -303,6 +304,17 @@ function processTrackWithUserAttributes(
       requestJson,
       getTrackEndPoint(getEndpointFromConfig(destination)),
     );
+  }
+
+  // No attributes to send: 299 if the merge was already requested, 298 if there was nothing to do.
+  if (isNewStatusCodesAccepted(reqMetadata)) {
+    if (isMergeRequested) {
+      throw new FilteredEventsError(
+        'Identity merge requested, no attributes found to update the user profile',
+        HTTP_STATUS_CODES.SUPPRESS_EVENTS,
+      );
+    }
+    throw new FilteredEventsError('No attributes found to update the user profile');
   }
   throw new InstrumentationError('No attributes found to update the user profile');
 }
@@ -580,7 +592,8 @@ async function process(
 
       const brazeExternalID =
         getDestinationExternalID(message, 'brazeExternalId') || message.userId;
-      if ((message.anonymousId || isAliasPresent) && brazeExternalID) {
+      const isMergeRequested = Boolean((message.anonymousId || isAliasPresent) && brazeExternalID);
+      if (isMergeRequested) {
         await processIdentify({
           message,
           destination,
@@ -595,6 +608,7 @@ async function process(
         mappingConfig[category.name],
         processParams,
         reqMetadata,
+        isMergeRequested,
       );
       break;
     }

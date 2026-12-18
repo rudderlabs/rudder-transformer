@@ -48,6 +48,15 @@ This document outlines the business logic and mappings used in the Braze destina
      }
    }
    ```
+5. If the event has no attributes to send, nothing goes to `/users/track`, and the status depends on the merge:
+
+   | Case                                                            | Status | Meaning                                         |
+   | --------------------------------------------------------------- | ------ | ----------------------------------------------- |
+   | Merge requested (`userId` with `anonymousId` or a custom alias) | 299    | Succeeded: the merge was the only thing to send |
+   | No merge                                                        | 298    | Filtered: nothing to send                       |
+   | Server does not accept 298/299                                  | 400    | Failed                                          |
+
+   A failed merge is only logged and counted. It does not change the status.
 
 **Transformations**:
 

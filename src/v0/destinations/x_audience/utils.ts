@@ -10,6 +10,7 @@ import { JSON_MIME_TYPE } from '../../util/constant';
 import { getAuthHeaderForRequest, getOAuthFields } from '../twitter_ads/util';
 import type { ProcessorTransformationOutput, RouterTransformationResponse } from '../../../types';
 import { MAX_PAYLOAD_SIZE_IN_BYTES, BASE_URL, MAX_OPERATIONS } from './config';
+import { getNormalizedUserDetails, isNormalizationEnabled } from './normalization';
 import type {
   OperationObject,
   TransformedEvent,
@@ -159,7 +160,12 @@ export const batchEvents = (
 export const getUserDetails = (
   fields: XAudienceFields,
   { enableHash }: XAudienceDestinationConfig,
+  { workspaceId, destinationId }: { workspaceId: string; destinationId: string },
 ): XAudienceUser => {
+  if (isNormalizationEnabled(workspaceId)) {
+    return getNormalizedUserDetails(fields, enableHash, { workspaceId, destinationId });
+  }
+
   const user: XAudienceUser = {};
   HASH_FIELDS.forEach((field) => {
     if (fields[field]) {

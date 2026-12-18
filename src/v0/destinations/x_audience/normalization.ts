@@ -12,6 +12,9 @@ import type { XAudienceFields, XAudienceUser } from './types';
 const DESTINATION_TYPE = 'x_audience';
 const NORMALIZATION_ROLLOUT_ENV = 'X_AUDIENCE_NORMALIZATION_ENABLED_WORKSPACE_IDS';
 
+// iOS reports IDFAs as capitalised UUIDs
+const UPPERCASE_UUID_REGEX = /^[\dA-F]{8}(?:-[\dA-F]{4}){3}-[\dA-F]{12}$/;
+
 const isNotEmpty = (v: string) => v.length > 0;
 
 // https://docs.x.com/x-ads-api/audiences (Custom Audiences User Data)
@@ -21,7 +24,7 @@ const X_FIELD_CONFIG = toAudienceFieldConfig({
     normalize: (v) => v.trim().toLowerCase(),
     validate: (v) => validator.isEmail(v),
   },
-  // X documents no phone format, so only trim.
+  // X's audience docs give no phone format, so only trim.
   phone_number: {
     hashingType: HashingType.SHA256,
     normalize: (v) => v.trim(),
@@ -32,16 +35,19 @@ const X_FIELD_CONFIG = toAudienceFieldConfig({
     normalize: (v) => v.trim().toLowerCase().replace(/^@/, ''),
     validate: isNotEmpty,
   },
-  // AdID and Android ID must keep their original case.
+  // X wants IDFAs lowercased, and AdIDs and Android IDs in their original case.
   device_id: {
     hashingType: HashingType.SHA256,
-    normalize: (v) => v.trim(),
+    normalize: (v) => {
+      const trimmed = v.trim();
+      return UPPERCASE_UUID_REGEX.test(trimmed) ? trimmed.toLowerCase() : trimmed;
+    },
     validate: isNotEmpty,
   },
   twitter_id: {
     hashingType: HashingType.SHA256,
     normalize: (v) => v.trim(),
-    validate: (v) => /^\d+$/.test(v),
+    validate: isNotEmpty,
   },
   partner_user_id: {
     hashingType: HashingType.NONE,

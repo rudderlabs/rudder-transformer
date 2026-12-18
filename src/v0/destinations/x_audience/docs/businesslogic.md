@@ -43,14 +43,14 @@ Set the env var to comma-separated workspace IDs, or `ALL`. Unset means the lega
 
 For enabled workspaces, `normalization.ts` runs every split value through `processAudienceRecord` (`src/v0/util/audienceUtils.ts`), following [X's user data rules](https://docs.x.com/x-ads-api/audiences):
 
-| Field             | Normalize                           | Valid when   |
-| ----------------- | ----------------------------------- | ------------ |
-| `email`           | trim, lowercase                     | email format |
-| `phone_number`    | trim (X documents no format)        | not empty    |
-| `handle`          | trim, lowercase, drop a leading `@` | not empty    |
-| `device_id`       | trim, case kept (AdID, Android ID)  | not empty    |
-| `twitter_id`      | trim                                | digits only  |
-| `partner_user_id` | trim, never hashed                  | not empty    |
+| Field             | Normalize                                                     | Valid when   |
+| ----------------- | ------------------------------------------------------------- | ------------ |
+| `email`           | trim, lowercase                                               | email format |
+| `phone_number`    | trim (no format in X audience docs)                           | not empty    |
+| `handle`          | trim, lowercase, drop a leading `@`                           | not empty    |
+| `device_id`       | trim, lowercase all-capital UUIDs (IDFA), keep case otherwise | not empty    |
+| `twitter_id`      | trim                                                          | not empty    |
+| `partner_user_id` | trim, never hashed                                            | not empty    |
 
 - Empty and invalid values are dropped and counted on `x_audience_invalid_field`.
 - `enableHash` on with a value that already looks like SHA-256, or off with one that doesn't, fails the record (`audience_hashing_inconsistency`).

@@ -275,6 +275,12 @@ function processTrackWithUserAttributes(
   reqMetadata: Record<string, unknown>,
   isMergeRequested: boolean,
 ) {
+  const acceptsNewStatusCodes = isNewStatusCodesAccepted(reqMetadata);
+  // Nothing to send to /users/track: 299 if the merge was already requested, 298 if there was nothing to do.
+  const nothingToSendStatus = isMergeRequested
+    ? HTTP_STATUS_CODES.SUPPRESS_EVENTS
+    : HTTP_STATUS_CODES.FILTER_EVENTS;
+
   let payload = getUserAttributesObject(message, mappingJson, destination);
   if (payload && Object.keys(payload).length > 0) {
     payload = setExternalIdOrAliasObject(payload, message);
@@ -288,9 +294,10 @@ function processTrackWithUserAttributes(
       );
       if (dedupedAttributePayload) {
         requestJson.attributes = [dedupedAttributePayload];
-      } else if (isNewStatusCodesAccepted(reqMetadata)) {
+      } else if (acceptsNewStatusCodes) {
         throw new FilteredEventsError(
           '[Braze Deduplication]: Duplicate user detected, the user is dropped',
+          nothingToSendStatus,
         );
       } else {
         throw new InstrumentationError(
@@ -306,15 +313,13 @@ function processTrackWithUserAttributes(
     );
   }
 
-  // No attributes to send: 299 if the merge was already requested, 298 if there was nothing to do.
-  if (isNewStatusCodesAccepted(reqMetadata)) {
-    if (isMergeRequested) {
-      throw new FilteredEventsError(
-        'Identity merge requested, no attributes found to update the user profile',
-        HTTP_STATUS_CODES.SUPPRESS_EVENTS,
-      );
-    }
-    throw new FilteredEventsError('No attributes found to update the user profile');
+  if (acceptsNewStatusCodes) {
+    throw new FilteredEventsError(
+      isMergeRequested
+        ? 'Identity merge requested, no attributes found to update the user profile'
+        : 'No attributes found to update the user profile',
+      nothingToSendStatus,
+    );
   }
   throw new InstrumentationError('No attributes found to update the user profile');
 }

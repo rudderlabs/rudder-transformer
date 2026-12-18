@@ -2827,6 +2827,35 @@ describe('identify without traits', () => {
     },
   );
 
+  test.each([
+    { name: 'merge requested', fields: { anonymousId: 'a1' }, statusCode: 299, merges: 1 },
+    { name: 'no merge', fields: {}, statusCode: 298, merges: 0 },
+  ])(
+    'returns $statusCode when dedup removes all attributes: $name',
+    async ({ fields, statusCode, merges }) => {
+      mockedHandleHttpRequest.mockImplementation(async (_method, url) => ({
+        httpResponse: Promise.resolve({ success: true }),
+        processedResponse: {
+          status: 201,
+          response: String(url).endsWith('/users/export/ids')
+            ? { users: [{ external_id: 'u1', custom_attributes: { plan: 'pro' } }] }
+            : { aliases_processed: 1, message: 'success' },
+        },
+      }));
+      const input = {
+        ...buildInput(1, { userId: 'u1', traits: { plan: 'pro' }, ...fields }),
+        destination: brazeDestFor({ supportDedup: true }),
+      };
+      const result = await processRouterDest([input], acceptsNewCodes);
+      expect(result).toHaveLength(1);
+      expect(result[0]).toMatchObject({
+        statusCode,
+        error: '[Braze Deduplication]: Duplicate user detected, the user is dropped',
+      });
+      expect(identifyCalls()).toHaveLength(merges);
+    },
+  );
+
   test('returns each job once for a batch mixing delivered, merge-only and filtered events', async () => {
     const result = await processRouterDest(
       [

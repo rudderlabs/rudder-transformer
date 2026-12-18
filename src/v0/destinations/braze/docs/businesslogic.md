@@ -48,7 +48,7 @@ This document outlines the business logic and mappings used in the Braze destina
      }
    }
    ```
-5. If the event has no attributes to send, nothing goes to `/users/track`, and the status depends on the merge:
+5. If the event has no attributes to send, or deduplication removes them all, nothing goes to `/users/track`, and the status depends on the merge:
 
    | Case                                                            | Status | Meaning                                         |
    | --------------------------------------------------------------- | ------ | ----------------------------------------------- |

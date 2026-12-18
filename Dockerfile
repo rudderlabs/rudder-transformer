@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.4
-FROM node:26.15.0-alpine3.24@sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392 AS base
+FROM node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f AS base
 ENV HUSKY 0
 
 RUN apk update
@@ -53,7 +53,7 @@ RUN npm ci --ignore-scripts --omit=dev --no-audit --cache .npm && \
 npm run prepare && \
 npm run clean:node
 
-FROM node:26.15.0-alpine3.24@sha256:5ad993aa6dbdfde1ee44f2e9d3cfba127e9985815965d4269b7ade77b54a8392 AS production
+FROM node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f AS production
 ENV HUSKY=0
 
 # Keep runtime free of build tools and bundled package managers; CMD launches node directly under tini.

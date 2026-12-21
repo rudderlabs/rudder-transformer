@@ -208,7 +208,14 @@ const enrichMessage = async (message, event, shopifyTopic, metricMetadata, redis
   }
 
   if (message.type !== EventType.IDENTIFY) {
-    await enrichNonIdentifyMessage(message, event, shopifyTopic, metricMetadata, redisData, sourceId);
+    await enrichNonIdentifyMessage(
+      message,
+      event,
+      shopifyTopic,
+      metricMetadata,
+      redisData,
+      sourceId,
+    );
   }
 
   // Set common properties for all messages

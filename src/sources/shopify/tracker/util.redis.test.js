@@ -147,12 +147,7 @@ describe('Shopify Utils Test', () => {
         anonymousId: 'b9b6607d-6974-594f-8e99-ac3de71c4d89',
         sessionId: undefined,
       };
-      const output = await getAnonymousIdAndSessionId(
-        input,
-        metricMetadata,
-        null,
-        sourceId,
-      );
+      const output = await getAnonymousIdAndSessionId(input, metricMetadata, null, sourceId);
       expect(output).toEqual(expectedOutput);
     });
 
@@ -168,12 +163,7 @@ describe('Shopify Utils Test', () => {
         anonymousId: 'b9b6607d-6974-594f-8e99-ac3de71c4d89',
         sessionId: undefined,
       };
-      const output = await getAnonymousIdAndSessionId(
-        input,
-        metricMetadata,
-        null,
-        sourceId,
-      );
+      const output = await getAnonymousIdAndSessionId(input, metricMetadata, null, sourceId);
 
       expect(output).toEqual(expectedOutput);
     });
@@ -184,12 +174,7 @@ describe('Shopify Utils Test', () => {
         properties: {},
       };
 
-      const output = await getAnonymousIdAndSessionId(
-        input,
-        metricMetadata,
-        null,
-        sourceId,
-      );
+      const output = await getAnonymousIdAndSessionId(input, metricMetadata, null, sourceId);
       expect(output).toEqual(output); // since it will be random
     });
 
@@ -201,12 +186,7 @@ describe('Shopify Utils Test', () => {
         },
       };
       const expectedOutput = { anonymousId: undefined, sessionId: undefined };
-      const output = await getAnonymousIdAndSessionId(
-        input,
-        metricMetadata,
-        null,
-        sourceId,
-      );
+      const output = await getAnonymousIdAndSessionId(input, metricMetadata, null, sourceId);
       expect(output).toEqual(expectedOutput);
     });
 
@@ -232,12 +212,7 @@ describe('Shopify Utils Test', () => {
         },
       };
       const expectedOutput = { anonymousId: 'RUDDER_ANONYMOUSID', sessionId: 'RUDDER_SESSIONID' };
-      const output = await getAnonymousIdAndSessionId(
-        input,
-        metricMetadata,
-        null,
-        sourceId,
-      );
+      const output = await getAnonymousIdAndSessionId(input, metricMetadata, null, sourceId);
       expect(output).toEqual(expectedOutput);
     });
   });
@@ -258,12 +233,7 @@ describe('Shopify Utils Test', () => {
         anonymousId: 'bcaf0473-fb11-562f-80a1-c83a35f053bc',
         sessionId: undefined,
       }; // cartToken hashed
-      const output = await getAnonymousIdAndSessionId(
-        input,
-        metricMetadata,
-        null,
-        sourceId,
-      );
+      const output = await getAnonymousIdAndSessionId(input, metricMetadata, null, sourceId);
       expect(output).toEqual(expectedOutput);
     });
 
@@ -282,12 +252,7 @@ describe('Shopify Utils Test', () => {
       };
       const expectedOutput = { anonymousId: 'anon_shopify_test2', sessionId: 'session_id_2' }; // fetched succesfully from redis
 
-      const output = await getAnonymousIdAndSessionId(
-        input,
-        metricMetadata,
-        null,
-        sourceId,
-      );
+      const output = await getAnonymousIdAndSessionId(input, metricMetadata, null, sourceId);
       expect(output).toEqual(expectedOutput);
     });
 
@@ -302,12 +267,7 @@ describe('Shopify Utils Test', () => {
         anonymousId: 'anon_shopify_test_only_anon_id',
         sessionId: undefined,
       };
-      const output = await getAnonymousIdAndSessionId(
-        input,
-        metricMetadata,
-        null,
-        sourceId,
-      );
+      const output = await getAnonymousIdAndSessionId(input, metricMetadata, null, sourceId);
       expect(output).toEqual(expectedOutput);
     });
 
@@ -324,12 +284,7 @@ describe('Shopify Utils Test', () => {
         sessionId: undefined,
       };
 
-      const output = await getAnonymousIdAndSessionId(
-        input,
-        metricMetadata,
-        null,
-        sourceId,
-      );
+      const output = await getAnonymousIdAndSessionId(input, metricMetadata, null, sourceId);
       expect(output).toEqual(expectedOutput);
     });
 
@@ -342,12 +297,7 @@ describe('Shopify Utils Test', () => {
       };
       const expectedOutput = { anonymousId: undefined, sessionId: undefined };
 
-      const output = await getAnonymousIdAndSessionId(
-        input,
-        metricMetadata,
-        null,
-        sourceId,
-      );
+      const output = await getAnonymousIdAndSessionId(input, metricMetadata, null, sourceId);
       expect(output).toEqual(expectedOutput);
     });
 
@@ -360,12 +310,7 @@ describe('Shopify Utils Test', () => {
       };
       const expectedOutput = 'RANDOM_ANONYMOUS_ID'; // fetched succesfully from redis
 
-      const output = await getAnonymousIdAndSessionId(
-        input,
-        metricMetadata,
-        null,
-        sourceId,
-      );
+      const output = await getAnonymousIdAndSessionId(input, metricMetadata, null, sourceId);
       expect('RANDOM_ANONYMOUS_ID').toEqual(expectedOutput);
     });
 
@@ -386,12 +331,7 @@ describe('Shopify Utils Test', () => {
         },
       };
       const expectedOutput = { anonymousId: 'RUDDER_ANON_ID', sessionId: null }; // fetched succesfully from redis
-      const output = await getAnonymousIdAndSessionId(
-        input,
-        metricMetadata,
-        null,
-        sourceId,
-      );
+      const output = await getAnonymousIdAndSessionId(input, metricMetadata, null, sourceId);
 
       expect(output).toEqual(expectedOutput);
     });

@@ -53,19 +53,25 @@ describe('Shopify source dispatch', () => {
     );
   });
 
-  it.each(identifierCases)('isolates $name writes between sources', async ({ event, value, ttl }) => {
-    await process(makePayload(event, { ID: 'first-source' }));
-    await process(makePayload(event, { ID: 'second-source' }));
-    expect(RedisDB.setVal.mock.calls).toEqual([
-      ['first-source:pixel:shared-cart', value, ...(ttl ? [ttl] : [])],
-      ['second-source:pixel:shared-cart', value, ...(ttl ? [ttl] : [])],
-    ]);
-  });
+  it.each(identifierCases)(
+    'isolates $name writes between sources',
+    async ({ event, value, ttl }) => {
+      await process(makePayload(event, { ID: 'first-source' }));
+      await process(makePayload(event, { ID: 'second-source' }));
+      expect(RedisDB.setVal.mock.calls).toEqual([
+        ['first-source:pixel:shared-cart', value, ...(ttl ? [ttl] : [])],
+        ['second-source:pixel:shared-cart', value, ...(ttl ? [ttl] : [])],
+      ]);
+    },
+  );
 
-  it.each(identifierCases)('does not write $name without a top-level source ID', async ({ event }) => {
-    await process(makePayload({ ...event, source: { ID: 'body-source' } }));
-    expect(RedisDB.setVal).not.toHaveBeenCalled();
-  });
+  it.each(identifierCases)(
+    'does not write $name without a top-level source ID',
+    async ({ event }) => {
+      await process(makePayload({ ...event, source: { ID: 'body-source' } }));
+      expect(RedisDB.setVal).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([
     {
@@ -88,7 +94,9 @@ describe('Shopify source dispatch', () => {
     },
   ])('reads $name using the top-level source ID', async ({ event, key }) => {
     RedisDB.getVal.mockResolvedValue(null);
-    await process(makePayload({ ...event, source: { ID: 'body-source' } }, { ID: 'top-level-source' }));
+    await process(
+      makePayload({ ...event, source: { ID: 'body-source' } }, { ID: 'top-level-source' }),
+    );
     expect(RedisDB.getVal).toHaveBeenCalledWith(`top-level-source:pixel:${key}`);
     expect(RedisDB.getVal).not.toHaveBeenCalledWith(`body-source:pixel:${key}`);
   });
@@ -96,7 +104,12 @@ describe('Shopify source dispatch', () => {
   it.each([
     {
       name: 'pixel page',
-      event: { pixelEventLabel: 'page_viewed', name: 'page_viewed', clientId: 'shared-client', context: {} },
+      event: {
+        pixelEventLabel: 'page_viewed',
+        name: 'page_viewed',
+        clientId: 'shared-client',
+        context: {},
+      },
       type: 'page',
     },
     {

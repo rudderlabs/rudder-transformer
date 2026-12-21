@@ -346,12 +346,7 @@ describe('Redis cart token tests', () => {
       DNS: 'dns-namespace',
     }));
     RedisDB.getVal = jest.spyOn(RedisDB, 'getVal').mockResolvedValue(mockRedisData);
-    await setAnonymousId(
-      message,
-      { ...event, cart_token: cartToken },
-      metricMetadata,
-      sourceId,
-    );
+    await setAnonymousId(message, { ...event, cart_token: cartToken }, metricMetadata, sourceId);
     expect(message.anonymousId).toBe(expectedAnonymousId);
     expect(RedisDB.getVal).toHaveBeenCalledWith(`${sourceId}:pixel:${cartToken}`);
   });
@@ -383,7 +378,12 @@ describe('Redis cart token tests', () => {
     const firstMessage = {};
     const secondMessage = {};
     await setAnonymousId(firstMessage, { cart_token: 'shared-cart' }, {}, sourceId);
-    await setAnonymousId(secondMessage, { cart_token: 'shared-cart' }, {}, 'shopify-webhook-source-2');
+    await setAnonymousId(
+      secondMessage,
+      { cart_token: 'shared-cart' },
+      {},
+      'shopify-webhook-source-2',
+    );
 
     expect(firstMessage.anonymousId).toBe('first-anon');
     expect(secondMessage.anonymousId).toBe('second-anon');

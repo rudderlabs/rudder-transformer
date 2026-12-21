@@ -242,14 +242,18 @@ describe('Shopify tracker transformer', () => {
         created_at: '2024-03-20T10:00:00Z',
         updated_at: '2024-03-20T10:00:01Z',
       };
-      await expect(handleCartsUpdate(event, metricMetadata, sourceId)).rejects.toThrow(lineItemsError);
+      await expect(handleCartsUpdate(event, metricMetadata, sourceId)).rejects.toThrow(
+        lineItemsError,
+      );
       expect(RedisDB.getVal).not.toHaveBeenCalled();
     });
 
     it('rejects malformed items before cached-hash deduplication', async () => {
       const event = { id: 'cart_123', line_items: 'x' };
       RedisDB.getVal.mockResolvedValue({ itemsHash: getHashLineItems(event) });
-      await expect(handleCartsUpdate(event, metricMetadata, sourceId)).rejects.toThrow(lineItemsError);
+      await expect(handleCartsUpdate(event, metricMetadata, sourceId)).rejects.toThrow(
+        lineItemsError,
+      );
       expect(RedisDB.getVal).not.toHaveBeenCalled();
     });
 
@@ -437,18 +441,26 @@ describe('Shopify tracker transformer', () => {
     });
 
     it('writes identifier mappings under the source ID', async () => {
-      await process({ event: 'rudderSessionIdentifier', cartToken: 'shared-cart', sessionId: 'session' }, sourceId);
-      expect(RedisDB.setVal).toHaveBeenCalledWith(
-        `${sourceId}:pixel:shared-cart`,
-        ['sessionId', 'session'],
+      await process(
+        { event: 'rudderSessionIdentifier', cartToken: 'shared-cart', sessionId: 'session' },
+        sourceId,
       );
+      expect(RedisDB.setVal).toHaveBeenCalledWith(`${sourceId}:pixel:shared-cart`, [
+        'sessionId',
+        'session',
+      ]);
     });
 
     it.each(['rudderIdentifier', 'rudderSessionIdentifier'])(
       'does not write %s without a source ID',
       async (event) => {
         RedisDB.setVal.mockClear();
-        await process({ event, cartToken: 'shared-cart', anonymousId: 'anon', sessionId: 'session' });
+        await process({
+          event,
+          cartToken: 'shared-cart',
+          anonymousId: 'anon',
+          sessionId: 'session',
+        });
         expect(RedisDB.setVal).not.toHaveBeenCalled();
       },
     );

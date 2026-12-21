@@ -219,10 +219,10 @@ describe('Shopify Utils Test', () => {
         RedisDB.getVal.mockResolvedValue({ itemsHash: 'older-hash' });
         await checkAndUpdateCartItems(event, null, metricMetadata, 'carts_update', sourceId);
         expect(RedisDB.getVal).toHaveBeenCalledWith(`${sourceId}:pixel:shared-cart`);
-        expect(RedisDB.setVal).toHaveBeenCalledWith(
-          `${sourceId}:pixel:shared-cart`,
-          ['itemsHash', getHashLineItems(event)],
-        );
+        expect(RedisDB.setVal).toHaveBeenCalledWith(`${sourceId}:pixel:shared-cart`, [
+          'itemsHash',
+          getHashLineItems(event),
+        ]);
       });
 
       it('does not access Redis for cart updates without a source ID', async () => {
@@ -332,9 +332,9 @@ describe('Shopify Utils Test', () => {
   describe('User Identification', () => {
     it('reads a cart mapping under the source ID', async () => {
       jest.spyOn(RedisDB, 'getVal').mockResolvedValue({ anonymousId: 'stored-anon' });
-      expect(
-        await getDataFromRedis('shared-cart', {}, 'Order Paid', 'shopify-source-1'),
-      ).toEqual({ anonymousId: 'stored-anon' });
+      expect(await getDataFromRedis('shared-cart', {}, 'Order Paid', 'shopify-source-1')).toEqual({
+        anonymousId: 'stored-anon',
+      });
       expect(RedisDB.getVal).toHaveBeenCalledWith('shopify-source-1:pixel:shared-cart');
     });
 

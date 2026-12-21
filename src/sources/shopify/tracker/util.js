@@ -170,7 +170,7 @@ const getRudderIdFromNoteAtrributes = (noteAttributes, field) => {
  * @param {*} metricMetadata
  * @returns
  */
-const getAnonymousIdAndSessionId = async (message, metricMetadata, redisData = null, sourceId) => {
+const getAnonymousIdAndSessionId = async (message, metricMetadata, redisData, sourceId) => {
   let anonymousId;
   let sessionId;
   const noteAttributes = message.properties?.note_attributes;

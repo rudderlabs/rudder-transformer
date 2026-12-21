@@ -26,10 +26,10 @@ User-Agent: web:com.rudderstack.reddit-audience:v1.0.0 (by /u/rudderstack)
 | `update`      | `ADD`         |
 | `delete`      | `REMOVE`      |
 
-| Identifier key (`message.identifiers`) | Normalization when `isHashRequired: true`                                                             |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `EMAIL_SHA256`                         | Trim, lowercase, drop `+alias`, strip non-alphanumerics from the username (all domains), then SHA-256 |
-| `MAID_SHA256`                          | Trim only (IDFA upper-case and AAID lower-case must be preserved), then SHA-256                       |
+| Identifier key (`message.identifiers`) | Normalization when `isHashRequired: true`                                                                          |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `EMAIL_SHA256`                         | Trim, lowercase, drop `+alias`, strip periods from the username (all domains; other characters kept), then SHA-256 |
+| `MAID_SHA256`                          | Trim only (IDFA upper-case and AAID lower-case must be preserved), then SHA-256                                    |
 
 Other identifier keys are ignored.
 
@@ -60,7 +60,7 @@ Output body:
   "data": {
     "action_type": "ADD",
     "column_order": ["EMAIL_SHA256"],
-    "user_data": [["ff8d9819fc0e12bf0d24892e45987e249a28dce836a85cad60e28eaaa8c6d976"]]
+    "user_data": [["798730f4ebe7e5e3faadc1745101ebc181574ef65ae5127213a617d8ca209fa1"]]
   }
 }
 ```

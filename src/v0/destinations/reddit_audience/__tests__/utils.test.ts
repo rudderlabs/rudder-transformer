@@ -28,10 +28,11 @@ describe('reddit_audience canonicalization — Reddit published vectors', () => 
   // exact input/output pairs Reddit publishes. They are asserted end-to-end
   // (through processAudienceRecord, not just the normalize fn) because a
   // mismatch here is invisible at runtime: Reddit accepts the payload and
-  // silently matches nothing.
-  const EXPECTED_EMAIL = 'ff8d9819fc0e12bf0d24892e45987e249a28dce836a85cad60e28eaaa8c6d976';
+  // silently matches nothing. Reddit's current example keeps the `$`: only
+  // periods leave the username (checked 2026-12-21).
+  const EXPECTED_EMAIL = '798730f4ebe7e5e3faadc1745101ebc181574ef65ae5127213a617d8ca209fa1';
 
-  it.each([['alice@example.com'], ['Al.ice$+Apple@Example.Com']])(
+  it.each([['alice$@example.com'], ['Al.ice$+Apple@Example.Com']])(
     "hashes %s to Reddit's published email digest",
     (input) => {
       expect(sha256(canonicalizeEmail(input))).toBe(EXPECTED_EMAIL);
@@ -67,11 +68,18 @@ describe('reddit_audience canonicalization — Reddit published vectors', () => 
 });
 
 describe('canonicalizeEmail', () => {
-  it('strips the +alias and all non-alphanumerics from the username only', () => {
+  it('strips the +alias and the periods from the username only', () => {
     // The dot in the DOMAIN must survive; only the username is stripped.
     expect(canonicalizeEmail('First.Last+promo@Sub.Example.CO.UK')).toBe(
       'firstlast@sub.example.co.uk',
     );
+  });
+
+  it('keeps every other character in the username', () => {
+    // Reddit hashes `john_smith@` with the underscore. Dropping it produces a
+    // digest Reddit accepts (204) but can never match.
+    expect(canonicalizeEmail('John_Smith-Jr$@Yahoo.com')).toBe('john_smith-jr$@yahoo.com');
+    expect(canonicalizeEmail("o'brien.k+ads@example.com")).toBe("o'brienk@example.com");
   });
 
   it('applies dot-stripping to every domain, not just gmail', () => {

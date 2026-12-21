@@ -29,7 +29,7 @@ describe('reddit_audience canonicalization — Reddit published vectors', () => 
   // (through processAudienceRecord, not just the normalize fn) because a
   // mismatch here is invisible at runtime: Reddit accepts the payload and
   // silently matches nothing. Reddit's current example keeps the `$`: only
-  // periods leave the username (checked 2026-12-21).
+  // periods and the +alias leave the username (checked 2026-12-21).
   const EXPECTED_EMAIL = '798730f4ebe7e5e3faadc1745101ebc181574ef65ae5127213a617d8ca209fa1';
 
   it.each([['alice$@example.com'], ['Al.ice$+Apple@Example.Com']])(
@@ -75,11 +75,18 @@ describe('canonicalizeEmail', () => {
     );
   });
 
-  it('keeps every other character in the username', () => {
-    // Reddit hashes `john_smith@` with the underscore. Dropping it produces a
-    // digest Reddit accepts (204) but can never match.
-    expect(canonicalizeEmail('John_Smith-Jr$@Yahoo.com')).toBe('john_smith-jr$@yahoo.com');
-    expect(canonicalizeEmail("o'brien.k+ads@example.com")).toBe("o'brienk@example.com");
+  // Reddit hashes `john_smith@` with the underscore. Dropping it hashes a
+  // different address (`johnsmith@`), which matches nobody or the wrong person.
+  it.each([
+    ['John_Smith-Jr$@Yahoo.com', 'john_smith-jr$@yahoo.com'],
+    ["o'brien.k+ads@example.com", "o'brienk@example.com"],
+    ['É.lise@example.com', 'élise@example.com'],
+  ])('keeps every other character in the username: %s', (input, expected) => {
+    expect(canonicalizeEmail(input)).toBe(expected);
+  });
+
+  it('cuts the username at the first plus sign, not the last', () => {
+    expect(canonicalizeEmail('a+b+c@example.com')).toBe('a@example.com');
   });
 
   it('applies dot-stripping to every domain, not just gmail', () => {

@@ -80,9 +80,10 @@ export const headers = {
   'User-Agent': 'web:com.rudderstack.reddit-audience:v1.0.0 (by /u/rudderstack)',
 };
 
-// Reddit's own published canonicalization vectors (Manual Advanced Matching for
-// Developers). Reused here so the component tests assert the same digests the
-// unit tests pin — a change to normalization breaks both.
+// Fixture identifiers and their SHA-256 digests. The email needs no
+// normalization, so these fixtures do not guard the email rule: Reddit's
+// published email vector is pinned in the unit tests (__tests__/utils.test.ts).
+// The MAID values are Reddit's published MAID vectors.
 export const ALICE_EMAIL = 'alice@example.com';
 export const ALICE_EMAIL_SHA256 =
   'ff8d9819fc0e12bf0d24892e45987e249a28dce836a85cad60e28eaaa8c6d976';

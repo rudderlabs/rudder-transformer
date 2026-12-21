@@ -1,9 +1,16 @@
+import sha256 from 'sha256';
 import {
   destination,
   authHeaderConstant,
   generateMetadata,
   missingAccountIdDestination,
   missingAudienceIdDestination,
+  hashEnabledDestination,
+  normalizationEnabledForAll,
+  normalizationEnabledForOtherWorkspace,
+  buildRouterInput,
+  buildRouterOutput,
+  buildRouterError,
 } from '../common';
 
 export const data = [
@@ -388,6 +395,171 @@ export const data = [
                 feature: 'router',
               },
             },
+          ],
+        },
+      },
+    },
+  },
+  {
+    name: 'x_audience',
+    id: 'router-test-4',
+    description:
+      'normalization on, hashing on: values are cleaned before hashing, and records with pre-hashed or no valid identifiers fail',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    envOverrides: normalizationEnabledForAll,
+    input: {
+      request: {
+        body: {
+          input: [
+            buildRouterInput(
+              1,
+              {
+                email: ' John@Example.COM , a@x.com,, not-an-email',
+                phone_number: ' 15551234567 ',
+                handle: '@Jack, Abc ',
+                device_id: ' DD99CFF7-6186-4602-9DF2-ED3FD0B2D431 , Af3802A465767e36',
+                twitter_id: ' 143567 , 121291606',
+                partner_user_id: ' puid1 , puid2',
+              },
+              hashEnabledDestination,
+            ),
+            buildRouterInput(2, { email: ' B@X.com' }, hashEnabledDestination, 'delete'),
+            buildRouterInput(3, { email: sha256('a@x.com') }, hashEnabledDestination),
+            buildRouterInput(4, { email: 'not-an-email', twitter_id: ' ' }, hashEnabledDestination),
+          ],
+          destType: 'x_audience',
+        },
+        method: 'POST',
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            buildRouterOutput(
+              [1, 2],
+              [
+                {
+                  operation_type: 'Update',
+                  params: {
+                    users: [
+                      {
+                        email: [sha256('john@example.com'), sha256('a@x.com')],
+                        phone_number: [sha256('15551234567')],
+                        handle: [sha256('jack'), sha256('abc')],
+                        device_id: [
+                          sha256('dd99cff7-6186-4602-9df2-ed3fd0b2d431'),
+                          sha256('Af3802A465767e36'),
+                        ],
+                        twitter_id: [sha256('143567'), sha256('121291606')],
+                        partner_user_id: ['puid1', 'puid2'],
+                      },
+                    ],
+                  },
+                },
+                { operation_type: 'Delete', params: { users: [{ email: [sha256('b@x.com')] }] } },
+              ],
+              hashEnabledDestination,
+            ),
+            buildRouterError(
+              3,
+              'Hashing is enabled but the value for field email appears to already be hashed. Either disable hashing or send unhashed data.',
+              hashEnabledDestination,
+            ),
+            buildRouterError(
+              4,
+              '[X AUDIENCE]: No valid identifier after normalization',
+              hashEnabledDestination,
+            ),
+          ],
+        },
+      },
+    },
+  },
+  {
+    name: 'x_audience',
+    id: 'router-test-5',
+    description:
+      'normalization on, hashing off: pre-hashed values are trimmed, and an unhashed value fails the record',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    envOverrides: normalizationEnabledForAll,
+    input: {
+      request: {
+        body: {
+          input: [
+            buildRouterInput(
+              1,
+              { email: ` ${sha256('a@x.com')} , ${sha256('b@x.com')}`, partner_user_id: ' puid1 ' },
+              destination,
+            ),
+            buildRouterInput(2, { email: 'a@x.com' }, destination),
+          ],
+          destType: 'x_audience',
+        },
+        method: 'POST',
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            buildRouterOutput(
+              [1],
+              [
+                {
+                  operation_type: 'Update',
+                  params: {
+                    users: [
+                      { email: [sha256('a@x.com'), sha256('b@x.com')], partner_user_id: ['puid1'] },
+                    ],
+                  },
+                },
+              ],
+              destination,
+            ),
+            buildRouterError(
+              2,
+              'Hashing is disabled but the value for field email appears to be unhashed. Either enable hashing or send pre-hashed data.',
+              destination,
+            ),
+          ],
+        },
+      },
+    },
+  },
+  {
+    name: 'x_audience',
+    id: 'router-test-6',
+    description: 'normalization enabled only for another workspace: values are hashed as sent',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    envOverrides: normalizationEnabledForOtherWorkspace,
+    input: {
+      request: {
+        body: {
+          input: [buildRouterInput(1, { email: ' A@x.com' }, hashEnabledDestination)],
+          destType: 'x_audience',
+        },
+        method: 'POST',
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            buildRouterOutput(
+              [1],
+              [{ operation_type: 'Update', params: { users: [{ email: [sha256(' A@x.com')] }] } }],
+              hashEnabledDestination,
+            ),
           ],
         },
       },

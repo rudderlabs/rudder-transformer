@@ -27,7 +27,7 @@ const processRecordEvent = ({
   }
   const users = [
     getUserDetails(fields, config, {
-      workspaceId: metadata.workspaceId ?? destination.WorkspaceID,
+      workspaceId: metadata.workspaceId || destination.WorkspaceID,
       destinationId: destination.ID,
     }),
   ];

@@ -45,6 +45,10 @@ export const normalizationEnabledForAll = {
   X_AUDIENCE_NORMALIZATION_ENABLED_WORKSPACE_IDS: 'ALL',
 };
 
+export const normalizationEnabledForWorkspace = {
+  X_AUDIENCE_NORMALIZATION_ENABLED_WORKSPACE_IDS: 'some-other-workspaceId, default-workspaceId',
+};
+
 export const normalizationEnabledForOtherWorkspace = {
   X_AUDIENCE_NORMALIZATION_ENABLED_WORKSPACE_IDS: 'some-other-workspaceId',
 };

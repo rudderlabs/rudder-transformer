@@ -8,10 +8,16 @@ import {
   hashEnabledDestination,
   normalizationEnabledForAll,
   normalizationEnabledForOtherWorkspace,
+  normalizationEnabledForWorkspace,
   buildRouterInput,
   buildRouterOutput,
   buildRouterError,
 } from '../common';
+
+const hashEnabledWorkspaceDestination = {
+  ...hashEnabledDestination,
+  WorkspaceID: 'default-workspaceId',
+};
 
 export const data = [
   {
@@ -560,6 +566,86 @@ export const data = [
               [{ operation_type: 'Update', params: { users: [{ email: [sha256(' A@x.com')] }] } }],
               hashEnabledDestination,
             ),
+          ],
+        },
+      },
+    },
+  },
+  {
+    name: 'x_audience',
+    id: 'router-test-7',
+    description:
+      'normalization enabled for this workspace by ID: values are cleaned before hashing',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    envOverrides: normalizationEnabledForWorkspace,
+    input: {
+      request: {
+        body: {
+          input: [
+            buildRouterInput(1, { email: ' A@x.com', handle: '@ Jack, @' }, hashEnabledDestination),
+          ],
+          destType: 'x_audience',
+        },
+        method: 'POST',
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            buildRouterOutput(
+              [1],
+              [
+                {
+                  operation_type: 'Update',
+                  params: { users: [{ email: [sha256('a@x.com')], handle: [sha256('jack')] }] },
+                },
+              ],
+              hashEnabledDestination,
+            ),
+          ],
+        },
+      },
+    },
+  },
+  {
+    name: 'x_audience',
+    id: 'router-test-8',
+    description: 'blank workspace ID in metadata: the destination workspace ID decides the rollout',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    envOverrides: normalizationEnabledForWorkspace,
+    input: {
+      request: {
+        body: {
+          input: [
+            {
+              ...buildRouterInput(1, { email: ' A@x.com' }, hashEnabledWorkspaceDestination),
+              metadata: { ...generateMetadata(1), workspaceId: '' },
+            },
+          ],
+          destType: 'x_audience',
+        },
+        method: 'POST',
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              ...buildRouterOutput(
+                [1],
+                [{ operation_type: 'Update', params: { users: [{ email: [sha256('a@x.com')] }] } }],
+                hashEnabledWorkspaceDestination,
+              ),
+              metadata: [{ ...generateMetadata(1), workspaceId: '' }],
+            },
           ],
         },
       },

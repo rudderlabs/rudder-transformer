@@ -47,12 +47,12 @@ For enabled workspaces, `normalization.ts` runs every split value through `proce
 | ----------------- | ------------------------------------------------------------- | ------------ |
 | `email`           | trim, lowercase                                               | email format |
 | `phone_number`    | trim (no format in X audience docs)                           | not empty    |
-| `handle`          | trim, lowercase, drop a leading `@`                           | not empty    |
+| `handle`          | drop a leading `@`, trim, lowercase                           | not empty    |
 | `device_id`       | trim, lowercase all-capital UUIDs (IDFA), keep case otherwise | not empty    |
 | `twitter_id`      | trim                                                          | not empty    |
 | `partner_user_id` | trim, never hashed                                            | not empty    |
 
-- Empty and invalid values are dropped and counted on `x_audience_invalid_field`.
+- Blank values between commas are skipped. Values that fail the check above are dropped and counted on `x_audience_invalid_field`.
 - `enableHash` on with a value that already looks like SHA-256, or off with one that doesn't, fails the record (`audience_hashing_inconsistency`).
 - With hashing off, pre-hashed values are sent as received, after the split trim.
 - A record with no valid identifier left fails with `[X AUDIENCE]: No valid identifier after normalization`.

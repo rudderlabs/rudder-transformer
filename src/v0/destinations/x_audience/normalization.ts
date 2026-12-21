@@ -32,7 +32,7 @@ const X_FIELD_CONFIG = toAudienceFieldConfig({
   },
   handle: {
     hashingType: HashingType.SHA256,
-    normalize: (v) => v.trim().toLowerCase().replace(/^@/, ''),
+    normalize: (v) => v.trim().replace(/^@/, '').trim().toLowerCase(),
     validate: isNotEmpty,
   },
   // X wants IDFAs lowercased, and AdIDs and Android IDs in their original case.

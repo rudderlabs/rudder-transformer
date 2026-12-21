@@ -1,165 +1,106 @@
-# Release Process Documentation
+# Release Process
 
-## Overview
+rudder-transformer releases with [release-please](https://github.com/googleapis/release-please), the same
+setup as rudder-server and rudder-config-backend.
 
-This document describes the automated release process for the rudder-transformer project, which creates GitHub releases with Angular conventional commit style release notes.
+## Day to day
 
-## Automated Release Workflow
+- `main` is the only long-lived branch. Every PR targets `main`, with a conventional-commit title.
+- New or risky behaviour ships behind an env flag, so `main` is always safe to release.
+- Every merge to `main` updates one release PR, `chore(release): X.Y.Z`. Every commit type counts,
+  Dependabot bumps included.
+- The commits merged since the last release set the version:
 
-### Trigger
+  | Merged since the last release    | Next version               |
+  | -------------------------------- | -------------------------- |
+  | one or more `feat`               | next minor, e.g. `1.178.0` |
+  | no `feat`                        | next patch, e.g. `1.177.1` |
+  | a breaking change (e.g. `feat!`) | next major, e.g. `2.0.0`   |
 
-The release process is automatically triggered when:
+## Releasing
 
-- A pull request from a `release/v*` or `hotfix-release/v*` branch is merged into `main`
+1. Open the release PR. Read the bot comment listing transformer deploy PRs still open from earlier
+   releases. If one is pending, check with its author before releasing again.
+2. Approve and merge the release PR (squash). Lint, secret paths and `Code Coverage` must pass.
+3. The `Release Please` workflow then:
+   - tags the merge commit `vX.Y.Z` and publishes the GitHub release,
+   - tags the same commit `go/vX.Y.Z` for the Go module,
+   - builds `rudderstack/rudder-transformer:X.Y.Z` and `:ut-X.Y.Z` **once**, from that commit,
+   - opens the deploy PRs: staging, shared / hosted / dedicated transformer and user-transformer,
+   - opens the rudder-ingestion-svc update PR and posts the release to Slack.
+4. Merge the staging PR, check staging, then merge the prod PRs. Prod PRs are always merged by a person.
 
-### Idempotent Design
+Staging and prod run the same image. `latest` and `ut-latest` move only for the highest released version.
 
-The workflow is designed to be **idempotent** and safe to re-run:
+## When a release run fails
 
-- ✅ **Tag Creation**: Only creates tags if they don't already exist
-- ✅ **Release Creation**: Skips creation if release already exists
-- ✅ **Error Recovery**: Can be safely re-run after failures
+- Use **Re-run failed jobs** on the `Release Please` run. Every deploy job reuses its branch and PR, so a
+  re-run only redoes what failed. If a newer release has gone out since, the re-run does not move `latest`
+  or replace the newer user-transformer PRs.
+- **Re-run all jobs** does nothing: release-please has already tagged the release.
+- If that run is gone, run **Release Build** from `main` with the tag (newest release of its minor line only).
+  It creates `go/vX.Y.Z` if it is missing, and never rebuilds a finished image: it recreates the `X.Y.Z` tags
+  in ECR and Docker Hub from the images already pushed. It does not post the release to Slack.
+- If Docker Hub cannot be checked, the run stops instead of guessing. Re-run it later.
 
-### Process Steps
+## Urgent fixes (rare)
 
-1. **Version Extraction**: Extracts version number from the branch name
-2. **Tag Verification**: Checks if git tag already exists, creates only if missing
-3. **Release Creation**: Creates a GitHub release with conventional commit style notes (skips if already exists)
-4. **Verification**: Verifies the release was created successfully with detailed status
-5. **Branch Sync**: Creates PR to sync changes back to develop branch
-6. **Cleanup**: Deletes the release branch
-7. **Notification**: Sends Slack notification about the new release
+1. Merge the fix to `main` first.
+2. Read the version in the title of the open release PR.
+3. If it is a patch (`X.Y.Z` with `Z` greater than 0), merge the release PR. Stop here.
+4. If it is a minor (`X.Y.0`), check its "Features". If all of them can ship now, merge the release PR.
+   Stop here.
+5. Only if one of them must not ship yet, use a release branch.
 
-## Release Notes Format
+### Release branches
 
-The release notes follow Angular conventional commit style with automatic categorization:
+Check both rules before creating one. Nothing checks them for you, and breaking either makes two releases
+claim the same version.
 
-### Categories
+- **The minor must be older than the one in the open release PR.** If the release PR is `1.178.0`, a release
+  branch can patch `1.177`. If the release PR is `1.177.1`, do not create `release/1.177.x`: both would
+  release `1.177.1`. Merge the release PR instead.
+- **The branch must start from the latest tag of that minor.** If prod runs `1.177.0` but `v1.177.1` is already
+  released, branch from `v1.177.1`: a branch from `v1.177.0` would try to release `1.177.1` again. The patch
+  then also ships what is in `1.177.1`.
 
-- 🚀 **Features** (`feat:` commits)
-- 🐛 **Bug Fixes** (`fix:` commits)
-- ⚠️ **Breaking Changes** (commits with `!:`)
-- 🔧 **Other Changes** (other commit types like `chore:`, `docs:`, etc.)
+Steps:
 
-### Example Release Notes
+1. Run **Create Release Branch** from `main`. Set `tag` to the latest tag of the minor (e.g. `v1.177.0`), or
+   leave it empty when shared prod already runs that tag. It creates `release/1.177.x`.
+2. Open a PR into `release/1.177.x` that cherry-picks the fix. Only `fix` or `chore` titles are allowed.
+3. release-please opens `chore(release): 1.177.1` on that branch. Merge it: it is released, built and
+   deployed exactly like a release from `main`.
 
-```markdown
-# Release v1.101.0
+Do not merge the release branch back to `main`: the fix is already there, the patch notes live on its GitHub
+release, and the next release from `main` lists the fix too. A patch of an older line does not move `latest`
+and does not update the ingestion service.
 
-## 🚀 Features
+Release branches work only from a release made by release-please. Until the first one is in prod, an urgent
+fix ships from `main`: merge the fix, then merge the release PR. If something on `main` must not ship yet,
+revert it first.
 
-- add new event mapping for tiktok (#4298)
-- update destination type with optional account types (#4291)
+PRs into a release branch cannot carry `Release-As`, because it could produce a version that belongs to `main`.
 
-## 🐛 Bug Fixes
+## Rollback
 
-- add uuid as fallback to missing anonymousId in webhook events (#4276)
+Run **Prepare for Rollback in Production Environment** from `main`. Leave `tag` empty to roll back to the
+release before the one in shared prod, or set it to a release. It opens rollback PRs for shared, hosted
+and dedicated transformers and user-transformers.
 
-## 🔧 Other Changes
+## Files
 
-- chore: pass copy of metadata to avoid actual metadata modifications (#4351)
-- chore: mp add content type header to all apis (#4344)
-
-**Full Changelog**: https://github.com/rudderlabs/rudder-transformer/compare/v1.100.0...v1.101.0
-```
-
-## Manual Release Creation
-
-### Using the Modern Script
-
-```bash
-# Navigate to the correct tag/commit
-git checkout v1.102.0
-
-# Run the release script
-npm run release:github
-```
-
-### Using GitHub CLI Directly
-
-```bash
-# Create release with auto-generated notes
-gh release create v1.102.0 --title "v1.102.0" --generate-notes --latest
-
-# Create release with custom notes file
-gh release create v1.102.0 --title "v1.102.0" --notes-file release-notes.md --latest
-```
-
-## Scripts
-
-### `scripts/create-github-release.js`
-
-Modern release creation script that:
-
-- Generates Angular conventional commit style release notes
-- Uses GitHub CLI for reliable release creation
-- Includes fallback mechanisms
-- Provides detailed logging and error handling
-
-### NPM Scripts
-
-- `npm run release:github` - Uses the modern script (`scripts/create-github-release.js`)
-
-## Troubleshooting
-
-### Common Issues
-
-1. **Release Creation Fails**
-
-   - Check GitHub token permissions
-   - Verify tag exists: `git tag -l | grep v1.102.0`
-   - Check GitHub CLI authentication: `gh auth status`
-
-2. **Missing Release Notes**
-
-   - Verify commits follow conventional commit format
-   - Check git history between tags: `git log v1.101.0..v1.102.0 --oneline`
-
-3. **Workflow Fails**
-   - Check workflow logs in GitHub Actions
-   - Verify all required secrets are set
-   - Ensure branch naming follows `release/v*` or `hotfix-release/v*` pattern
-
-### Manual Recovery
-
-If the automated process fails, you can manually create releases:
-
-```bash
-# 1. Checkout the tag
-git checkout v1.102.0
-
-# 2. Create release using our script
-node scripts/create-github-release.js
-
-# 3. Verify release was created
-gh release view v1.102.0
-```
-
-## Migration from conventional-github-releaser
-
-The project has migrated from the deprecated `conventional-github-releaser` package to a modern GitHub CLI-based approach because:
-
-- `conventional-github-releaser` is 5+ years old and incompatible with current Node.js/GitHub API
-- GitHub CLI is actively maintained and more reliable
-- Better error handling and debugging capabilities
-- Consistent Angular conventional commit formatting
-
-## Dependencies
-
-- **GitHub CLI** (`gh`): For release creation
-- **Git**: For commit history analysis
-- **Node.js**: For running the release script
-- **GitHub Personal Access Token**: With `repo` permissions
-
-## Configuration
-
-The release process uses these environment variables:
-
-- `GITHUB_TOKEN` / `GH_TOKEN`: GitHub Personal Access Token
-- `HUSKY`: Set to `0` to disable git hooks during CI
-
-## Related Files
-
-- `.github/workflows/publish-new-release.yml` - Main release workflow
-- `scripts/create-github-release.js` - Release creation script
-- `package.json` - NPM scripts for release commands
+| File                                              | Purpose                                                   |
+| ------------------------------------------------- | --------------------------------------------------------- |
+| `release-please-config.json`                      | release-please config: PR title, changelog sections       |
+| `.release-please-manifest.json`                   | current version; release-please updates it                |
+| `.github/workflows/release-please.yml`            | release PR, `vX.Y.Z` tag, then `release-build.yml`        |
+| `.github/workflows/release-build.yml`             | `go/` tag, both images once, deploy PRs, ingestion, Slack |
+| `.github/workflows/release-deploy.yml`            | one job per deploy PR                                     |
+| `.github/actions/open-devops-pr`                  | re-run-safe branch, signed commit and PR in a deploy repo |
+| `.github/actions/is-highest-release`              | re-check before moving `latest` or a rolling UT PR        |
+| `.github/scripts/release/image-state.sh`          | whether an image still has to be built                    |
+| `.github/scripts/devops/set-image-tags.sh`        | which deploy-repo files each target edits                 |
+| `.github/workflows/release-pr-reminder.yml`       | the pending-deploy comment on the release PR              |
+| `.github/workflows/create-release-branch.yml`     | creates `release/X.Y.x`                                   |
+| `.github/workflows/prepare-for-prod-rollback.yml` | rollback PRs                                              |

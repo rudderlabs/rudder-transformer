@@ -56,7 +56,7 @@
 
 - **Docker** - Containerization
 - **npm** - Package management
-- **standard-version** - Version management
+- **release-please** - Version management, changelog and GitHub releases (GitHub Action)
 
 ### Testing and Quality
 

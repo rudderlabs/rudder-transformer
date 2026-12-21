@@ -4,14 +4,12 @@
 
 ### Git Branching Strategy
 
-The repository follows a modified GitFlow branching strategy:
+The repository uses a single trunk with release-please (see `docs/RELEASE_PROCESS.md`):
 
-1. **`develop`**: The main development branch where all feature branches are merged
-2. **`main`**: The production branch that contains stable, released code
-3. **`feature/*`**: Feature branches for new features and enhancements
-4. **`fix/*`**: Branches for bug fixes
-5. **`release/*`**: Release branches created from `develop` for preparing releases
-6. **`hotfix/*`**: Hotfix branches created from `main` for urgent production fixes
+1. **`main`**: The only long-lived branch. Every PR targets it; it is always safe to release (risky work sits behind env flags)
+2. **`feature/*`**: Feature branches for new features and enhancements
+3. **`fix/*`**: Branches for bug fixes
+4. **`release/X.Y.x`**: Rare, short-lived patch branches cut from a release tag by the "Create Release Branch" workflow; only `fix`/`chore` cherry-picks
 
 ### Feature Development Process
 
@@ -23,7 +21,7 @@ The repository follows a modified GitFlow branching strategy:
 
 2. **Branch Creation**
 
-   - Create a feature branch from `develop`
+   - Create a feature branch from `main`
    - Use a descriptive branch name following the convention: `feature/description` or `fix/description`
 
 3. **Implementation**
@@ -46,7 +44,7 @@ The repository follows a modified GitFlow branching strategy:
 
 6. **Pull Request**
 
-   - Create a pull request to the `develop` branch
+   - Create a pull request to the `main` branch
    - Fill out the PR template with details about the changes
    - Include a reference to the Linear task (e.g., `Resolves INT-XXX`)
    - Ensure PR title follows conventional commit format
@@ -59,7 +57,7 @@ The repository follows a modified GitFlow branching strategy:
    - Get approval from reviewers
 
 8. **Merge**
-   - Merge the PR to `develop` after approval
+   - Merge the PR to `main` after approval
    - Delete the feature branch after successful merge
 
 ### Git Hooks
@@ -143,17 +141,11 @@ The repository uses GitHub Actions for CI/CD with the following key workflows:
    - Pushes images to DockerHub
    - Creates multi-architecture manifests
 
-2. **Draft New Release**:
+2. **Release Please** (`release-please.yml`):
 
-   - Triggered manually by release stakeholders
-   - Calculates the next version based on conventional commits
-   - Creates a release branch
-   - Updates changelog and bumps version
-   - Creates a pull request to merge into main
-
-3. **Publish New Release**:
-   - Creates GitHub releases
-   - Publishes release notes
+   - Keeps one release PR open on `main`, updated on every merge
+   - Merging it tags `vX.Y.Z` and `go/vX.Y.Z` and publishes the GitHub release
+   - Then `release-build.yml` builds both images once and opens the staging and prod deploy PRs
 
 ### Deployment Process
 

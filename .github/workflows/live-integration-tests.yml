@@ -15,6 +15,7 @@ on:
     branches:
       - main
       - develop
+      - 'release/*'
     types: ['opened', 'reopened', 'synchronize']
   push:
     branches:
@@ -93,7 +94,7 @@ jobs:
             exit 0
           fi
 
-          if [[ "$PR_HEAD_REF" == release/* || "$PR_HEAD_REF" == hotfix-release/* ]]; then
+          if [[ "$PR_HEAD_REF" == release-please--* ]]; then
             set_affected all
             exit 0
           fi
@@ -173,7 +174,7 @@ jobs:
 
       - name: Build matrix from live specs
         id: gen
-        # Feature PRs run changed live-enabled destinations only; pushes, release/hotfix-release PRs,
+        # Feature PRs run changed live-enabled destinations only; pushes, the release-please PR,
         # and shared/infrastructure changes use `all` to preserve full live coverage.
         env:
           AFFECTED_DESTINATIONS: ${{ needs.detect-affected.outputs.affected }}
@@ -256,9 +257,9 @@ jobs:
         run: LOG_LEVEL=100 npm run test:live -- --destination="$MATRIX_DESTINATION"
 
       - name: Notify Slack on failure
-        # Notify on push to main/develop, and on PRs from release/hotfix-release branches only.
+        # Notify on push to main/develop, and on the release-please PR only.
         if: >-
-          ${{ failure() && (github.event_name == 'push' || (github.event_name == 'pull_request' && (startsWith(github.event.pull_request.head.ref, 'release/') || startsWith(github.event.pull_request.head.ref, 'hotfix-release/')))) }}
+          ${{ failure() && (github.event_name == 'push' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.head.ref, 'release-please--'))) }}
         uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         continue-on-error: true # a failed notification must not mask the test failure
         env:

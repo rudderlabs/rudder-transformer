@@ -1,0 +1,113 @@
+# Creates release/X.Y.x for a rare urgent fix. Read "Release branches" in docs/RELEASE_PROCESS.md first.
+name: Create Release Branch
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to branch from, vX.Y.Z (empty = the version running in shared prod)
+        type: string
+        required: false
+        default: ''
+
+permissions: {}
+
+jobs:
+  validate-actor:
+    permissions:
+      contents: read # to call reusable workflow (validate-actor.yml)
+    uses: ./.github/workflows/validate-actor.yml
+    with:
+      team_names: 'integrations,data-management'
+    secrets:
+      RELEASE_PRIVATE_KEY: ${{ secrets.RELEASE_PRIVATE_KEY }}
+
+  create-branch:
+    name: Create Release Branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: validate-actor
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read # branch creation uses the App token
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Generate GitHub App Token (rudder-devops, read)
+        id: devops-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_PRIVATE_KEY }}
+          permission-contents: read # to read the version running in shared prod
+          repositories: rudder-devops
+
+      - name: Generate GitHub App Token (this repo, write)
+        id: generate-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_PRIVATE_KEY }}
+          permission-contents: write # to create the release branch
+
+      - name: Resolve the tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEVOPS_TOKEN: ${{ steps.devops-token.outputs.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="$INPUT_TAG"
+          if [[ -z "$tag" ]]; then
+            version=$(GH_TOKEN="$DEVOPS_TOKEN" gh api -H 'Accept: application/vnd.github.raw' \
+              repos/rudderlabs/rudder-devops/contents/helm-charts/shared-services/per-az/environment/production/production.yaml |
+              yq eval '.rudder-transformer.image.tag' -)
+            tag="v$version"
+            echo "Shared prod runs $version."
+          fi
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$tag' is not a release tag (expected vX.Y.Z)."
+            exit 1
+          fi
+          if ! gh api "repos/$REPO/releases/tags/$tag" >/dev/null 2>&1; then
+            echo "::error::$tag has no GitHub release."
+            exit 1
+          fi
+          if ! gh api "repos/$REPO/contents/release-please-config.json?ref=$tag" >/dev/null 2>&1; then
+            echo "::error::$tag predates the release-please setup, so a release branch cannot release from it. Release the fix from main instead (docs/RELEASE_PROCESS.md, Urgent fixes)."
+            exit 1
+          fi
+          version="${tag#v}"
+          branch="release/${version%.*}.x"
+          if gh api "repos/$REPO/git/ref/heads/$branch" >/dev/null 2>&1; then
+            echo "::error::$branch already exists. Cherry-pick into it instead."
+            exit 1
+          fi
+          sha=$(gh api "repos/$REPO/commits/$tag" --jq .sha)
+          {
+            echo "tag=$tag"
+            echo "branch=$branch"
+            echo "sha=$sha"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create the branch
+        env:
+          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.tag.outputs.tag }}
+          BRANCH: ${{ steps.tag.outputs.branch }}
+          SHA: ${{ steps.tag.outputs.sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPO/git/refs" --method POST -f ref="refs/heads/$BRANCH" -f sha="$SHA" --silent
+          {
+            echo "### Created \`$BRANCH\` from \`$TAG\`"
+            echo ""
+            echo "Next: open a PR into \`$BRANCH\` that cherry-picks the fix already merged to \`main\` (\`fix\` or \`chore\` only)."
+            echo "Merging it makes release-please open the patch release PR on this branch."
+          } >> "$GITHUB_STEP_SUMMARY"

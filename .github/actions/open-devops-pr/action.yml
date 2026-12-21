@@ -1,0 +1,105 @@
+name: Open or update a deploy PR
+description: Commits the changed files of the deploy repo at the workspace root and opens or updates its PR.
+
+inputs:
+  token:
+    description: App token with contents and pull-requests write on the repository
+    required: true
+  repository:
+    description: owner/repo of the deploy repository
+    required: true
+  branch:
+    description: Branch to commit to
+    required: true
+  base:
+    description: Base branch of the PR
+    default: master
+  title:
+    description: PR title, also used as the commit message
+    required: true
+  body:
+    description: PR body
+    required: true
+  reviewers:
+    description: Comma-separated reviewers to request (optional)
+    default: ''
+
+outputs:
+  pr_url:
+    description: URL of the open PR for the branch, if any
+    value: ${{ steps.pr.outputs.pr_url }}
+
+runs:
+  using: composite
+  steps:
+    - name: Detect changes
+      id: diff
+      shell: bash
+      run: |
+        if git diff --quiet; then
+          echo "No image tag changes; nothing to commit."
+          echo "changed=false" >> "$GITHUB_OUTPUT"
+        else
+          git --no-pager diff --stat
+          {
+            echo "changed=true"
+            echo "files<<EOF"
+            git diff --name-only
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Create or reset the branch
+      if: steps.diff.outputs.changed == 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ inputs.repository }}
+        BRANCH: ${{ inputs.branch }}
+      run: |
+        set -euo pipefail
+        base_sha=$(git rev-parse HEAD)
+        if gh api "repos/$REPO/git/refs/heads/$BRANCH" >/dev/null 2>&1; then
+          gh api "repos/$REPO/git/refs/heads/$BRANCH" --method PATCH -f sha="$base_sha" -F force=true --silent
+        else
+          gh api "repos/$REPO/git/refs" --method POST -f ref="refs/heads/$BRANCH" -f sha="$base_sha" --silent
+        fi
+
+    - name: Create a verified commit
+      if: steps.diff.outputs.changed == 'true'
+      uses: ryancyq/github-signed-commit@cb9b21ee83578fe8e26a9eda530015aedf0c7c5b # use main branch with repository support
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+      with:
+        repository: ${{ inputs.repository }}
+        branch-name: ${{ inputs.branch }}
+        commit-message: ${{ inputs.title }}
+        files: ${{ steps.diff.outputs.files }}
+
+    - name: Create or update the PR
+      id: pr
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ inputs.repository }}
+        BRANCH: ${{ inputs.branch }}
+        BASE: ${{ inputs.base }}
+        PR_TITLE: ${{ inputs.title }}
+        PR_BODY: ${{ inputs.body }}
+        REVIEWERS: ${{ inputs.reviewers }}
+        CHANGED: ${{ steps.diff.outputs.changed }}
+      run: |
+        set -euo pipefail
+        pr_url=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json url --jq '.[0].url // empty')
+        if [[ "$CHANGED" == "true" ]]; then
+          if [[ -n "$pr_url" ]]; then
+            gh pr edit "$pr_url" --repo "$REPO" --title "$PR_TITLE" --body "$PR_BODY"
+          else
+            pr_url=$(gh pr create --repo "$REPO" --base "$BASE" --head "$BRANCH" --title "$PR_TITLE" --body "$PR_BODY")
+          fi
+          if [[ -n "$REVIEWERS" ]]; then
+            gh pr edit "$pr_url" --repo "$REPO" --add-reviewer "$REVIEWERS" || echo "::warning::could not request reviewers"
+          fi
+        fi
+        echo "PR: ${pr_url:-none}"
+        echo "pr_url=$pr_url" >> "$GITHUB_OUTPUT"

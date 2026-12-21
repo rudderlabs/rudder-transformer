@@ -28,7 +28,7 @@ npm run build:start
    integration, share an [integration plan][integration-plan] with the RudderStack team before
    writing code.
 2. Fork this repo, develop and test your change.
-3. Open a pull request against the `develop` branch, with instructions on how to test it.
+3. Open a pull request against the `main` branch, with instructions on how to test it.
 4. A maintainer reviews it. Because GitHub withholds secrets from fork PRs, a maintainer lands
    your PR through a branch in this repo, where the full CI runs; your commits and authorship
    are kept.

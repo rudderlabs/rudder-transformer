@@ -32,3 +32,44 @@ jobs:
         with:
           # v1 rejected a subject that starts with a capital letter. Keep that rule.
           subjectPattern: ^(?![A-Z]).+$
+
+  release-branch-title:
+    name: Check release branch PR type
+    if: startsWith(github.base_ref, 'release/')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read # to read the commit messages of the PR
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Allow only fix and chore
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          if [[ "$TITLE" =~ ^(fix|chore)(\(.+\))?:\  ]]; then
+            echo "OK: '$TITLE'"
+          else
+            echo "::error::PRs into $BASE must be fix or chore (no feat, no breaking change). Got: '$TITLE'"
+            exit 1
+          fi
+
+      # Release-As could produce a version that belongs to main.
+      - name: Reject Release-As
+        if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          set -euo pipefail
+          commits=$(gh api "repos/$REPO/pulls/$PR_NUMBER/commits" --paginate --jq '.[].commit.message')
+          if grep -qiE '^[[:space:]]*Release-As:' <<<"$BODY"$'\n'"$commits"; then
+            echo "::error::Release-As is not allowed on a release branch: it only releases the next patch."
+            exit 1
+          fi

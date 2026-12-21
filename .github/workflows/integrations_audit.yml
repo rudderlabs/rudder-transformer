@@ -11,7 +11,7 @@ name: Integration Audit
 #   tickets (Linear+Slack) → plan, create/update tickets, notify Slack
 #
 # The branch is the one the run starts from: the "Use workflow from" picker for a manual run (branches
-# of this repo only), develop for the schedule. A scheduled run audits every integration, tickets on.
+# of this repo only), the default branch for the schedule. A scheduled run audits every integration, tickets on.
 on:
   schedule:
     - cron: '0 9 1 */2 *' # every 2 months on the 1st at 9 AM UTC, like the Integration Version Audit

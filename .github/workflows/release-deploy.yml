@@ -1,0 +1,214 @@
+# Opens the staging and prod deploy PRs for one release.
+name: Release Deploy PRs
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Released version, X.Y.Z
+        type: string
+        required: true
+    secrets:
+      RELEASE_PRIVATE_KEY:
+        required: true
+      SLACK_BOT_TOKEN:
+        required: true
+      SLACK_CONTROL_PLANE_CHANNEL_ID:
+        required: true
+
+permissions: {}
+
+jobs:
+  deploy-pr:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read # to checkout this repo's deploy scripts; cross-repo writes use the App token
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Staging (devops)
+            repo: rudder-devops
+            targets: staging-dt staging-ut
+            branch: shared-transformer-staging-${{ inputs.version }}
+            title: 'chore: upgrade staging env transformers to ${{ inputs.version }}'
+            body: 'Automated PR to update staging transformer and user-transformer images to ${{ inputs.version }}'
+            reviewers: ''
+          - name: Shared Transformers (devops)
+            repo: rudder-devops
+            targets: shared-dt
+            branch: shared-transformer-${{ inputs.version }}
+            title: 'chore: upgrade shared transformers to ${{ inputs.version }}'
+            body: 'Automated PR to update production shared transformers image to ${{ inputs.version }}'
+            reviewers: ''
+          - name: Hosted Transformer (devops)
+            repo: rudder-devops
+            targets: hosted-dt
+            branch: hosted-transformer-${{ inputs.version }}
+            title: 'chore: upgrade hosted transformer to ${{ inputs.version }}'
+            body: 'Automated PR to update production hosted transformer image to ${{ inputs.version }}'
+            reviewers: ''
+          - name: Dedicated Transformer (operator)
+            repo: rudderstack-operator
+            targets: operator-dt
+            branch: dedicated-transformer-${{ inputs.version }}
+            title: 'chore: upgrade dedicated transformer default version to ${{ inputs.version }}'
+            body: 'Automated PR to update dedicated transformer default version to ${{ inputs.version }}'
+            reviewers: ''
+          - name: Shared User-Transformers (devops)
+            repo: rudder-devops
+            targets: shared-ut
+            branch: shared-user-transformer-upgrade
+            rolling: true
+            title: 'chore: upgrade shared user-transformers to ut-${{ inputs.version }}'
+            body: 'Automated PR to update production shared user-transformers image to ut-${{ inputs.version }}'
+            reviewers: itsmihir,fracasula
+          - name: Hosted User-Transformer (devops)
+            repo: rudder-devops
+            targets: hosted-ut
+            branch: hosted-user-transformer-upgrade
+            rolling: true
+            title: 'chore: upgrade hosted user-transformer to ut-${{ inputs.version }}'
+            body: 'Automated PR to update production hosted user-transformer image to ut-${{ inputs.version }}'
+            reviewers: itsmihir,fracasula
+          - name: Dedicated User-Transformers (devops)
+            repo: rudder-devops
+            targets: dedicated-ut
+            branch: dedicated-user-transformer-upgrade
+            rolling: true
+            title: 'chore: upgrade dedicated user-transformers to ut-${{ inputs.version }}'
+            body: 'Automated PR to update dedicated user-transformer default version to ut-${{ inputs.version }}'
+            reviewers: itsmihir,fracasula
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Generate GitHub App Token
+        id: generate-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_PRIVATE_KEY }}
+          permission-contents: write # to create commits and push branches
+          permission-pull-requests: write # to create and update PRs
+          repositories: ${{ matrix.repo }} # only the deploy repo this job writes to
+
+      - name: Checkout deploy repo
+        # github-signed-commit runs git at the workspace root and pushes with these credentials.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: rudderlabs/${{ matrix.repo }}
+          token: ${{ steps.generate-token.outputs.token }}
+
+      - name: Checkout deploy scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .transformer
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            .github/scripts
+
+      - name: Set image tags
+        env:
+          TARGETS: ${{ matrix.targets }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          for target in $TARGETS; do
+            .transformer/.github/scripts/devops/set-image-tags.sh "$target" "$VERSION"
+          done
+
+      # A re-run of an old release must not replace the pending UT bump of a newer one.
+      - name: Check this is still the highest release
+        id: highest
+        if: ${{ matrix.rolling }}
+        uses: ./.transformer/.github/actions/is-highest-release
+        with:
+          version: ${{ inputs.version }}
+          token: ${{ github.token }}
+
+      - name: Open or update the deploy PR
+        uses: ./.transformer/.github/actions/open-devops-pr
+        with:
+          token: ${{ steps.generate-token.outputs.token }}
+          repository: rudderlabs/${{ matrix.repo }}
+          branch: ${{ matrix.rolling && steps.highest.outputs.is_highest != 'true' && format('{0}-{1}', matrix.branch, inputs.version) || matrix.branch }}
+          title: ${{ matrix.title }}
+          body: ${{ matrix.body }}
+          reviewers: ${{ matrix.reviewers }}
+
+  notify-control-plane:
+    name: Notify Control Plane Team
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [deploy-pr]
+    if: ${{ !cancelled() }}
+    permissions: {}
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Generate GitHub App Token
+        id: generate-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_PRIVATE_KEY }}
+          permission-pull-requests: read # to look up the UT deploy PRs
+          repositories: rudder-devops
+
+      # Matrix jobs cannot pass per-job outputs, so look the PRs up by title.
+      - name: Find the UT deploy PRs
+        id: prs
+        env:
+          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          links=""
+          add() {
+            local url
+            url=$(gh pr list --repo rudderlabs/rudder-devops --state open --limit 200 --json title,url \
+              --jq "[.[] | select(.title == \"$2 to ut-$VERSION\")][0].url // empty")
+            if [[ -n "$url" ]]; then links+="\\n• <$url|$1>"; fi
+          }
+          add "Shared User Transformer" "chore: upgrade shared user-transformers"
+          add "Hosted User Transformer" "chore: upgrade hosted user-transformer"
+          add "Dedicated User Transformer" "chore: upgrade dedicated user-transformers"
+          echo "links=$links" >> "$GITHUB_OUTPUT"
+
+      - name: Notify Control Plane Team
+        if: steps.prs.outputs.links != ''
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
+        continue-on-error: true
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          payload: |
+            {
+              "channel": "${{ secrets.SLACK_CONTROL_PLANE_CHANNEL_ID }}",
+              "text": "*UT Deployment PRs Created*\nCC: @control-plane-on-call",
+              "blocks": [
+                {
+                  "type": "header",
+                  "text": {
+                    "type": "plain_text",
+                    "text": "🚀 User Transformer Deployment - DevOps PRs Ready"
+                  }
+                },
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "Version: `ut-${{ inputs.version }}`\n\nPRs created for review:${{ steps.prs.outputs.links }}\n\nPlease review and merge the DevOps PRs."
+                  }
+                }
+              ]
+            }

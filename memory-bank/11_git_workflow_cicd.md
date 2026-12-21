@@ -6,38 +6,31 @@ This document outlines the Git workflow, branching strategy, and CI/CD pipeline 
 
 ### Branching Strategy
 
-The repository follows a modified GitFlow branching strategy:
+The repository uses a single trunk with release-please (see `docs/RELEASE_PROCESS.md`):
 
-1. **`develop`**: The main development branch where all feature branches are merged
-2. **`main`**: The production branch that contains stable, released code
-3. **`feature/*`**: Feature branches for new features and enhancements
-4. **`fix/*`**: Branches for bug fixes
-5. **`release/*`**: Release branches created from `develop` for preparing releases
-6. **`hotfix/*`**: Hotfix branches created from `main` for urgent production fixes
+1. **`main`**: The only long-lived branch. Every PR targets it; it is always safe to release (risky work sits behind env flags)
+2. **`feature/*`**: Feature branches for new features and enhancements
+3. **`fix/*`**: Branches for bug fixes
+4. **`release/X.Y.x`**: Rare, short-lived patch branches cut from a release tag by the "Create Release Branch" workflow; only `fix`/`chore` cherry-picks
 
 ### Workflow Process
 
 1. **Feature Development**:
 
-   - Create a feature branch from `develop`: `feature/description` or `fix/description`
+   - Create a branch from `main`: `feature/description` or `fix/description`
    - Implement changes and commit with conventional commit messages
-   - Create a pull request to merge back into `develop`
-   - After review and approval, merge into `develop`
+   - Create a pull request into `main`; after review and approval, squash-merge it
 
-2. **Release Process**:
+2. **Release Process** (release-please):
 
-   - Create a release branch from `develop`: `release/vX.Y.Z`
-   - Perform final testing and fixes on the release branch
-   - Create a pull request to merge into `main`
-   - After approval, merge into `main` and tag the release
-   - Merge back into `develop` to incorporate any release fixes
+   - Every merge to `main` updates one release PR, `chore(release): X.Y.Z`
+   - Approving and merging it tags the release, builds the images once and opens the deploy PRs
 
-3. **Hotfix Process**:
-   - Create a hotfix branch from `main`: `hotfix/vX.Y.Z`
-   - Implement the fix and commit with conventional commit messages
-   - Create a pull request to merge into `main`
-   - After approval, merge into `main` and tag the hotfix release
-   - Merge back into `develop` to incorporate the hotfix
+3. **Urgent Fix Process** (rare):
+   - Merge the fix to `main`, then usually just merge the release PR
+   - Only if something on `main` must not ship: run "Create Release Branch", cherry-pick the fix into
+     `release/X.Y.x` through a PR, and merge the patch release PR release-please opens there
+   - Nothing is merged back to `main`
 
 ## Commit Standards
 
@@ -146,24 +139,17 @@ The repository uses GitHub Actions for CI/CD with the following key workflows:
    - Pushes images to DockerHub
    - Creates multi-architecture manifests
 
-2. **Draft New Release** (`draft-new-release.yml`):
+2. **Release Please** (`release-please.yml`): keeps the release PR open; merging it tags and
+   publishes the release, tags `go/vX.Y.Z`, then calls `release-build.yml`
 
-   - Triggered manually by release stakeholders
-   - Calculates the next version based on conventional commits
-   - Creates a release branch
-   - Updates changelog and bumps version
-   - Creates a pull request to merge into main
+3. **Release Build** (`release-build.yml`): builds the transformer and UT images once from the release
+   commit, then `release-deploy.yml` (staging and prod deploy PRs), the ingestion-service update and Slack
 
-3. **Publish New Release** (`publish-new-release.yml`):
-
-   - Creates GitHub releases
-   - Publishes release notes
-
-4. **Deployment Preparation**:
-   - `prepare-for-dev-deploy.yml`: Prepares for development deployment
-   - `prepare-for-staging-deploy.yml`: Prepares for staging deployment
-   - `prepare-for-prod-dt-deploy.yml`: Prepares for production deployment
-   - `prepare-for-prod-ut-deploy.yml`: Prepares for user transformation deployment
+4. **Other release workflows**:
+   - `prepare-for-dev-deploy.yml`: `latest` dev images on every merge to `main`
+   - `release-pr-reminder.yml`: lists deploy PRs still open on the release PR
+   - `create-release-branch.yml`: creates `release/X.Y.x` for an urgent patch
+   - `prepare-for-prod-rollback.yml`: rollback PRs
 
 ### CI/CD Process Flow
 
@@ -183,19 +169,16 @@ The repository uses GitHub Actions for CI/CD with the following key workflows:
 
    - Code is reviewed by team members
    - Automated checks must pass
-   - PR is approved and merged to develop
+   - PR is approved and merged to main
 
 4. **Release Preparation**:
 
-   - Release branch is created
-   - Version is bumped and changelog updated
-   - PR is created to merge into main
+   - release-please updates the release PR (version bump and changelog) on every merge
 
 5. **Continuous Deployment**:
-   - Docker images are built and tested
-   - Images are pushed to DockerHub
-   - Deployment preparation workflows run
-   - Release is published to GitHub
+   - Merging the release PR tags and publishes the release
+   - Docker images are built once from the release commit and pushed
+   - Staging and prod deploy PRs are opened
 
 ## Git Hooks
 
@@ -215,63 +198,17 @@ The repository uses Semantic Versioning (SemVer) with automated version calculat
 
 1. **Version Format**: `MAJOR.MINOR.PATCH` (e.g., `1.2.3`)
 2. **Version Bumping**:
-   - `feat` commits trigger a MINOR version bump
-   - `fix` commits trigger a PATCH version bump
-   - Breaking changes trigger a MAJOR version bump
+   - A `feat` since the last release bumps the MINOR version; otherwise the PATCH version is bumped
+   - Create a `release/X.Y.x` branch only for a minor older than the one in `main`'s release PR, or both would release the same version
+   - Every commit type is releasable, so every merge to `main` updates the release PR
 3. **Tools**:
-   - `standard-version`: Automates version bumping and changelog generation
-   - Conventional commits determine the next version
+   - `release-please`: version bumping, changelog and GitHub releases (`release-please-config.json`)
 
 ## Release Process
 
-1. **Initiate Release**:
+See `docs/RELEASE_PROCESS.md` for the full process.
 
-   - A release stakeholder triggers the draft-new-release workflow
-   - The workflow calculates the next version based on commits
-
-2. **Prepare Release**:
-
-   - A release branch is created
-   - Version is bumped and changelog updated
-   - PR is created to merge into main
-
-3. **Review and Approve**:
-
-   - The release PR is reviewed and approved
-   - Tests and checks must pass
-
-4. **Publish Release**:
-
-   - The release is merged into main
-   - GitHub release is created with release notes
-   - Docker images are built and published
-
-5. **Post-Release**:
-   - Changes are merged back to develop
-   - Development continues on the next version
-
-## Hotfix Process
-
-1. **Identify Issue**:
-
-   - A critical issue is identified in production
-
-2. **Create Hotfix**:
-
-   - A hotfix branch is created from main
-   - The fix is implemented and tested
-
-3. **Review and Approve**:
-
-   - The hotfix PR is reviewed and approved
-   - Tests and checks must pass
-
-4. **Publish Hotfix**:
-
-   - The hotfix is merged into main
-   - Version is bumped (PATCH)
-   - GitHub release is created
-   - Docker images are built and published
-
-5. **Merge Back**:
-   - The hotfix is merged back to develop
+1. **Release**: approve and merge the release PR on `main` (read the pending-deploy comment first)
+2. **Build and deploy**: the images are built once, and staging and prod deploy PRs are opened; a person merges them
+3. **Urgent fix**: merge the fix to `main`; if `main` cannot ship, run "Create Release Branch", cherry-pick
+   the fix into `release/X.Y.x` and merge the patch release PR there. Nothing is merged back to `main`

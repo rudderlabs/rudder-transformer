@@ -65,6 +65,10 @@ jobs:
 
           tag="$INPUT_TAG"
           if [[ -z "$tag" ]]; then
+            if ! [[ "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::shared prod version '$current' is not X.Y.Z. Run again with a tag."
+              exit 1
+            fi
             tag=$( { gh api "repos/$REPO/tags" --paginate --jq '.[].name' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$'; echo "v$current"; } |
               sort -uV | grep -B1 -x "v$current" | head -n 1)
             if [[ "$tag" == "v$current" ]]; then

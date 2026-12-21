@@ -47,10 +47,11 @@ function getEventFromV2Request(sourceEvent) {
 const process = async (payload) => {
   const event = getEventFromV2Request(payload);
 
+  const sourceId = payload.source?.ID;
   if (isShopifyPixelEvent(event)) {
-    return processPixelEvents(event);
+    return processPixelEvents(event, sourceId);
   }
-  return processTrackerEvents(event);
+  return processTrackerEvents(event, sourceId);
 };
 
 module.exports = { process };

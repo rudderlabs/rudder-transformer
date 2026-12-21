@@ -16,6 +16,7 @@ const {
 } = require('./util');
 const logger = require('../../../logger');
 const { RedisDB } = require('../../../util/redis/redisConnector');
+const { shopifyRedisKey } = require('../utils');
 const { removeUndefinedAndNullValues, isDefinedAndNotNull } = require('../../../v0/util');
 const Message = require('../../message');
 const { EventType } = require('../../../constants');
@@ -141,15 +142,21 @@ const createMessageForEvent = (event, shopifyTopic) => {
   return trackPayloadBuilder(event, shopifyTopic);
 };
 
-const handleCartsUpdate = async (event, metricMetadata) => {
+const handleCartsUpdate = async (event, metricMetadata, sourceId) => {
   validateLineItems(event.line_items);
-  const redisData = await getDataFromRedis(event.id || event.token, metricMetadata, 'Cart Update');
+  const redisData = await getDataFromRedis(
+    event.id || event.token,
+    metricMetadata,
+    'Cart Update',
+    sourceId,
+  );
 
   const isValidEvent = await checkAndUpdateCartItems(
     event,
     redisData,
     metricMetadata,
     'carts_update',
+    sourceId,
   );
 
   if (!isValidEvent) {
@@ -167,11 +174,13 @@ const enrichNonIdentifyMessage = async (
   shopifyTopic,
   metricMetadata,
   redisData,
+  sourceId,
 ) => {
   const { anonymousId, sessionId } = await getAnonymousIdAndSessionId(
     message,
     { shopifyTopic, ...metricMetadata },
     redisData,
+    sourceId,
   );
 
   if (isDefinedAndNotNull(anonymousId)) {
@@ -185,7 +194,7 @@ const enrichNonIdentifyMessage = async (
   }
 };
 
-const enrichMessage = async (message, event, shopifyTopic, metricMetadata, redisData) => {
+const enrichMessage = async (message, event, shopifyTopic, metricMetadata, redisData, sourceId) => {
   if (message.userId) {
     // eslint-disable-next-line no-param-reassign
     message.userId = String(message.userId);
@@ -199,7 +208,7 @@ const enrichMessage = async (message, event, shopifyTopic, metricMetadata, redis
   }
 
   if (message.type !== EventType.IDENTIFY) {
-    await enrichNonIdentifyMessage(message, event, shopifyTopic, metricMetadata, redisData);
+    await enrichNonIdentifyMessage(message, event, shopifyTopic, metricMetadata, redisData, sourceId);
   }
 
   // Set common properties for all messages
@@ -220,7 +229,7 @@ const enrichMessage = async (message, event, shopifyTopic, metricMetadata, redis
   return removeUndefinedAndNullValues(message);
 };
 
-const processEvent = async (inputEvent, metricMetadata) => {
+const processEvent = async (inputEvent, metricMetadata, sourceId) => {
   const event = lodash.cloneDeep(inputEvent);
   const shopifyTopic = getShopifyTopic(event);
   delete event.query_parameters;
@@ -242,7 +251,7 @@ const processEvent = async (inputEvent, metricMetadata) => {
   let redisData;
   // Special handling for carts_update
   if (shopifyTopic === 'carts_update') {
-    const result = await handleCartsUpdate(event, metricMetadata);
+    const result = await handleCartsUpdate(event, metricMetadata, sourceId);
     if (result.invalidEvent) {
       return NO_OPERATION_SUCCESS;
     }
@@ -251,14 +260,18 @@ const processEvent = async (inputEvent, metricMetadata) => {
 
   // Handle all other supported events
   const message = createMessageForEvent(event, shopifyTopic);
-  return enrichMessage(message, event, shopifyTopic, metricMetadata, redisData);
+  return enrichMessage(message, event, shopifyTopic, metricMetadata, redisData, sourceId);
 };
 
 const isIdentifierEvent = (event) =>
   ['rudderIdentifier', 'rudderSessionIdentifier'].includes(event?.event);
-const processIdentifierEvent = async (event, metricMetadata) => {
+const processIdentifierEvent = async (event, metricMetadata, sourceId) => {
   const cartToken =
     typeof event.cartToken === 'string' ? event.cartToken.split('?')[0] : event.cartToken;
+  const key = shopifyRedisKey(sourceId, cartToken);
+  if (!key) {
+    return NO_OPERATION_SUCCESS;
+  }
   let value;
   let field;
   if (event.event === 'rudderIdentifier') {
@@ -296,7 +309,7 @@ const processIdentifierEvent = async (event, metricMetadata) => {
       source: metricMetadata.source,
       writeKey: metricMetadata.writeKey,
     });
-    await RedisDB.setVal(`${cartToken}`, value);
+    await RedisDB.setVal(key, value);
   } catch (e) {
     logger.debug(`{{SHOPIFY::}} cartToken map set call Failed due redis error ${e}`, {
       type: 'set',
@@ -313,15 +326,15 @@ const processIdentifierEvent = async (event, metricMetadata) => {
   }
   return NO_OPERATION_SUCCESS;
 };
-const process = async (event) => {
+const process = async (event, sourceId) => {
   const metricMetadata = {
     writeKey: event.query_parameters?.writeKey?.[0],
     source: 'SHOPIFY',
   };
   if (isIdentifierEvent(event)) {
-    return processIdentifierEvent(event, metricMetadata);
+    return processIdentifierEvent(event, metricMetadata, sourceId);
   }
-  const response = await processEvent(event, metricMetadata);
+  const response = await processEvent(event, metricMetadata, sourceId);
   return response;
 };
 

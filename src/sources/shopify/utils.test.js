@@ -1,4 +1,8 @@
-const { processIdentifierEvent, updateAnonymousIdToUserIdInRedis } = require('./utils');
+const {
+  shopifyRedisKey,
+  processIdentifierEvent,
+  updateAnonymousIdToUserIdInRedis,
+} = require('./utils');
 const { RedisDB } = require('../../util/redis/redisConnector');
 const stats = require('../../util/stats');
 
@@ -22,6 +26,15 @@ describe('Shopify Utils Tests', () => {
     RedisDB.getVal.mockResolvedValue(null);
   });
 
+  const sourceId = 'shopify-source-1';
+
+  it('constructs a source-scoped key only with both identifiers', () => {
+    expect(shopifyRedisKey(sourceId, 'cart123')).toBe('shopify-source-1:pixel:cart123');
+    expect(shopifyRedisKey(null, 'cart123')).toBeNull();
+    expect(shopifyRedisKey(sourceId, undefined)).toBeNull();
+    expect(shopifyRedisKey(sourceId, '')).toBeNull();
+  });
+
   describe('processIdentifierEvent', () => {
     it('should process valid identifier event', async () => {
       const event = {
@@ -32,7 +45,7 @@ describe('Shopify Utils Tests', () => {
         action: 'stitchCartTokenToAnonId',
       };
 
-      const result = await processIdentifierEvent(event);
+      const result = await processIdentifierEvent(event, sourceId);
       expect(result).toEqual({
         outputToSource: {
           body: Buffer.from('OK').toString('base64'),
@@ -41,7 +54,7 @@ describe('Shopify Utils Tests', () => {
         statusCode: 200,
       });
       expect(RedisDB.setVal).toHaveBeenCalledWith(
-        'pixel:cart123',
+        `${sourceId}:pixel:cart123`,
         ['anonymousId', 'anon123'],
         43200,
       );
@@ -55,7 +68,7 @@ describe('Shopify Utils Tests', () => {
         action: 'stitchUserIdToAnonId',
       };
 
-      const result = await processIdentifierEvent(event);
+      const result = await processIdentifierEvent(event, sourceId);
       expect(result).toEqual({
         outputToSource: {
           body: Buffer.from('OK').toString('base64'),
@@ -63,7 +76,38 @@ describe('Shopify Utils Tests', () => {
         },
         statusCode: 200,
       });
-      expect(RedisDB.setVal).toHaveBeenCalledWith('pixel:anon123', ['userId', 'user123'], 86400);
+      expect(RedisDB.setVal).toHaveBeenCalledWith(
+        `${sourceId}:pixel:anon123`,
+        ['userId', 'user123'],
+        86400,
+      );
+    });
+
+    it.each(['stitchCartTokenToAnonId', 'stitchUserIdToAnonId'])(
+      'does not write %s without a source ID',
+      async (action) => {
+        await processIdentifierEvent({
+          action,
+          cartToken: 'cart123',
+          anonymousId: 'anon123',
+          userId: 'user123',
+        });
+        expect(RedisDB.setVal).not.toHaveBeenCalled();
+      },
+    );
+
+    it('uses separate mappings for the same cart token in different sources', async () => {
+      const event = {
+        action: 'stitchCartTokenToAnonId',
+        cartToken: 'cart123',
+        anonymousId: 'anon123',
+      };
+      await processIdentifierEvent(event, sourceId);
+      await processIdentifierEvent(event, 'shopify-source-2');
+      expect(RedisDB.setVal.mock.calls).toEqual([
+        [`${sourceId}:pixel:cart123`, ['anonymousId', 'anon123'], 43200],
+        ['shopify-source-2:pixel:cart123', ['anonymousId', 'anon123'], 43200],
+      ]);
     });
 
     it('should reject when the userId mapping write fails', async () => {
@@ -75,7 +119,9 @@ describe('Shopify Utils Tests', () => {
         action: 'stitchUserIdToAnonId',
       };
 
-      await expect(processIdentifierEvent(event)).rejects.toThrow('Error setting value in Redis');
+      await expect(processIdentifierEvent(event, sourceId)).rejects.toThrow(
+        'Error setting value in Redis',
+      );
     });
   });
 
@@ -84,8 +130,12 @@ describe('Shopify Utils Tests', () => {
       const anonymousId = 'anon123';
       const userId = 'user123';
 
-      await updateAnonymousIdToUserIdInRedis(anonymousId, userId);
-      expect(RedisDB.setVal).toHaveBeenCalledWith('pixel:anon123', ['userId', 'user123'], 86400);
+      await updateAnonymousIdToUserIdInRedis(anonymousId, userId, sourceId);
+      expect(RedisDB.setVal).toHaveBeenCalledWith(
+        `${sourceId}:pixel:anon123`,
+        ['userId', 'user123'],
+        86400,
+      );
       expect(stats.increment).toHaveBeenCalledWith('shopify_pixel_userid_mapping', {
         action: 'stitchUserIdToAnonId',
         operation: 'set',
@@ -93,10 +143,15 @@ describe('Shopify Utils Tests', () => {
     });
 
     it('should handle missing parameters', async () => {
-      await updateAnonymousIdToUserIdInRedis(null, 'user123');
+      await updateAnonymousIdToUserIdInRedis(null, 'user123', sourceId);
       expect(RedisDB.setVal).not.toHaveBeenCalled();
 
-      await updateAnonymousIdToUserIdInRedis('anon123', null);
+      await updateAnonymousIdToUserIdInRedis('anon123', null, sourceId);
+      expect(RedisDB.setVal).not.toHaveBeenCalled();
+    });
+
+    it('does not write a mapping without a source ID', async () => {
+      await updateAnonymousIdToUserIdInRedis('anon123', 'user123');
       expect(RedisDB.setVal).not.toHaveBeenCalled();
     });
   });

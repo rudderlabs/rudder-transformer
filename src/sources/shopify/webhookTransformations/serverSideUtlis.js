@@ -6,6 +6,7 @@ const { extractEmailFromPayload, validateLineItems } = require('../tracker/util'
 const { constructPayload } = require('../../../v0/util');
 const { INTEGERATION, lineItemsMappingJSON, productMappingJSON } = require('../config');
 const { RedisDB } = require('../../../util/redis/redisConnector');
+const { shopifyRedisKey } = require('../utils');
 const stats = require('../../../util/stats');
 
 /**
@@ -92,7 +93,7 @@ const addCartTokenHashToTraits = (message, event) => {
  * @param {Object} event raw shopify event payload
  * @param {Object} metricMetadata metric metadata object
  */
-const setAnonymousId = async (message, event, metricMetadata) => {
+const setAnonymousId = async (message, event, metricMetadata, sourceId) => {
   const anonymousId = getAnonymousIdFromAttributes(event);
   const cartToken = getCartToken(event);
   const cartTokenHash = cartToken ? uuidv5(cartToken) : null;
@@ -102,7 +103,8 @@ const setAnonymousId = async (message, event, metricMetadata) => {
   // if anonymousId is not present in note_attributes or note_attributes is not present, query redis for anonymousId
   // when cart_token is present
   else if (cartToken) {
-    const redisData = await RedisDB.getVal(`pixel:${cartToken}`);
+    const cartTokenKey = shopifyRedisKey(sourceId, cartToken);
+    const redisData = cartTokenKey ? await RedisDB.getVal(cartTokenKey) : null;
     if (redisData?.anonymousId) {
       message.anonymousId = redisData.anonymousId;
       stats.increment('shopify_pixel_cart_token_mapping', {

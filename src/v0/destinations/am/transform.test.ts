@@ -147,8 +147,16 @@ describe('AM malformed traits', () => {
       const [{ body }] = process(buildEvent('identify', place(traits), Config));
       const [event] = body.JSON.events;
 
-      expect(event).toMatchObject({ event_type: '$identify', user_id: 'user-1' });
-      expect(event.user_properties).toEqual(emptyUserProperties);
+      // the whole event is compared: string traits used to leak into device_id, country, etc.
+      expect(JSON.parse(JSON.stringify(event))).toEqual({
+        event_type: '$identify',
+        user_id: 'user-1',
+        device_id: 'anon-1',
+        time: 1788371473000,
+        session_id: -1,
+        library: 'rudderstack',
+        user_properties: emptyUserProperties,
+      });
     },
   );
 
@@ -158,12 +166,27 @@ describe('AM malformed traits', () => {
       const [{ body }] = process(buildEvent('track', place(traits), Config));
       const [event] = body.JSON.events;
 
-      expect(event).toMatchObject({
+      expect(JSON.parse(JSON.stringify(event))).toEqual({
         event_type: 'Clicked',
         user_id: 'user-1',
+        device_id: 'anon-1',
+        time: 1788371473000,
+        session_id: -1,
+        library: 'rudderstack',
         event_properties: { button: 'buy' },
+        user_properties: emptyUserProperties,
       });
-      expect(event.user_properties).toEqual(emptyUserProperties);
+    },
+  );
+
+  it.each(malformedTraits)(
+    'rejects a group call that reads its group from $traitsName traits',
+    ({ traits }) => {
+      const Config = { ...destination.Config, groupTypeTrait: 'type', groupValueTrait: 'name' };
+
+      expect(() => process(buildEvent('group', { traits }, Config))).toThrow(
+        'Group call parameters are not valid',
+      );
     },
   );
 

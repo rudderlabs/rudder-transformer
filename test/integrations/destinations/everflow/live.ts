@@ -8,8 +8,9 @@ const CLICK_RESOURCE = 'everflow-click';
 const ADVERTISER_RESOURCE = 'everflow-advertiser';
 // No advertiser on the test network has this ID; Everflow checks a click postback's aid against the click.
 const MISMATCHED_ADVERTISER_ID = '987654321';
-// Everflow refuses a postback with an empty 204; assert that status, not just any failure.
-const EVERFLOW_REJECTED = [{ endpoint: 'postback', accepts: (status: number) => status === 204 }];
+// Everflow refuses a postback with an empty 204; assert that status, not just any failure. The
+// endpoint is the request path: the live postback URL is the tracking domain root.
+const EVERFLOW_REJECTED = [{ endpoint: '/', accepts: (status: number) => status === 204 }];
 // keepAlive:false so the click socket doesn't linger as an open handle.
 const agent = new Agent({ keepAlive: false });
 

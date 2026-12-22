@@ -46,7 +46,8 @@ jobs:
         with:
           token: ${{ steps.generate-token.outputs.token }}
           target-branch: ${{ github.ref_name }}
-          config-file: release-please-config.json
+          # release/* only ever releases the next patch.
+          config-file: ${{ startsWith(github.ref_name, 'release/') && 'release-please-config.patch.json' || 'release-please-config.json' }}
           manifest-file: .release-please-manifest.json
 
   release-build:

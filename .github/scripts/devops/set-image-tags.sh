@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
 # Sets the transformer image tag for one deploy target. Run from the root of the deploy repo.
-# Usage: set-image-tags.sh <target> <X.Y.Z>
+# Usage: set-image-tags.sh <target> <X.Y.Z> [upgrade|rollback]
+# A file is left alone when the change would go the wrong way: an upgrade never lowers a newer version,
+# and a rollback never raises an older one.
 set -euo pipefail
 
 target="${1:-}"
 version="${2:-}"
+direction="${3:-upgrade}"
+
+if [[ "$direction" != "upgrade" && "$direction" != "rollback" ]]; then
+  echo "::error::invalid direction '$direction' (expected upgrade or rollback)" >&2
+  exit 1
+fi
 
 if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "::error::invalid version '$version' (expected X.Y.Z)" >&2
@@ -16,6 +24,18 @@ ut_tag="ut-$version"
 
 # set_tag <file> <yq path> <tag>
 set_tag() {
+  local current lower
+  current=$(yq eval "$2" "$1")
+  current=${current#ut-}
+  current=${current#staging-}
+  if [[ "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$current" != "$version" ]]; then
+    lower=$(printf '%s\n' "$current" "$version" | sort -V | head -n 1)
+    if [[ "$direction" == "upgrade" && "$lower" == "$version" ]] ||
+      [[ "$direction" == "rollback" && "$lower" == "$current" ]]; then
+      echo "Skipping $1 $2: it runs $current, and $direction to $version would go the wrong way." >&2
+      return 0
+    fi
+  fi
   TAG="$3" yq eval -i "$2 = strenv(TAG)" "$1"
   echo "$1"
 }

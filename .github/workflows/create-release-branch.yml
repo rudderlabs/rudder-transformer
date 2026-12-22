@@ -74,6 +74,27 @@ jobs:
             echo "::error::'$tag' is not a release tag (expected vX.Y.Z)."
             exit 1
           fi
+          tags=$(gh api "repos/$REPO/tags" --paginate --jq '.[].name' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$')
+          line=${tag#v}
+          line=${line%.*}
+          # A branch from an older patch would release a version that already exists.
+          newest=$(grep -F "v$line." <<<"$tags" | sort -V | tail -n 1)
+          if [[ -z "$INPUT_TAG" ]]; then
+            tag="$newest"
+          elif [[ "$tag" != "$newest" ]]; then
+            echo "::error::$tag is not the newest release of $line.x. Use $newest."
+            exit 1
+          fi
+          # main must not be able to release a patch of the same minor.
+          next=$(gh api "repos/$REPO/pulls?state=open&base=main&per_page=100" \
+            --jq '.[] | select(.head.ref | startswith("release-please--branches--main")) | .title' |
+            sed -n 's/^chore(release): \([0-9.]*\)$/\1/p' | head -n 1)
+          next=${next:-$(sort -V <<<"$tags" | tail -n 1)}
+          next=${next#v}
+          if [[ "${next%.*}" == "$line" ]]; then
+            echo "::error::main can still release a $line.x patch ($next), so release the fix from main (docs/RELEASE_PROCESS.md, Urgent fixes)."
+            exit 1
+          fi
           if ! gh api "repos/$REPO/releases/tags/$tag" >/dev/null 2>&1; then
             echo "::error::$tag has no GitHub release."
             exit 1

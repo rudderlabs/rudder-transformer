@@ -54,7 +54,9 @@ jobs:
   resolve:
     name: Resolve release
     needs: [validate-actor]
-    if: ${{ !cancelled() && (needs.validate-actor.result == 'success' || needs.validate-actor.result == 'skipped') }}
+    if: >-
+      ${{ !cancelled() && (needs.validate-actor.result == 'success' || needs.validate-actor.result == 'skipped')
+      && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

@@ -57,20 +57,22 @@ Staging and prod run the same image. `latest` and `ut-latest` move only for the 
 
 ### Release branches
 
-Check both rules before creating one. Nothing checks them for you, and breaking either makes two releases
-claim the same version.
+Two rules keep a release branch from claiming a version that `main` releases too. **Create Release Branch**
+refuses to break either:
 
-- **The minor must be older than the one in the open release PR.** If the release PR is `1.178.0`, a release
-  branch can patch `1.177`. If the release PR is `1.177.1`, do not create `release/1.177.x`: both would
-  release `1.177.1`. Merge the release PR instead.
-- **The branch must start from the latest tag of that minor.** If prod runs `1.177.0` but `v1.177.1` is already
-  released, branch from `v1.177.1`: a branch from `v1.177.0` would try to release `1.177.1` again. The patch
-  then also ships what is in `1.177.1`.
+- **The minor must be older than the one `main` releases next.** If the release PR is `1.178.0`, a release
+  branch can patch `1.177`. If the release PR is `1.177.1`, it cannot: both would release `1.177.1`. Merge
+  the release PR instead.
+- **The branch starts from the latest tag of that minor.** If prod runs `1.177.0` but `v1.177.1` is already
+  released, the branch starts from `v1.177.1`, so the patch also ships what is in `1.177.1`.
+
+A release branch only ever releases the next patch, whatever its commits say: `release/*` uses
+`release-please-config.patch.json` (`always-bump-patch`).
 
 Steps:
 
-1. Run **Create Release Branch** from `main`. Set `tag` to the latest tag of the minor (e.g. `v1.177.0`), or
-   leave it empty when shared prod already runs that tag. It creates `release/1.177.x`.
+1. Run **Create Release Branch** from `main`. Leave `tag` empty to use the minor shared prod runs, or set it to
+   the latest tag of a minor (e.g. `v1.177.0`). It creates `release/1.177.x`.
 2. Open a PR into `release/1.177.x` that cherry-picks the fix. Only `fix` or `chore` titles are allowed.
 3. release-please opens `chore(release): 1.177.1` on that branch. Merge it: it is released, built and
    deployed exactly like a release from `main`.
@@ -89,21 +91,23 @@ PRs into a release branch cannot carry `Release-As`, because it could produce a 
 
 Run **Prepare for Rollback in Production Environment** from `main`. Leave `tag` empty to roll back to the
 last lower version shared prod ran (a release that never reached prod is skipped), or set it to a release.
-It opens rollback PRs for shared, hosted and dedicated transformers and user-transformers.
+It opens rollback PRs for shared, hosted and dedicated transformers and user-transformers. A file already at
+or below that version, such as a user-transformer that was never upgraded, is left alone.
 
 ## Files
 
-| File                                              | Purpose                                                   |
-| ------------------------------------------------- | --------------------------------------------------------- |
-| `release-please-config.json`                      | release-please config: PR title, changelog sections       |
-| `.release-please-manifest.json`                   | current version; release-please updates it                |
-| `.github/workflows/release-please.yml`            | release PR, `vX.Y.Z` tag, then `release-build.yml`        |
-| `.github/workflows/release-build.yml`             | `go/` tag, both images once, deploy PRs, ingestion, Slack |
-| `.github/workflows/release-deploy.yml`            | one job per deploy PR                                     |
-| `.github/actions/open-devops-pr`                  | re-run-safe branch, signed commit and PR in a deploy repo |
-| `.github/actions/is-highest-release`              | re-check before moving `latest` or a rolling UT PR        |
-| `.github/scripts/release/image-state.sh`          | whether an image still has to be built                    |
-| `.github/scripts/devops/set-image-tags.sh`        | which deploy-repo files each target edits                 |
-| `.github/workflows/release-pr-reminder.yml`       | the pending-deploy comment on the release PR              |
-| `.github/workflows/create-release-branch.yml`     | creates `release/X.Y.x`                                   |
-| `.github/workflows/prepare-for-prod-rollback.yml` | rollback PRs                                              |
+| File                                              | Purpose                                                    |
+| ------------------------------------------------- | ---------------------------------------------------------- |
+| `release-please-config.json`                      | release-please config: PR title, changelog sections        |
+| `release-please-config.patch.json`                | the same, patch-only, for `release/*`                      |
+| `.release-please-manifest.json`                   | current version; release-please updates it                 |
+| `.github/workflows/release-please.yml`            | release PR, `vX.Y.Z` tag, then `release-build.yml`         |
+| `.github/workflows/release-build.yml`             | `go/` tag, both images once, deploy PRs, ingestion, Slack  |
+| `.github/workflows/release-deploy.yml`            | one job per deploy PR                                      |
+| `.github/actions/open-devops-pr`                  | re-run-safe branch, signed commit and PR in a deploy repo  |
+| `.github/actions/is-highest-release`              | re-check before moving `latest` or a rolling UT PR         |
+| `.github/scripts/release/image-state.sh`          | whether an image still has to be built                     |
+| `.github/scripts/devops/set-image-tags.sh`        | which deploy-repo files each target edits, never backwards |
+| `.github/workflows/release-pr-reminder.yml`       | the pending-deploy comment on the release PR               |
+| `.github/workflows/create-release-branch.yml`     | creates `release/X.Y.x`                                    |
+| `.github/workflows/prepare-for-prod-rollback.yml` | rollback PRs                                               |

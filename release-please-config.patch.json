@@ -1,0 +1,72 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "include-component-in-tag": false,
+  "include-v-in-tag": true,
+  "pull-request-title-pattern": "chore(release): ${version}",
+  "draft-pull-request": false,
+  "pull-request-header": ":robot: Release PR. To release: approve and merge. Merging tags `vX.Y.Z` and `go/vX.Y.Z`, builds `rudderstack/rudder-transformer:X.Y.Z` and `ut-X.Y.Z` once, and opens the staging and prod deploy PRs. Before merging, read the bot comment listing deploy PRs still open from earlier releases. See docs/RELEASE_PROCESS.md.",
+  "changelog-sections": [
+    {
+      "type": "feat",
+      "section": "Features",
+      "hidden": false
+    },
+    {
+      "type": "fix",
+      "section": "Bug Fixes",
+      "hidden": false
+    },
+    {
+      "type": "perf",
+      "section": "Performance Improvements",
+      "hidden": false
+    },
+    {
+      "type": "revert",
+      "section": "Reverts",
+      "hidden": false
+    },
+    {
+      "type": "refactor",
+      "section": "Miscellaneous",
+      "hidden": false
+    },
+    {
+      "type": "chore",
+      "section": "Miscellaneous",
+      "hidden": false
+    },
+    {
+      "type": "test",
+      "section": "Miscellaneous",
+      "hidden": false
+    },
+    {
+      "type": "ci",
+      "section": "Miscellaneous",
+      "hidden": false
+    },
+    {
+      "type": "build",
+      "section": "Miscellaneous",
+      "hidden": false
+    },
+    {
+      "type": "style",
+      "section": "Miscellaneous",
+      "hidden": false
+    },
+    {
+      "type": "docs",
+      "section": "Documentation",
+      "hidden": false
+    }
+  ],
+  "versioning": "always-bump-patch",
+  "packages": {
+    ".": {
+      "release-type": "node",
+      "changelog-path": "CHANGELOG.md"
+    }
+  }
+}

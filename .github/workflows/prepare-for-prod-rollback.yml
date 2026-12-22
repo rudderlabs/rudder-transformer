@@ -175,7 +175,7 @@ jobs:
         run: |
           set -euo pipefail
           for target in $TARGETS; do
-            .transformer/.github/scripts/devops/set-image-tags.sh "$target" "$VERSION"
+            .transformer/.github/scripts/devops/set-image-tags.sh "$target" "$VERSION" rollback
           done
 
       - name: Open or update the rollback PR

@@ -18,6 +18,9 @@ const BLACKLISTED_CHARACTERS = ['"', '<', '>', '#'];
 
 const BASE_URL = 'https://ad.doubleclick.net/ddm/activity/';
 
+// encodeURIComponent throws on lone surrogates; toWellFormed replaces them with U+FFFD
+const encodeParamValue = (value) => encodeURIComponent(String(value).toWellFormed());
+
 // transform webapp dynamicForm custom floodlight variable
 // into {property1: u1, property2: u2, ...}
 // Ref - https://support.google.com/campaignmanager/answer/2823222?hl=en
@@ -43,7 +46,7 @@ const transformCustomVariable = (customFloodlightVariable, message) => {
       // boolean values are not supported
       typeof itemValue !== 'boolean'
     ) {
-      customVariable[`u${customMapping[key].replace(/u/g, '')}`] = encodeURIComponent(itemValue);
+      customVariable[`u${customMapping[key].replace(/u/g, '')}`] = itemValue;
     }
   });
 
@@ -51,6 +54,7 @@ const transformCustomVariable = (customFloodlightVariable, message) => {
 };
 
 module.exports = {
+  encodeParamValue,
   mapFlagValue,
   transformCustomVariable,
   BASE_URL,

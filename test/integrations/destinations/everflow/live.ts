@@ -161,12 +161,12 @@ export const live = {
         },
         {
           // A rejected postback records nothing, so the same click still converts without the
-          // named event: the rejection above came from the event name.
+          // named event: the rejection above came from the event name. No retries: a click not
+          // yet recorded must fail the test, not pass it on a later attempt.
           stepType: 'pipeline',
           name: 'deliver the same click without adv_event_id',
           expectedOutputs: 1,
           expectedProxyRequests: 1,
-          retries: 2,
           seed: (ctx) =>
             trackEvent(ctx, { transactionId: transactionId(ctx) }, 'named-event-control'),
         },

@@ -119,6 +119,20 @@ describe('Everflow delivery', () => {
     expect(serialized).not.toContain('unexpected');
   });
 
+  it('treats a 204 request without params as unattributed', () => {
+    const ctx = context(204, '');
+    delete (ctx.request as { params?: unknown }).params;
+    const reason = `Everflow rejected the conversion (status 204). ${NO_ROUTE} See Everflow Conversion Report → Show Rejected for the exact reason.`;
+    expect(toDeliveryV1Response(handleDeliveryResponse(Integration, ctx), ctx, 'EVERFLOW')).toEqual(
+      {
+        status: 204,
+        message: `[EVERFLOW] ${reason}`,
+        response: [{ statusCode: 400, metadata, error: reason }],
+        statTags: { errorCategory: 'network', errorType: 'aborted' },
+      },
+    );
+  });
+
   it.each([
     {
       name: 'non-empty string',

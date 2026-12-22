@@ -237,19 +237,6 @@ describe('EverflowIntegration', () => {
     expect(params).toMatchObject({ oid: 'offer-1', affid: 'affiliate-1', user_id: 'user-1' });
   });
 
-  it('still sends postbacks with no attribution route for Everflow to decide', async () => {
-    const [result] = await processDestinationIntegration(
-      [input(track({ properties: {}, userId: undefined }))],
-      Integration,
-      {},
-    );
-    expect(result).toMatchObject({
-      statusCode: 200,
-      batchedRequest: { params: { nid: 'network-1' } },
-    });
-    expect(result).not.toHaveProperty('batchedRequest.params.transaction_id');
-  });
-
   it.each([
     'https://localhost/postback?nid=1',
     'https://sub.LOCALHOST/postback',

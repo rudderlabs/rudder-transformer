@@ -286,6 +286,33 @@ describe('EverflowIntegration', () => {
     expect(params).toMatchObject({ transaction_id: 'click-1', coupon_code: 'SPRING', aid: '4025' });
   });
 
+  it('uses a valid transaction ID alias after a blank one', () => {
+    const { params } = transform(
+      track({ properties: { transactionId: '   ', transaction_id: 'click-1' } }),
+      { ...destination.Config, advertiserId: '4025' },
+    );
+    expect(params).toHaveProperty('transaction_id', 'click-1');
+    expect(params).not.toHaveProperty('aid');
+  });
+
+  it('treats a whitespace-only coupon as no coupon on a click postback', () => {
+    const { params } = transform(
+      track({ properties: { transactionId: 'click-1', coupon: '   ' } }),
+      { ...destination.Config, advertiserId: '4025' },
+    );
+    expect(params).toHaveProperty('transaction_id', 'click-1');
+    expect(params).not.toHaveProperty('coupon_code');
+    expect(params).not.toHaveProperty('aid');
+  });
+
+  it('uses a valid coupon alias after a blank one', () => {
+    const { params } = transform(
+      track({ properties: { transactionId: 'click-1', coupon: '   ', couponCode: 'SPRING' } }),
+      { ...destination.Config, advertiserId: '4025' },
+    );
+    expect(params).toMatchObject({ coupon_code: 'SPRING', aid: '4025' });
+  });
+
   it('treats a whitespace-only transaction ID as no click', () => {
     const { params } = transform(
       track({ properties: { transactionId: '   ', oid: 'offer-1', affid: 'partner-1' } }),

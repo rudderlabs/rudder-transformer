@@ -8,6 +8,8 @@ const CLICK_RESOURCE = 'everflow-click';
 const ADVERTISER_RESOURCE = 'everflow-advertiser';
 // No advertiser on the test network has this ID; Everflow checks a click postback's aid against the click.
 const MISMATCHED_ADVERTISER_ID = '987654321';
+// Everflow refuses a postback with an empty 204; assert that status, not just any failure.
+const EVERFLOW_REJECTED = [{ endpoint: 'postback', accepts: (status: number) => status === 204 }];
 // keepAlive:false so the click socket doesn't linger as an open handle.
 const agent = new Agent({ keepAlive: false });
 
@@ -100,6 +102,7 @@ export const live = {
           expectedOutputs: 1,
           expectedProxyRequests: 1,
           expectedFailure: { items: [0] },
+          expectedRequests: EVERFLOW_REJECTED,
           seed: (ctx) =>
             trackEvent(
               ctx,
@@ -138,6 +141,7 @@ export const live = {
           expectedOutputs: 1,
           expectedProxyRequests: 1,
           expectedFailure: { items: [0] },
+          expectedRequests: EVERFLOW_REJECTED,
           seed: (ctx) => ({
             ...trackEvent(
               ctx,
@@ -178,7 +182,7 @@ export const live = {
       id: 'everflow-click-drops-mismatched-advertiser-id',
       description:
         "A click postback converts even when the event's aid isn't the click's advertiser, " +
-        'because aid is only sent on clickless postbacks (Everflow rejects a mismatched one)',
+        'because aid is left off click postbacks without a coupon (Everflow rejects a mismatched one)',
       steps: [
         { stepType: 'action', name: 'mint click', run: mintClick },
         {
@@ -208,6 +212,7 @@ export const live = {
           expectedOutputs: 1,
           expectedProxyRequests: 1,
           expectedFailure: { items: [0] },
+          expectedRequests: EVERFLOW_REJECTED,
           // Give Everflow time to record the fresh click, so the rejection can't be "click not
           // recorded yet"; the next step proves the click was recorded and valid.
           delayBeforeMs: 5000,

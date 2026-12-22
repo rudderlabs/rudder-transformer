@@ -128,6 +128,28 @@ export const live = {
       ],
     },
     {
+      id: 'everflow-no-attribution-rejected',
+      description:
+        'Everflow rejects (204) a postback with no click, offer/partner or coupon attribution',
+      steps: [
+        {
+          stepType: 'pipeline',
+          name: 'reject unattributed conversion',
+          expectedOutputs: 1,
+          expectedProxyRequests: 1,
+          expectedFailure: { items: [0] },
+          seed: (ctx) => ({
+            ...trackEvent(
+              ctx,
+              { order_id: ctx.identity('unattributed-order'), revenue: 10, currency: 'EUR' },
+              'unattributed',
+            ),
+            userId: ctx.identity('unattributed-user'),
+          }),
+        },
+      ],
+    },
+    {
       id: 'everflow-click-with-advertiser-id',
       description: "A click postback carrying the click's own advertiser ID converts",
       steps: [

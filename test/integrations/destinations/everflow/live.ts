@@ -155,7 +155,7 @@ export const live = {
           seed: (ctx) =>
             trackEvent(
               ctx,
-              { transactionId: transactionId(ctx), advEventId: 'Close Position' },
+              { transactionId: transactionId(ctx), advEventId: 'Purchase' },
               'named-event',
             ),
         },

@@ -43,7 +43,7 @@ export const everflowRejectionReason = (params: Record<string, unknown> = {}): s
     : 'No attribution sent: add transaction_id (click ID), or oid and affid, or coupon_code.';
   const eventIdHints = eventIdParams
     .filter((name) => has(name) && !isNumericId(params[name]))
-    .map((name) => `${name} must be a numeric Everflow event ID, not an event name.`);
+    .map((name) => `${name} must be a numeric Everflow event ID.`);
   return [
     'Everflow rejected the conversion (status 204).',
     route,

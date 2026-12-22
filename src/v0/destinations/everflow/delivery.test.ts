@@ -47,7 +47,7 @@ describe('Everflow delivery', () => {
 
   const NO_ROUTE =
     'No attribution sent: add transaction_id (click ID), or oid and affid, or coupon_code.';
-  const NAMED = (name: string) => `${name} must be a numeric Everflow event ID, not an event name.`;
+  const NAMED = (name: string) => `${name} must be a numeric Everflow event ID.`;
   const CHECK_IDS = 'Check that nid, oid and event IDs are valid and belong together.';
   const base = {
     nid: 'secret-network',
@@ -61,8 +61,8 @@ describe('Everflow delivery', () => {
       name: 'no attribution and an event name as adv_event_id',
       params: {
         ...base,
-        adv_event_id: 'Deposit Successful',
-        event_name: 'Deposit Successful',
+        adv_event_id: 'Purchase',
+        event_name: 'Purchase',
         user_id: 'secret-user',
       },
       hints: [NO_ROUTE, NAMED('adv_event_id')],

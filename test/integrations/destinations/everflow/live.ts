@@ -5,6 +5,9 @@ import type { LiveSpec, RunContext } from '../../live/types';
 
 const DEST = 'everflow';
 const CLICK_RESOURCE = 'everflow-click';
+const ADVERTISER_RESOURCE = 'everflow-advertiser';
+// No advertiser on the test network has this ID; Everflow checks a click postback's aid against the click.
+const MISMATCHED_ADVERTISER_ID = '987654321';
 // keepAlive:false so the click socket doesn't linger as an open handle.
 const agent = new Agent({ keepAlive: false });
 
@@ -22,16 +25,31 @@ const offerParams = (ctx: RunContext) => ({
 // window, so mint a fresh click every run via the tracking domain's JS SDK click endpoint.
 const mintClick = async (ctx: RunContext): Promise<void> => {
   const { origin } = new URL(String(ctx.liveSecret.config.postbackUrl));
-  const { data } = await axios.get<{ transaction_id?: string }>(`${origin}/sdk/click`, {
-    params: { ...offerParams(ctx), async: 'json' },
-    httpsAgent: agent,
-  });
+  const { data } = await axios.get<{ transaction_id?: string; aid?: number | string }>(
+    `${origin}/sdk/click`,
+    {
+      params: { ...offerParams(ctx), async: 'json' },
+      httpsAgent: agent,
+    },
+  );
   if (!data.transaction_id) {
     throw new Error(
       'Everflow returned no transaction_id - check resourceIds.offerId/affiliateId in LIVE_SECRET_EVERFLOW',
     );
   }
   ctx.register({ type: CLICK_RESOURCE, id: data.transaction_id });
+  if (data.aid !== undefined) {
+    ctx.register({ type: ADVERTISER_RESOURCE, id: String(data.aid) });
+  }
+};
+
+// The click response names the offer's advertiser, so the secret needs no advertiser ID.
+const advertiserId = (ctx: RunContext): string => {
+  const advertiser = ctx.resources.find((resource) => resource.type === ADVERTISER_RESOURCE);
+  if (!advertiser) {
+    throw new Error('Everflow click response had no aid - run the "mint click" action first');
+  }
+  return advertiser.id;
 };
 
 const transactionId = (ctx: RunContext): string => {
@@ -105,6 +123,67 @@ export const live = {
               ctx,
               { ...offerParams(ctx), order_id: ctx.identity('clickless-order') },
               'clickless',
+            ),
+        },
+      ],
+    },
+    {
+      id: 'everflow-click-with-advertiser-id',
+      description: "A click postback carrying the click's own advertiser ID converts",
+      steps: [
+        { stepType: 'action', name: 'mint click', run: mintClick },
+        {
+          stepType: 'pipeline',
+          name: 'deliver conversion with aid',
+          expectedOutputs: 1,
+          expectedProxyRequests: 1,
+          retries: 2,
+          seed: (ctx) =>
+            trackEvent(
+              ctx,
+              { transactionId: transactionId(ctx), aid: advertiserId(ctx) },
+              'click-aid',
+            ),
+        },
+      ],
+    },
+    {
+      id: 'everflow-click-with-mismatched-advertiser-id',
+      description: "Everflow rejects (204) a click postback whose aid isn't the click's advertiser",
+      steps: [
+        { stepType: 'action', name: 'mint click', run: mintClick },
+        {
+          stepType: 'pipeline',
+          name: 'reject mismatched aid',
+          expectedOutputs: 1,
+          expectedProxyRequests: 1,
+          expectedFailure: { items: [0] },
+          seed: (ctx) =>
+            trackEvent(
+              ctx,
+              { transactionId: transactionId(ctx), aid: MISMATCHED_ADVERTISER_ID },
+              'click-bad-aid',
+            ),
+        },
+      ],
+    },
+    {
+      id: 'everflow-event-name-as-advertiser-event-id',
+      description:
+        'Everflow rejects (204) an event name sent as adv_event_id, even with a valid click',
+      steps: [
+        { stepType: 'action', name: 'mint click', run: mintClick },
+        {
+          stepType: 'pipeline',
+          name: 'reject named adv_event_id',
+          expectedOutputs: 1,
+          expectedProxyRequests: 1,
+          expectedFailure: { items: [0] },
+          seed: (ctx) =>
+            trackEvent(
+              ctx,
+              { transactionId: transactionId(ctx), advEventId: 'Close Position' },
+              'named-event',
             ),
         },
       ],

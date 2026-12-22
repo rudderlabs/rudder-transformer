@@ -51,7 +51,8 @@ const resolveAmount = (message: EverflowMessage): number | undefined => {
 };
 
 // The first alias holding a number or a non-blank string wins, so a blank `aid` can't mask
-// `advertiserId`; with none, the account Advertiser ID applies.
+// `advertiserId`. The account Advertiser ID only fills clickless postbacks: Everflow already knows
+// a click's advertiser and rejects (204) a click postback whose `aid` doesn't match it.
 const resolveAdvertiserId = (
   message: EverflowMessage,
   accountAdvertiserId: EverflowDestinationConfig['advertiserId'],
@@ -121,7 +122,10 @@ export const buildEverflowParams = (
     ...pickBy(
       {
         verification_token: config.verificationToken,
-        aid: resolveAdvertiserId(message, config.advertiserId),
+        aid: resolveAdvertiserId(
+          message,
+          mappedParams.transaction_id === undefined ? config.advertiserId : undefined,
+        ),
         amount: resolveAmount(message),
         currency: resolveCurrency(message),
         timestamp: resolveTimestamp(message),

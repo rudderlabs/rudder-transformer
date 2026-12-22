@@ -260,6 +260,23 @@ describe('EverflowIntegration', () => {
     expect(params).toHaveProperty('aid', 123);
   });
 
+  it('does not add the account advertiser ID to a click postback', () => {
+    const { params } = transform(track({ properties: { transactionId: 'click-1' } }), {
+      ...destination.Config,
+      advertiserId: 123,
+    });
+    expect(params).toHaveProperty('transaction_id', 'click-1');
+    expect(params).not.toHaveProperty('aid');
+  });
+
+  it('keeps an event advertiser ID on a click postback', () => {
+    const { params } = transform(track({ properties: { transactionId: 'click-1', aid: 789 } }), {
+      ...destination.Config,
+      advertiserId: 123,
+    });
+    expect(params).toMatchObject({ transaction_id: 'click-1', aid: 789 });
+  });
+
   it('skips a whitespace-only aid in favour of the next advertiser ID alias', () => {
     const { params } = transform(track({ properties: { aid: '   ', advertiserId: 789 } }), {
       ...destination.Config,

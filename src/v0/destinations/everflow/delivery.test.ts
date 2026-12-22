@@ -49,8 +49,6 @@ describe('Everflow delivery', () => {
     'No attribution sent: add transaction_id (click ID), or oid and affid, or coupon_code.';
   const NAMED = (name: string) => `${name} must be a numeric Everflow event ID, not an event name.`;
   const CHECK_IDS = 'Check that nid, oid and event IDs are valid and belong together.';
-  const CLICKLESS_EVENT =
-    'adv_event_id without transaction_id also needs an advertiser ID, which RudderStack does not send; send it with a click or remove it.';
   const base = {
     nid: 'secret-network',
     verification_token: 'secret-token',
@@ -82,12 +80,12 @@ describe('Everflow delivery', () => {
     {
       name: 'a click with an event name as event_id',
       params: { ...base, transaction_id: 'secret-click', event_id: 'Order Completed' },
-      hints: ['Attribution sent: transaction_id.', NAMED('event_id'), CHECK_IDS],
+      hints: ['Attribution sent: transaction_id.', CHECK_IDS, NAMED('event_id')],
     },
     {
       name: 'offer and partner with a numeric adv_event_id',
       params: { ...base, oid: 'secret-offer', affid: 'secret-partner', adv_event_id: 4242 },
-      hints: ['Attribution sent: oid, affid.', CLICKLESS_EVENT, CHECK_IDS],
+      hints: ['Attribution sent: oid, affid.', CHECK_IDS],
     },
     {
       name: 'a coupon only',

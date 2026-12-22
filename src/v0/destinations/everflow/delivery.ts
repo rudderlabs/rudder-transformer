@@ -38,28 +38,18 @@ export const everflowRejectionReason = (params: Record<string, unknown> = {}): s
     (has('oid') && has('affid')) ||
     has('coupon_code') ||
     (has('email') && has('oid'));
-  const hints: string[] = [];
-  if (hasRoute) {
-    hints.push(`Attribution sent: ${routeParams.filter(has).join(', ')}.`);
-  } else {
-    hints.push(
-      'No attribution sent: add transaction_id (click ID), or oid and affid, or coupon_code.',
-    );
-  }
-  for (const name of eventIdParams) {
-    if (has(name) && !isNumericId(params[name])) {
-      hints.push(`${name} must be a numeric Everflow event ID, not an event name.`);
-    }
-  }
-  if (hasRoute && has('adv_event_id') && !has('transaction_id')) {
-    hints.push(
-      'adv_event_id without transaction_id also needs an advertiser ID, which RudderStack does not send; send it with a click or remove it.',
-    );
-  }
-  if (hasRoute) {
-    hints.push('Check that nid, oid and event IDs are valid and belong together.');
-  }
-  return ['Everflow rejected the conversion (status 204).', ...hints, SHOW_REJECTED].join(' ');
+  const route = hasRoute
+    ? `Attribution sent: ${routeParams.filter(has).join(', ')}. Check that nid, oid and event IDs are valid and belong together.`
+    : 'No attribution sent: add transaction_id (click ID), or oid and affid, or coupon_code.';
+  const eventIdHints = eventIdParams
+    .filter((name) => has(name) && !isNumericId(params[name]))
+    .map((name) => `${name} must be a numeric Everflow event ID, not an event name.`);
+  return [
+    'Everflow rejected the conversion (status 204).',
+    route,
+    ...eventIdHints,
+    SHOW_REJECTED,
+  ].join(' ');
 };
 
 // Everflow answers a rejected conversion with a bodyless 204, which the framework would otherwise

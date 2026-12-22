@@ -1,0 +1,366 @@
+# Builds the images for a release once, then opens the deploy PRs. See docs/RELEASE_PROCESS.md.
+# Dispatch it from main only when the original release run is gone.
+name: Release Build
+
+run-name: Release Build - ${{ inputs.tag }}
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag, vX.Y.Z
+        type: string
+        required: true
+      sha:
+        description: The release commit release-please tagged; the build refuses a tag that points elsewhere
+        type: string
+        required: true
+    secrets:
+      DOCKERHUB_TOKEN:
+        required: true
+      RELEASE_PRIVATE_KEY:
+        required: true
+      SLACK_BOT_TOKEN:
+        required: true
+      SLACK_RELEASE_CHANNEL_ID:
+        required: true
+      SLACK_CONTROL_PLANE_CHANNEL_ID:
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to re-send, vX.Y.Z (newest of its minor line). Dispatch from main. Never rebuilds a published image.
+        type: string
+        required: true
+
+permissions: {}
+
+# One release at a time.
+concurrency:
+  group: release-build
+  cancel-in-progress: false
+
+jobs:
+  validate-actor:
+    if: github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: read # to call reusable workflow (validate-actor.yml)
+    uses: ./.github/workflows/validate-actor.yml
+    with:
+      team_names: 'integrations,data-management'
+    secrets:
+      RELEASE_PRIVATE_KEY: ${{ secrets.RELEASE_PRIVATE_KEY }}
+
+  resolve:
+    name: Resolve release
+    needs: [validate-actor]
+    if: >-
+      ${{ !cancelled() && (needs.validate-actor.result == 'success' || needs.validate-actor.result == 'skipped')
+      && (github.event_name != 'workflow_dispatch' || github.ref == 'refs/heads/main') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read # to checkout the tag and read the release
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      sha: ${{ steps.release.outputs.sha }}
+      is_highest: ${{ steps.release.outputs.is_highest }}
+      dt_state: ${{ steps.images.outputs.dt }} # build or manifests
+      ut_state: ${{ steps.images.outputs.ut }} # build or manifests
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Check the tag format
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$TAG' is not a release tag (expected vX.Y.Z)."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+          fetch-depth: 0 # all tags, to tell whether this is the highest version
+
+      # Build only a release published by the release App, at a commit on main or its release branch.
+      - name: Check the tag is a release
+        id: release
+        env:
+          TAG: ${{ inputs.tag }}
+          EXPECTED_SHA: ${{ inputs.sha }}
+          EVENT_NAME: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse HEAD)
+          release=$(gh api "repos/$REPO/releases/tags/$TAG" --jq '"\(.author.login) \(.target_commitish)"' 2>/dev/null) || release=""
+          read -r author released_at <<<"$release"
+          if [[ "$author" != "rudderstack-github-actions[bot]" ]]; then
+            echo "::error::tag '$TAG' has no GitHub release published by the release App."
+            exit 1
+          fi
+          if ! [[ "$released_at" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::the $TAG release was cut from '$released_at', not from a commit."
+            exit 1
+          fi
+          if [[ "$released_at" != "$sha" ]]; then
+            echo "::error::tag '$TAG' points at $sha, but the release was cut at $released_at."
+            exit 1
+          fi
+          if [[ -n "$EXPECTED_SHA" && "$EXPECTED_SHA" != "$sha" ]]; then
+            echo "::error::tag '$TAG' points at $sha, not the release commit $EXPECTED_SHA."
+            exit 1
+          fi
+
+          version="${TAG#v}"
+          line="${version%.*}"
+          if ! git merge-base --is-ancestor "$sha" origin/main &&
+            ! git merge-base --is-ancestor "$sha" "origin/release/$line.x" 2>/dev/null; then
+            echo "::error::$sha is on neither main nor release/$line.x."
+            exit 1
+          fi
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            newest=$(git tag --list "v$line.*" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+            if [[ "$TAG" != "$newest" ]]; then
+              echo "::error::'$TAG' is not the newest release of $line.x ($newest). A manual run cannot send an older release."
+              exit 1
+            fi
+          fi
+
+          highest=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+          is_highest=false
+          [[ "$TAG" == "$highest" ]] && is_highest=true
+
+          {
+            echo "version=$version"
+            echo "sha=$sha"
+            echo "is_highest=$is_highest"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### Release $TAG"
+            echo "- Commit: \`$sha\`"
+            echo "- Highest version (moves latest, updates ingestion): $is_highest"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check what is already pushed
+        id: images
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          dt=$(.github/scripts/release/image-state.sh rudderstack/rudder-transformer "$VERSION")
+          ut=$(.github/scripts/release/image-state.sh rudderstack/rudder-transformer "ut-$VERSION")
+          {
+            echo "dt=$dt"
+            echo "ut=$ut"
+          } >> "$GITHUB_OUTPUT"
+          echo "- Images (build, or manifests when already built): transformer \`$dt\`, user-transformer \`$ut\`" >> "$GITHUB_STEP_SUMMARY"
+
+  go-tag:
+    name: Tag the Go module
+    needs: [resolve]
+    # The default success() check would skip this job when validate-actor is skipped.
+    if: ${{ !cancelled() && needs.resolve.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # the App token below creates the tag
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Generate GitHub App Token
+        id: generate-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_PRIVATE_KEY }}
+          permission-contents: write # to create the go/vX.Y.Z tag
+
+      # Here, not in release-please.yml, so a manual recovery run creates a missing tag too.
+      - name: Create go/vX.Y.Z on the release commit
+        env:
+          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          SHA: ${{ needs.resolve.outputs.sha }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::unexpected release: tag '$TAG', sha '$SHA'"
+            exit 1
+          fi
+          go_tag="go/$TAG"
+          existing=$(gh api "repos/$REPO/git/ref/tags/$go_tag" --jq .object.sha 2>/dev/null) || existing=""
+          if [[ -z "$existing" ]]; then
+            gh api "repos/$REPO/git/refs" --method POST -f ref="refs/tags/$go_tag" -f sha="$SHA" --silent
+            echo "Created $go_tag at $SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [[ "$existing" == "$SHA" ]]; then
+            echo "$go_tag already points at $SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::$go_tag already exists at $existing, not at the release commit $SHA"
+            exit 1
+          fi
+
+  build-transformer-image:
+    name: Build Transformer Image
+    needs: [resolve, go-tag]
+    if: ${{ !cancelled() && needs.go-tag.result == 'success' }}
+    permissions:
+      id-token: write # to pass OIDC token to reusable workflow (build-push-docker-image.yml)
+      contents: read # to checkout repository code and call reusable workflow (actions/checkout)
+    uses: ./.github/workflows/build-push-docker-image.yml
+    with:
+      image_repo: rudderstack/rudder-transformer
+      image_tag: ${{ needs.resolve.outputs.version }}
+      dockerfile: Dockerfile
+      load_target: development
+      push_target: production
+      build_type: dt
+      manifests_only: ${{ needs.resolve.outputs.dt_state == 'manifests' }}
+      ref: ${{ needs.resolve.outputs.sha }}
+      skip_tests: true
+      create_latest_tag: ${{ needs.resolve.outputs.is_highest == 'true' }}
+    secrets:
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  build-user-transformer-image:
+    name: Build User Transformer Image
+    needs: [resolve, go-tag]
+    if: ${{ !cancelled() && needs.go-tag.result == 'success' }}
+    permissions:
+      id-token: write # to pass OIDC token to reusable workflow (build-push-docker-image.yml)
+      contents: read # to checkout repository code and call reusable workflow (actions/checkout)
+    uses: ./.github/workflows/build-push-docker-image.yml
+    with:
+      image_repo: rudderstack/rudder-transformer
+      image_tag: ut-${{ needs.resolve.outputs.version }}
+      dockerfile: Dockerfile-ut-func
+      load_target: development
+      push_target: production
+      build_type: ut
+      manifests_only: ${{ needs.resolve.outputs.ut_state == 'manifests' }}
+      ref: ${{ needs.resolve.outputs.sha }}
+      skip_tests: true
+      create_latest_tag: ${{ needs.resolve.outputs.is_highest == 'true' }}
+    secrets:
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  deploy:
+    name: Deploy PRs
+    needs: [resolve, build-transformer-image, build-user-transformer-image]
+    if: >-
+      ${{ !cancelled() && needs.build-transformer-image.result == 'success'
+      && needs.build-user-transformer-image.result == 'success' }}
+    permissions:
+      contents: read # to call reusable workflow (release-deploy.yml)
+    uses: ./.github/workflows/release-deploy.yml
+    with:
+      version: ${{ needs.resolve.outputs.version }}
+    secrets:
+      RELEASE_PRIVATE_KEY: ${{ secrets.RELEASE_PRIVATE_KEY }}
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+      SLACK_CONTROL_PLANE_CHANNEL_ID: ${{ secrets.SLACK_CONTROL_PLANE_CHANNEL_ID }}
+
+  update-ingestion-service:
+    name: Update Ingestion Service
+    needs: [resolve, deploy]
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && needs.resolve.outputs.is_highest == 'true' }}
+    permissions:
+      contents: read # to call reusable workflow (update-ingestion-service.yml)
+    uses: ./.github/workflows/update-ingestion-service.yml
+    with:
+      tag: ${{ inputs.tag }}
+    secrets:
+      RELEASE_PRIVATE_KEY: ${{ secrets.RELEASE_PRIVATE_KEY }}
+
+  notify-failure:
+    name: Notify Slack on failure
+    needs:
+      [
+        resolve,
+        go-tag,
+        build-transformer-image,
+        build-user-transformer-image,
+        deploy,
+        update-ingestion-service,
+      ]
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Notify Slack Channel
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
+        continue-on-error: true
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          payload: |
+            {
+              "channel": "${{ secrets.SLACK_RELEASE_CHANNEL_ID }}",
+              "text": ":x: Rudder Transformer release ${{ inputs.tag }} failed: <${{ env.RUN_URL }}|run>. Re-run the failed jobs (docs/RELEASE_PROCESS.md, When a release run fails).\nCC: <!subteam^S02AEQL26CT>"
+            }
+
+  notify-release:
+    name: Notify Slack
+    needs: [resolve, deploy]
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && github.event_name != 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Notify Slack Channel
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
+        continue-on-error: true
+        env:
+          RELEASE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ inputs.tag }}
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          payload: |
+            {
+              "channel": "${{ secrets.SLACK_RELEASE_CHANNEL_ID }}",
+              "text": "*<${{ env.RELEASE_URL }}|${{ inputs.tag }}>*\nCC: <!subteam^S02AEQL26CT> <!subteam^S03SEKBFX0D>",
+              "blocks": [
+                {
+                  "type": "header",
+                  "text": {
+                    "type": "plain_text",
+                    "text": ":tada:  Rudder Transformer - New GitHub Release  :tada:"
+                  }
+                },
+                {
+                  "type": "divider"
+                },
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*<${{ env.RELEASE_URL }}|${{ inputs.tag }}>*\nCC: <!subteam^S02AEQL26CT> <!subteam^S03SEKBFX0D>"
+                  }
+                }
+              ]
+            }

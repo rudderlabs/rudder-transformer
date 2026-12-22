@@ -23,6 +23,10 @@ on:
       use_merge_sha:
         type: boolean
         default: false
+      ref:
+        description: Commit to build. When set, it wins over use_merge_sha (release builds pass the release commit).
+        type: string
+        default: ''
       skip_tests:
         type: boolean
         default: false
@@ -30,6 +34,10 @@ on:
       create_latest_tag:
         required: true
         type: boolean
+      manifests_only:
+        description: The -amd64 and -arm64 images are already pushed; only (re)create the multi-arch tags from them
+        type: boolean
+        default: false
     secrets:
       DOCKERHUB_TOKEN:
         required: true
@@ -43,6 +51,7 @@ jobs:
   check_actor:
     runs-on: ubuntu-latest
     name: Check if actor is dependabot
+    timeout-minutes: 5
     permissions:
       contents: read # minimum required permission for job execution
     outputs:
@@ -70,6 +79,7 @@ jobs:
   get_sha:
     runs-on: ubuntu-latest
     name: Get SHA information
+    timeout-minutes: 5
     permissions:
       contents: read # minimum required permission for job execution
     outputs:
@@ -82,18 +92,32 @@ jobs:
 
       - name: Checkout SHA
         id: getSHA
+        env:
+          REF: ${{ inputs.ref }}
+          USE_MERGE_SHA: ${{ inputs.use_merge_sha }}
+          MERGE_SHA: ${{ github.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          if ${{inputs.use_merge_sha}} == true; then
-            sha=$(echo ${{github.sha}})
+          if [[ -n "$REF" ]]; then
+            sha="$REF"
+          elif [[ "$USE_MERGE_SHA" == "true" ]]; then
+            sha="$MERGE_SHA"
           else
-            sha=$(echo ${{ github.event.pull_request.head.sha }})
+            sha="${PR_HEAD_SHA:-$MERGE_SHA}" # a push has no PR head: build the pushed commit
+          fi
+          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::'$sha' is not a commit sha."
+            exit 1
           fi
           echo "SHA: $sha"
-          echo "SHA=$sha" >> $GITHUB_OUTPUT
+          echo "SHA=$sha" >> "$GITHUB_OUTPUT"
 
   get_changed_files:
     runs-on: ubuntu-latest
     name: Get Changed files
+    timeout-minutes: 10
+    # Ana06/get-changed-files supports only these events.
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     permissions:
       contents: read # to checkout repository code and list changed files (actions/checkout, Ana06/get-changed-files)
     outputs:
@@ -115,9 +139,11 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
           format: 'json'
       - id: processing
+        env:
+          MODIFIED: ${{ steps.files.outputs.modified }}
         run: |
-          readarray -t modified_files <<<"$(jq -r '.[]' <<<'${{ steps.files.outputs.modified }}')"
-          echo "Modified files: $modified_files"
+          readarray -t modified_files <<<"$(jq -r '.[]' <<<"$MODIFIED")"
+          echo "Modified files: ${modified_files[*]}"
           found=false
           for modified_file in "${modified_files[@]}"; do
             if [[ "$modified_file" == "Dockerfile" || "$modified_file" == "docker-compose.yml" || "$modified_file" == "Dockerfile" || "$modified_file" == "Dockerfile-ut-func" ]]; then
@@ -126,7 +152,7 @@ jobs:
             fi
           done
           echo "Match Found: $found"
-          echo "::set-output name=should_execute_tests::$found"
+          echo "should_execute_tests=$found" >> "$GITHUB_OUTPUT"
 
   build-images:
     name: Build Docker Images
@@ -134,6 +160,8 @@ jobs:
       id-token: write # for AWS OIDC authentication (aws-actions/configure-aws-credentials)
       contents: read # to checkout repository code (actions/checkout)
     needs: [check_actor, get_sha, get_changed_files]
+    # A skipped get_changed_files must not skip the build.
+    if: ${{ !cancelled() && needs.check_actor.result == 'success' && needs.get_sha.result == 'success' && needs.get_changed_files.result != 'failure' && !inputs.manifests_only }}
     strategy:
       matrix:
         build-config:
@@ -146,6 +174,7 @@ jobs:
             image_tag: ${{ inputs.image_tag }}-amd64
             platform: linux/amd64
     runs-on: ${{ matrix.build-config.os }}
+    timeout-minutes: 120
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -208,7 +237,7 @@ jobs:
           platforms: ${{ matrix.build-config.platform }}
           build-args: |
             version=${{ matrix.build-config.image_tag }}
-            GIT_COMMIT_SHA=${{ github.sha }}
+            GIT_COMMIT_SHA=${{ needs.get_sha.outputs.sha }}
 
       - name: Login to DockerHub
         if: ${{ needs.check_actor.outputs.is_dependabot == 'false' }}
@@ -229,16 +258,19 @@ jobs:
           platforms: ${{ matrix.build-config.platform }}
           build-args: |
             version=${{ matrix.build-config.image_tag }}
-            GIT_COMMIT_SHA=${{ github.sha }}
+            GIT_COMMIT_SHA=${{ needs.get_sha.outputs.sha }}
 
   create-manifest-ecr:
     name: Create multi-arch manifest for ECR
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       id-token: write # for AWS OIDC authentication (aws-actions/configure-aws-credentials)
       contents: read # minimum required permission for job execution
     needs: [build-images, check_actor]
-    if: ${{ needs.check_actor.outputs.is_dependabot == 'false' }}
+    if: >-
+      ${{ !cancelled() && needs.check_actor.result == 'success' && needs.check_actor.outputs.is_dependabot == 'false'
+      && (needs.build-images.result == 'success' || (inputs.manifests_only && needs.build-images.result == 'skipped')) }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -268,9 +300,24 @@ jobs:
           tag="$ECR_REGISTRY/$IMAGE_REPO:$IMAGE_TAG"
           docker buildx imagetools create -t "$tag" "$tag-amd64" "$tag-arm64"
 
-      - name: Create latest multi-arch manifest for ECR
-        # To be triggered only for release/hotfix PR merges
+      - name: Checkout the release actions
         if: ${{ inputs.create_latest_tag == true }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions
+
+      # A re-run of an old release must not move latest back.
+      - name: Check this is still the highest release
+        id: highest
+        if: ${{ inputs.create_latest_tag == true }}
+        uses: ./.github/actions/is-highest-release
+        with:
+          version: ${{ inputs.image_tag }}
+          token: ${{ github.token }}
+
+      - name: Create latest multi-arch manifest for ECR
+        if: ${{ steps.highest.outputs.is_highest == 'true' }}
         env:
           ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
           IMAGE_REPO: ${{ inputs.image_repo }}
@@ -283,10 +330,13 @@ jobs:
   create-manifest-dockerhub:
     name: Create multi-arch manifest for DockerHub
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read # minimum required permission for job execution
     needs: [build-images, check_actor]
-    if: ${{ needs.check_actor.outputs.is_dependabot == 'false' }}
+    if: >-
+      ${{ !cancelled() && needs.check_actor.result == 'success' && needs.check_actor.outputs.is_dependabot == 'false'
+      && (needs.build-images.result == 'success' || (inputs.manifests_only && needs.build-images.result == 'skipped')) }}
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -310,9 +360,24 @@ jobs:
           tag="$IMAGE_REPO:$IMAGE_TAG"
           docker buildx imagetools create -t "$tag" "$tag-amd64" "$tag-arm64"
 
-      - name: Create latest multi-arch manifest
-        # To be triggered only for release/hotfix PR merges
+      - name: Checkout the release actions
         if: ${{ inputs.create_latest_tag == true }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions
+
+      # A re-run of an old release must not move latest back.
+      - name: Check this is still the highest release
+        id: highest
+        if: ${{ inputs.create_latest_tag == true }}
+        uses: ./.github/actions/is-highest-release
+        with:
+          version: ${{ inputs.image_tag }}
+          token: ${{ github.token }}
+
+      - name: Create latest multi-arch manifest
+        if: ${{ steps.highest.outputs.is_highest == 'true' }}
         env:
           IMAGE_REPO: ${{ inputs.image_repo }}
           IMAGE_TAG: ${{ inputs.image_tag }}

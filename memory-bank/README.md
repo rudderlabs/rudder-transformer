@@ -74,7 +74,7 @@ This directory contains structured information about the RudderStack Transformer
     - Commit standards and validation
     - Pull request requirements and review process
     - CI/CD pipeline with GitHub Actions
-    - Release and hotfix processes
+    - Release and urgent-fix processes
 
 ### Integration Development
 

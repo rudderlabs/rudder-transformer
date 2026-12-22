@@ -1,7 +1,16 @@
+# Opens the prod rollback PRs. Run it from main.
 name: Prepare for Rollback in Production Environment
+
+run-name: Prepare for Rollback in Production Environment - ${{ inputs.tag || 'previous release' }}
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to roll back to, vX.Y.Z (empty = the release before the one in shared prod)
+        type: string
+        required: false
+        default: ''
 
 permissions: {}
 
@@ -15,17 +24,118 @@ jobs:
     secrets:
       RELEASE_PRIVATE_KEY: ${{ secrets.RELEASE_PRIVATE_KEY }}
 
-  create-rollback-pr:
-    name: Update Helm Charts For Production and Create Pull Request
+  resolve:
+    name: Resolve rollback version
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     needs: validate-actor
-
+    if: github.ref == 'refs/heads/main'
     permissions:
-      contents: read # to read repo metadata; cross-repo writes use app token (create-github-app-token)
+      contents: read # to list this repo's release tags
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
 
-    # Only allow to be deployed from tags and main branch
-    if: (startsWith(github.ref, 'refs/tags/') || startsWith(github.ref, 'refs/heads/main'))
+      - name: Generate GitHub App Token (rudder-devops, read)
+        id: devops-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_PRIVATE_KEY }}
+          permission-contents: read # to read the version running in shared prod
+          repositories: rudder-devops
 
+      - name: Resolve the version
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEVOPS_TOKEN: ${{ steps.devops-token.outputs.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          prod_file=helm-charts/shared-services/per-az/environment/production/production.yaml
+          prod_version() {
+            GH_TOKEN="$DEVOPS_TOKEN" gh api -H 'Accept: application/vnd.github.raw' \
+              "repos/rudderlabs/rudder-devops/contents/$prod_file?ref=$1" | yq eval '.rudder-transformer.image.tag' -
+          }
+          current=$(prod_version master)
+          echo "Shared prod runs $current."
+
+          tag="$INPUT_TAG"
+          if [[ -z "$tag" ]]; then
+            if ! [[ "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::shared prod version '$current' is not X.Y.Z. Run again with a tag."
+              exit 1
+            fi
+            # The last lower version shared prod ran: releases can skip prod.
+            commits=$(GH_TOKEN="$DEVOPS_TOKEN" gh api "repos/rudderlabs/rudder-devops/commits?sha=master&path=$prod_file&per_page=100" --jq '.[].sha')
+            for commit in $commits; do
+              version=$(prod_version "$commit")
+              if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$version" != "$current" &&
+                "$(printf '%s\n' "$version" "$current" | sort -V | head -n 1)" == "$version" ]]; then
+                tag="v$version"
+                break
+              fi
+            done
+            if [[ -z "$tag" ]]; then
+              echo "::error::no lower version in the last 100 shared prod changes. Run again with a tag."
+              exit 1
+            fi
+          fi
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$tag' is not a release tag (expected vX.Y.Z)."
+            exit 1
+          fi
+          if ! gh api "repos/$REPO/releases/tags/$tag" >/dev/null 2>&1; then
+            echo "::error::$tag has no GitHub release."
+            exit 1
+          fi
+          version="${tag#v}"
+          for image in "$version" "ut-$version"; do
+            if ! docker manifest inspect "rudderstack/rudder-transformer:$image" >/dev/null 2>&1; then
+              echo "::error::rudderstack/rudder-transformer:$image is not published."
+              exit 1
+            fi
+          done
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "### Rolling back shared prod from \`$current\` to \`$version\`" >> "$GITHUB_STEP_SUMMARY"
+
+  rollback-pr:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: resolve
+    permissions:
+      contents: read # to checkout this repo's deploy scripts; cross-repo writes use the App token
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Shared transformers (devops)
+            repo: rudder-devops
+            targets: shared-dt shared-ut
+            branch: shared-transformer-rollback-${{ needs.resolve.outputs.version }}
+            title: 'chore: rollback shared transformers to ${{ needs.resolve.outputs.version }}'
+          - name: Hosted transformers (devops)
+            repo: rudder-devops
+            targets: hosted-dt hosted-ut
+            branch: hosted-transformer-rollback-${{ needs.resolve.outputs.version }}
+            title: 'chore: rollback hosted transformers to ${{ needs.resolve.outputs.version }}'
+          - name: Dedicated user-transformers (devops)
+            repo: rudder-devops
+            targets: dedicated-ut
+            branch: dedicated-transformer-rollback-${{ needs.resolve.outputs.version }}
+            title: 'chore: rollback dedicated user-transformers to ${{ needs.resolve.outputs.version }}'
+          - name: Dedicated transformer (operator)
+            repo: rudderstack-operator
+            targets: operator-dt
+            branch: dedicated-transformer-rollback-${{ needs.resolve.outputs.version }}
+            title: 'chore: rollback dedicated transformer default version to ${{ needs.resolve.outputs.version }}'
     steps:
       - name: Harden the runner (Audit all outbound calls)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -36,119 +146,43 @@ jobs:
         id: generate-token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          app-id: ${{ vars.RELEASE_APP_ID }}
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
           private-key: ${{ secrets.RELEASE_PRIVATE_KEY }}
           permission-contents: write # to create commits and push branches
           permission-pull-requests: write # to create and update PRs
-          repositories: rudder-devops,rudderstack-operator # to access cross-repo
+          repositories: ${{ matrix.repo }} # only the deploy repo this job writes to
 
-      - name: Get Target Version
-        id: target-version
+      - name: Checkout deploy repo
+        # github-signed-commit runs git at the workspace root and pushes with these credentials.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: rudderlabs/${{ matrix.repo }}
+          token: ${{ steps.generate-token.outputs.token }}
+
+      - name: Checkout deploy scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .transformer
+          persist-credentials: false
+          sparse-checkout: |
+            .github/actions
+            .github/scripts
+
+      - name: Set image tags
         env:
-          REF_NAME: ${{ github.ref_name }}
+          TARGETS: ${{ matrix.targets }}
+          VERSION: ${{ needs.resolve.outputs.version }}
         run: |
-          version="$REF_NAME"
-          echo "tag_name=$version" >> $GITHUB_OUTPUT
-          echo "Target Version: $version"
-
-      - name: Clone Devops Repo
-        env:
-          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
-        run: |
-          gh repo clone rudderlabs/rudder-devops
-
-      - name: Update Helm Charts and Raise Pull Request
-        env:
-          GITHUB_TOKEN: ${{ steps.generate-token.outputs.token }}
-        run: |
-          cd rudder-devops
-          git config user.name "GitHub Actions"
-          git config user.email "noreply@github.com"
-          git checkout -b shared-transformer-rollback-${{ steps.target-version.outputs.tag_name }}
-
-          cd helm-charts/shared-services/per-az
-          yq eval -i ".rudder-transformer.image.tag=\"${{ steps.target-version.outputs.tag_name }}\"" values.blue-release.yaml
-          yq eval -i ".user-transformer.image.tag=\"${{ steps.target-version.outputs.tag_name }}\"" values.blue-release.yaml
-          git add values.blue-release.yaml
-
-          yq eval -i ".rudder-transformer.image.tag=\"${{ steps.target-version.outputs.tag_name }}\"" values.enterprise.yaml
-          yq eval -i ".user-transformer.image.tag=\"${{ steps.target-version.outputs.tag_name }}\"" values.enterprise.yaml
-          git add values.enterprise.yaml
-
-          yq eval -i ".rudder-transformer.image.tag=\"${{ steps.target-version.outputs.tag_name }}\"" values.multi-tenant.yaml
-          yq eval -i ".user-transformer.image.tag=\"${{ steps.target-version.outputs.tag_name }}\"" values.multi-tenant.yaml
-          git add values.multi-tenant.yaml
-
-          cd ../../config-be-rudder-transformer
-          yq eval -i ".config-be-rudder-transformer.image.tag=\"${{ steps.target-version.outputs.tag_name }}\"" values.prod.yaml
-          yq eval -i ".config-be-user-transformer.image.tag=\"${{ steps.target-version.outputs.tag_name }}\"" values.prod.yaml
-          git add values.prod.yaml
-
-          git commit -m "chore: rollback shared transformers to ${{ steps.target-version.outputs.tag_name }}"
-          git push -u origin shared-transformer-rollback-${{ steps.target-version.outputs.tag_name }}
-
-          gh pr create --fill
-
-      - name: Update helm charts and raise pull request for enterprise customers on dedicated transformers
-        env:
-          GITHUB_TOKEN: ${{ steps.generate-token.outputs.token }}
-        run: |
-          cd rudder-devops
-          git config user.name "GitHub Actions"
-          git config user.email "noreply@github.com"
-          git checkout -b dedicated-transformer-rollback-${{ steps.target-version.outputs.tag_name }}
-
-          cd customer-objects
-
-          declare -a enabled_ut_customers=()
-          declare -a sub_directories=('enterprise-us' 'enterprise-eu')
-
-          # identify the customers enabled in sub-directories
-          for directory in "${sub_directories[@]}"; do
-            for f in "./$directory"/*; do
-              [[ -f $f ]] || continue
-
-              enabled="$(yq e '.spec.user_transformer.enabled' $f)"
-              if [ $enabled == "true" ]; then
-                  enabled_ut_customers+=( $f )
-              fi
-            done
+          set -euo pipefail
+          for target in $TARGETS; do
+            .transformer/.github/scripts/devops/set-image-tags.sh "$target" "$VERSION" rollback
           done
 
-          if [ ${#enabled_ut_customers[@]} -gt 0 ]; then
-            # bump up the customers version and repository information
-            for customer in "${enabled_ut_customers[@]}"; do
-                yq eval -i ".spec.user_transformer.image.version=\"${{ steps.target-version.outputs.tag_name }}\"" $customer
-                git add $customer
-            done
-
-            git commit -m "chore: rollback dedicated transformers to ${{ steps.target-version.outputs.tag_name }}"
-            git push -u origin dedicated-transformer-rollback-${{ steps.target-version.outputs.tag_name }}
-            gh pr create --fill
-          else
-              echo "No dedicated customers found to rollback"
-          fi
-
-      - name: Clone Operator Repo
-        env:
-          GH_TOKEN: ${{ steps.generate-token.outputs.token }}
-        run: |
-          gh repo clone rudderlabs/rudderstack-operator
-
-      - name: Update helm charts and raise pull request for dedicated transformer from operator
-        env:
-          GITHUB_TOKEN: ${{ steps.generate-token.outputs.token }}
-        run: |
-          cd rudderstack-operator
-          git config user.name "GitHub Actions"
-          git config user.email "noreply@github.com"
-          git checkout -b dedicated-transformer-rollback-${{ steps.target-version.outputs.tag_name }}
-
-          cd operator-helm/valuefiles
-          yq eval -i ".transformer.image.version=\"${{ steps.target-version.outputs.tag_name }}\"" values.yaml
-          git add values.yaml
-
-          git commit -m "chore: rollback dedicated transformer default version to ${{ steps.target-version.outputs.tag_name }}"
-          git push -u origin dedicated-transformer-rollback-${{ steps.target-version.outputs.tag_name }}
-
-          gh pr create --fill
+      - name: Open or update the rollback PR
+        uses: ./.transformer/.github/actions/open-devops-pr
+        with:
+          token: ${{ steps.generate-token.outputs.token }}
+          repository: rudderlabs/${{ matrix.repo }}
+          branch: ${{ matrix.branch }}
+          title: ${{ matrix.title }}
+          body: 'Automated rollback PR. Created by ${{ github.actor }} from ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}'

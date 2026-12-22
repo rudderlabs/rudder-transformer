@@ -1,0 +1,36 @@
+name: Is this the highest release
+description: Checks the tags again, because "Re-run failed jobs" reuses the outputs of earlier jobs.
+
+inputs:
+  version:
+    description: X.Y.Z, vX.Y.Z or ut-X.Y.Z
+    required: true
+  token:
+    description: Token that can read this repository
+    required: true
+
+outputs:
+  is_highest:
+    description: "'true' when no higher version is tagged"
+    value: ${{ steps.check.outputs.is_highest }}
+
+runs:
+  using: composite
+  steps:
+    - name: Compare with the highest tag
+      id: check
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        REPO: ${{ github.repository }}
+        VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        version="${VERSION#ut-}"
+        version="${version#v}"
+        highest=$(gh api "repos/$REPO/git/matching-refs/tags/v" --paginate --jq '.[].ref' |
+          sed 's#^refs/tags/v##' | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
+        is_highest=false
+        [[ "$version" == "$highest" ]] && is_highest=true
+        echo "Version $version, highest $highest: is_highest=$is_highest"
+        echo "is_highest=$is_highest" >> "$GITHUB_OUTPUT"

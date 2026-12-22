@@ -13,7 +13,7 @@ Headers on both: `Content-Type: application/json`, `Authorization: <apiToken>`.
 
 1. Check `message.type` and `apiToken`.
 2. Validate `event` with `validateEventName`.
-3. Board id: `externalId` of type `boardId`, else `Config.boardId`. Missing board id throws a `ConfigurationError`.
+3. Board id: `externalId` of type `boardId`, else `Config.boardId`. Missing board id throws a `ConfigurationError`. The id must contain only digits (surrounding spaces are trimmed): otherwise `InstrumentationError` when it comes from `externalId`, `ConfigurationError` when it comes from config.
 4. Check the event against `whitelistedEvents` (case-insensitive). Not listed: `ConfigurationError` "Event Discarded. To allow this event, add this in Allowlist".
 5. Board lookup. Non-200: `NetworkError` with the response status. Empty `boards`: `ConfigurationError`.
 6. Build `column_values` from `columnToPropertyMapping`.
@@ -76,6 +76,8 @@ mutation { create_item (board_id: 123, item_name: "Acme", column_values: "{\"sta
 | Missing `type`                             | `InstrumentationError`            |
 | Non-track type                             | `InstrumentationError`            |
 | Missing `apiToken` / board id              | `ConfigurationError`              |
+| Non-numeric board id in `externalId`       | `InstrumentationError`            |
+| Non-numeric board id in config             | `ConfigurationError`              |
 | Event not allowlisted                      | `ConfigurationError`              |
 | Board not found                            | `ConfigurationError`              |
 | Column or group title not on board         | `ConfigurationError`              |
@@ -87,7 +89,6 @@ mutation { create_item (board_id: 123, item_name: "Acme", column_values: "{\"sta
 - Without `groupTitle`, a missing `properties.name` is not caught. The mutation then contains `item_name: undefined` and monday rejects it.
 - Checkbox columns are always set to checked, even when the property is `false` (falsy values skip the column, truthy values set `checked: true`).
 - The numeric and rating checks use `isNumber(parseInt(...))`, which is true for `NaN`, so non-numeric strings pass through.
-- `boardId` (which can come from the event's `externalId`) is put into the GraphQL query without escaping.
 - In the proxy handler's non-2xx branch, `metadata` is the whole `rudderJobMetadata` array, not `rudderJobMetadata[0]` as in the success branch.
 - The handler reads a top-level `status_code`. Current monday error bodies put it in `errors[].extensions.status_code`, so application errors returned with HTTP 200 are always aborted as 400.
 - `settings_str` is requested but unused and is deprecated by monday (see README).

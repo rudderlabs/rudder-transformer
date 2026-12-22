@@ -112,6 +112,33 @@ export const data: RouterTestData[] = [
     },
   },
   {
+    id: 'everflow-router-no-attribution',
+    name: 'everflow',
+    description: 'Unattributed events still reach Everflow for partner-side validation',
+    scenario: 'Postback without attribution',
+    successCriteria: 'The postback is sent without requiring a click or other attribution',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        method: 'POST',
+        body: {
+          input: [{ message: { type: 'track' }, metadata: metadata(1), destination }],
+          destType: 'everflow',
+        },
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [request({ nid: 'network-1', verification_token: 'verification-token-1' })],
+        },
+      },
+    },
+  },
+  {
     id: 'everflow-router-base-conversion',
     name: 'everflow',
     description: 'Everflow delivers a Base conversion without event routing parameters',

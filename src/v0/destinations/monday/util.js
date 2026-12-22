@@ -11,6 +11,35 @@ const { getDynamicErrorType } = require('../../../adapters/utils/networkUtils');
 const tags = require('../../util/tags');
 const { JSON_MIME_TYPE } = require('../../util/constant');
 
+// The board id is interpolated unquoted into GraphQL and can come from the event,
+// so anything but digits could change the query.
+const BOARD_ID_REGEX = /^\d+$/;
+
+/**
+ * Returns the board id from the event's externalId, else from the destination config.
+ * Throws unless the id is digits only.
+ * @param {*} message
+ * @param {*} Config
+ * @returns {string}
+ */
+const getBoardId = (message, Config) => {
+  const externalBoardId = getDestinationExternalID(message, 'boardId');
+  const boardId = externalBoardId || Config.boardId;
+  if (!boardId) {
+    throw new ConfigurationError('boardId is a required field');
+  }
+  const normalizedBoardId = ['string', 'number'].includes(typeof boardId)
+    ? String(boardId).trim()
+    : '';
+  if (!BOARD_ID_REGEX.test(normalizedBoardId)) {
+    if (externalBoardId) {
+      throw new InstrumentationError('boardId in externalId must contain only digits');
+    }
+    throw new ConfigurationError('boardId must contain only digits');
+  }
+  return normalizedBoardId;
+};
+
 /**
  * This function is taking the board(received from the lookup call) and groupTitle as parameter
  * and returning the groupId.
@@ -245,10 +274,7 @@ const getBoardDetails = async (url, boardID, apiToken, metadata) => {
 const populatePayload = (message, Config, boardDeatailsResponse) => {
   const { groupTitle, columnToPropertyMapping } = Config;
   const payload = {};
-  let boardId = getDestinationExternalID(message, 'boardId');
-  if (!boardId) {
-    boardId = Config.boardId;
-  }
+  const boardId = getBoardId(message, Config);
 
   const columnValues = mapColumnValues(
     message.properties,
@@ -284,6 +310,7 @@ const checkAllowedEventNameFromUI = (event, Config) => {
 };
 
 module.exports = {
+  getBoardId,
   getBoardDetails,
   populatePayload,
   checkAllowedEventNameFromUI,

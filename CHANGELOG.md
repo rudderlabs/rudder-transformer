@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.177.0](https://github.com/rudderlabs/rudder-transformer/compare/v1.176.2...v1.177.0) (2026-12-22)
+
+
+### Features
+
+* **x_audience:** normalise identifiers before hashing ([#5912](https://github.com/rudderlabs/rudder-transformer/issues/5912)) ([436c367](https://github.com/rudderlabs/rudder-transformer/commit/436c367bb0a47f823c5a705ddbf511dd9f483492))
+
+
+### Bug Fixes
+
+* **amplitude:** ignore non-object traits to prevent transformer crashes ([#5920](https://github.com/rudderlabs/rudder-transformer/issues/5920)) ([71ee9be](https://github.com/rudderlabs/rudder-transformer/commit/71ee9be4701d6c803311a7c878e4ef66eba43cd4))
+* **braze:** report identify events without traits as 298/299 ([#5908](https://github.com/rudderlabs/rudder-transformer/issues/5908)) ([5d76888](https://github.com/rudderlabs/rudder-transformer/commit/5d76888b7a984cedd90671debd49b2d8acb7cc0f))
+* **dcm_floodlight:** encode event values in floodlight url ([#5919](https://github.com/rudderlabs/rudder-transformer/issues/5919)) ([ee88fd7](https://github.com/rudderlabs/rudder-transformer/commit/ee88fd77f276104ed77792a8160ec5f8d533e831)), closes [rudderlabs/rudder-sdk-js#3488](https://github.com/rudderlabs/rudder-sdk-js/issues/3488)
+* **everflow:** say what to fix when Everflow rejects a postback (204) ([#5878](https://github.com/rudderlabs/rudder-transformer/issues/5878)) ([d19e091](https://github.com/rudderlabs/rudder-transformer/commit/d19e0914ce0b5d33de43b2658c54eb9b374e82e5)), closes [rudder-hugo#2518](https://github.com/rudderlabs/rudder-hugo/issues/2518) [rudder-hugo#2518](https://github.com/rudderlabs/rudder-hugo/issues/2518) [rudder-hugo#2518](https://github.com/rudderlabs/rudder-hugo/issues/2518)
+* **monday:** validate board id before building graphql queries ([#5918](https://github.com/rudderlabs/rudder-transformer/issues/5918)) ([efe0ed0](https://github.com/rudderlabs/rudder-transformer/commit/efe0ed037e1812353fd115bd3ed22bdff68dbf0f))
+* **reddit_audience:** strip only periods from the email username ([#5917](https://github.com/rudderlabs/rudder-transformer/issues/5917)) ([99bcae5](https://github.com/rudderlabs/rudder-transformer/commit/99bcae5294339004045eba9a23844fcbd644c8e0)), closes [rudder-integrations-config#2980](https://github.com/rudderlabs/rudder-integrations-config/issues/2980)
+* **x_audience:** migrate to typescript and validate account and audience ids ([#5911](https://github.com/rudderlabs/rudder-transformer/issues/5911)) ([8a4449a](https://github.com/rudderlabs/rudder-transformer/commit/8a4449adeb4805d27963df144bb0ac971163b675)), closes [#5910](https://github.com/rudderlabs/rudder-transformer/issues/5910)
+
 ### [1.176.2](https://github.com/rudderlabs/rudder-transformer/compare/v1.176.1...v1.176.2) (2026-12-17)
 
 

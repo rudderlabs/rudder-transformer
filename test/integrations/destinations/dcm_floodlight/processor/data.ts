@@ -5397,4 +5397,111 @@ export const data = [
       },
     },
   },
+  {
+    name: 'dcm_floodlight',
+    description: 'Sales tag URL-encodes every value exactly once',
+    feature: 'processor',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: [
+          {
+            destination: {
+              Config: {
+                advertiserId: '12345678',
+                activityTag: 'globalActivity',
+                groupTag: 'globalGroup',
+                conversionEvents: [
+                  {
+                    customVariables: [{ from: 'productName', to: 'u1' }],
+                    eventName: 'Encoded Sales',
+                    floodlightActivityTag: '',
+                    floodlightGroupTag: '',
+                    salesTag: true,
+                  },
+                ],
+              },
+              DestinationDefinition: {
+                Name: 'DCM_FLOODLIGHT',
+                Config: {},
+              },
+            },
+            message: {
+              anonymousId: 'dcm-fallback-anonymous-id',
+              userId: 'dcm-fallback-user-id',
+              type: 'track',
+              channel: 'web',
+              context: {
+                device: {
+                  adTrackingEnabled: 'true',
+                  advertisingId: 'fallback-advertising-id',
+                },
+                userAgent:
+                  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_2) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.88 Safari/537.36',
+              },
+              event: 'Encoded Sales',
+              properties: {
+                orderId: 'A;B/C?D#E=F&G 100%',
+                productName: 'shoes; 50% off/new',
+                quantity: 2,
+                revenue: 800,
+              },
+              integrations: {
+                All: true,
+                'DCM Floodlight': {
+                  COPPA: 'false',
+                  GDPR: '1',
+                  npa: true,
+                },
+              },
+              messageId: 'encoded-sales-message-id',
+              originalTimestamp: '2020-01-17T04:53:51.185Z',
+              receivedAt: '2020-01-17T10:23:52.688+05:30',
+              sentAt: '2020-01-17T04:53:52.667Z',
+              timestamp: '2020-01-17T10:23:51.206+05:30',
+            },
+            metadata: {
+              destinationId: 'destId',
+              workspaceId: 'wspId',
+            },
+          },
+        ],
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: [
+          {
+            output: {
+              version: '1',
+              type: 'REST',
+              method: 'GET',
+              endpoint:
+                'https://ad.doubleclick.net/ddm/activity/src=12345678;cat=globalActivity;type=globalGroup;dc_rdid=fallback-advertising-id;ord=A%3BB%2FC%3FD%23E%3DF%26G%20100%25;qty=2;cost=800;dc_lat=1;tag_for_child_directed_treatment=0;tfua=1;npa=1;u1=shoes%3B%2050%25%20off%2Fnew',
+              headers: {
+                'User-Agent':
+                  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_2) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.88 Safari/537.36',
+              },
+              params: {},
+              body: {
+                JSON: {},
+                JSON_ARRAY: {},
+                XML: {},
+                FORM: {},
+              },
+              files: {},
+              userId: '',
+            },
+            metadata: {
+              destinationId: 'destId',
+              workspaceId: 'wspId',
+            },
+            statusCode: 200,
+          },
+        ],
+      },
+    },
+  },
 ];

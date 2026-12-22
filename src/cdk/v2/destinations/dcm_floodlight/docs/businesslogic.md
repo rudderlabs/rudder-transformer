@@ -6,7 +6,7 @@
 - Endpoint: `https://ad.doubleclick.net/ddm/activity/` followed by `key=value` pairs joined with `;`
 - Headers: `User-Agent: <context.userAgent>`
 
-Values (other than custom variables) are not URL-encoded.
+Every value is URL-encoded once, when the endpoint is built. Malformed Unicode (lone surrogates) is sent as `U+FFFD`.
 
 ## Base Mapping
 
@@ -33,7 +33,7 @@ The name is trimmed and lower-cased, then matched against `conversionEvents[].ev
 For the matched row:
 
 - `floodlightActivityTag` → `cat`, `floodlightGroupTag` → `type` (if non-empty).
-- `customVariables` (`from` → `to`): the value of `from` is looked up in properties, then traits; written to `u<N>` (any `u` in `to` is stripped, so `u1` and `1` both give `u1`). Values are URL-encoded; null, boolean, or strings containing `"`, `<`, `>`, `#` are skipped.
+- `customVariables` (`from` → `to`): the value of `from` is looked up in properties, then traits; written to `u<N>` (any `u` in `to` is stripped, so `u1` and `1` both give `u1`). Null, boolean, or strings containing `"`, `<`, `>`, `#` are skipped.
 - **Sales tag** (`salesTag: true`): if `properties.products` exists, `qty` = sum of `products[].quantity`. `ord` and `cost` stay from the base mapping.
 - **Counter tag** (`salesTag` false): `ord` = `messageId`; `qty` and `cost` removed.
 

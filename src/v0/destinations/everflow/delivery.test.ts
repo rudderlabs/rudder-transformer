@@ -45,31 +45,66 @@ describe('Everflow delivery', () => {
     });
   });
 
+  const NO_ROUTE =
+    'No attribution sent: add transaction_id (click ID), or oid and affid, or coupon_code.';
+  const NAMED = (name: string) => `${name} must be a numeric Everflow event ID, not an event name.`;
+  const CHECK_IDS = 'Check that nid, oid and event IDs are valid and belong together.';
+  const CLICKLESS_EVENT =
+    'adv_event_id without transaction_id also needs an advertiser ID, which RudderStack does not send; send it with a click or remove it.';
+  const base = {
+    nid: 'secret-network',
+    verification_token: 'secret-token',
+    unexpected: 'secret-key',
+  };
+
   it.each([
+    { name: 'no attribution', params: base, hints: [NO_ROUTE] },
     {
-      name: 'no attribution',
+      name: 'no attribution and an event name as adv_event_id',
       params: {
-        nid: 'secret-network',
-        verification_token: 'secret-token',
-        unexpected: 'secret-key',
+        ...base,
+        adv_event_id: 'Deposit Successful',
+        event_name: 'Deposit Successful',
+        user_id: 'secret-user',
       },
-      sent: 'none',
+      hints: [NO_ROUTE, NAMED('adv_event_id')],
     },
     {
-      name: 'partial attribution',
-      params: {
-        nid: 'secret-network',
-        verification_token: 'secret-token',
-        transaction_id: 'secret-click',
-        oid: 'secret-offer',
-        email: 'secret@example.com',
-        adv_event_id: 'secret-event',
-        unexpected: 'secret-key',
-      },
-      sent: 'transaction_id, oid, email, adv_event_id',
+      name: 'email without an offer',
+      params: { ...base, email: 'secret@example.com' },
+      hints: [NO_ROUTE],
     },
-  ])('aborts HTTP 204 with names only for $name', ({ params, sent }) => {
-    const reason = `Everflow rejected the conversion (status 204); attribution parameters sent: ${sent}. Check that nid, oid and event IDs are valid and belong together. See Everflow Conversion Report → Show Rejected for the rejection reason.`;
+    {
+      name: 'a click with a numeric adv_event_id',
+      params: { ...base, transaction_id: 'secret-click', adv_event_id: '4242' },
+      hints: ['Attribution sent: transaction_id.', CHECK_IDS],
+    },
+    {
+      name: 'a click with an event name as event_id',
+      params: { ...base, transaction_id: 'secret-click', event_id: 'Order Completed' },
+      hints: ['Attribution sent: transaction_id.', NAMED('event_id'), CHECK_IDS],
+    },
+    {
+      name: 'offer and partner with a numeric adv_event_id',
+      params: { ...base, oid: 'secret-offer', affid: 'secret-partner', adv_event_id: 4242 },
+      hints: ['Attribution sent: oid, affid.', CLICKLESS_EVENT, CHECK_IDS],
+    },
+    {
+      name: 'a coupon only',
+      params: { ...base, coupon_code: 'SECRETCODE' },
+      hints: ['Attribution sent: coupon_code.', CHECK_IDS],
+    },
+    {
+      name: 'email with an offer',
+      params: { ...base, email: 'secret@example.com', oid: 'secret-offer' },
+      hints: ['Attribution sent: oid, email.', CHECK_IDS],
+    },
+  ])('aborts HTTP 204 with hints, never values, for $name', ({ params, hints }) => {
+    const reason = [
+      'Everflow rejected the conversion (status 204).',
+      ...hints,
+      'See Everflow Conversion Report → Show Rejected for the exact reason.',
+    ].join(' ');
     const result = deliver(204, '', params);
     expect(result).toEqual({
       status: 204,

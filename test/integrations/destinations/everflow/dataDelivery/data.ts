@@ -18,10 +18,9 @@ const payload = (requestParams: Record<string, unknown>) =>
     destination.Config,
   );
 const failedJob = (error: string) => ({ error, statusCode: 400, metadata: proxyMetadata });
-const rejectedReason = (sent: string) =>
-  `Everflow rejected the conversion (status 204); attribution parameters sent: ${sent}. Check that nid, oid and event IDs are valid and belong together. See Everflow Conversion Report → Show Rejected for the rejection reason.`;
-const rejectedWithAttribution = rejectedReason('transaction_id');
-const rejectedWithoutAttribution = rejectedReason('none');
+const SHOW_REJECTED = 'See Everflow Conversion Report → Show Rejected for the exact reason.';
+const rejectedWithAttribution = `Everflow rejected the conversion (status 204). Attribution sent: transaction_id. Check that nid, oid and event IDs are valid and belong together. ${SHOW_REJECTED}`;
+const rejectedWithoutAttribution = `Everflow rejected the conversion (status 204). No attribution sent: add transaction_id (click ID), or oid and affid, or coupon_code. ${SHOW_REJECTED}`;
 const statTags = {
   errorCategory: 'network',
   errorType: 'aborted',

@@ -76,7 +76,7 @@ monday.com receives track events as new items on a board, through the monday Gra
 
 - `apiToken` is required.
 - `event` must be a valid event name (`validateEventName`).
-- A board id is required, from `externalId` (`boardId`) or config.
+- A board id is required, from `externalId` (`boardId`) or config, and must contain only digits.
 - The event must be on the allowlist.
 - The board must exist (lookup returns at least one board).
 - Every mapped column title must exist on the board.

@@ -36,7 +36,26 @@
 | `expires_at`      | `params.expires_at`   | No                       |
 
 - Each identifier is split on `,` and sent as an array.
-- No normalization (trim, lowercase) is applied before hashing. X requires normalized values (lowercase email, E.164 phone, etc.), so warehouse data must already be normalized. NEEDS REVIEW: consider normalizing in code.
+
+### Normalization (rollout behind `X_AUDIENCE_NORMALIZATION_ENABLED_WORKSPACE_IDS`)
+
+Set the env var to comma-separated workspace IDs, or `ALL`. Unset means the legacy path: values are split and hashed as sent, with no trim or lowercase.
+
+For enabled workspaces, `normalization.ts` runs every split value through `processAudienceRecord` (`src/v0/util/audienceUtils.ts`), following [X's user data rules](https://docs.x.com/x-ads-api/audiences):
+
+| Field             | Normalize                                                     | Valid when   |
+| ----------------- | ------------------------------------------------------------- | ------------ |
+| `email`           | trim, lowercase                                               | email format |
+| `phone_number`    | trim (no format in X audience docs)                           | not empty    |
+| `handle`          | trim, lowercase, drop a leading `@`                           | not empty    |
+| `device_id`       | trim, lowercase all-capital UUIDs (IDFA), keep case otherwise | not empty    |
+| `twitter_id`      | trim                                                          | not empty    |
+| `partner_user_id` | trim, never hashed                                            | not empty    |
+
+- Empty and invalid values are dropped and counted on `x_audience_invalid_field`.
+- `enableHash` on with a value that already looks like SHA-256, or off with one that doesn't, fails the record (`audience_hashing_inconsistency`).
+- With hashing off, pre-hashed values are sent as received, after the split trim.
+- A record with no valid identifier left fails with `[X AUDIENCE]: No valid identifier after normalization`.
 
 ## Example
 
@@ -65,10 +84,6 @@ Request body (hashing on):
 
 ## Known Issues
 
-- **Config validation never runs.** `processRecordEvent` does `const { accountId, audienceId } = { config };`, which always yields `undefined`, and the checks are inverted (`if (accountId) throw`). Missing IDs are not reported as `ConfigurationError`.
-- **Crash after a size split in `getOperationObjectList`.** When a group overflows 4 MB it sets `currentMetadata = event.metadata` (an object, not an array). The next `currentMetadata.push(...)` throws, and the final `metadataList` is an object. Should be `[event.metadata]`.
-- `currentUserList = event.message.params.users` aliases the event's array, so later pushes mutate it.
-- `processRouterDest` uses `inputs.map(async ...)` without awaiting. It works only because the callback has no `await`.
 - Uses host `ads-api.twitter.com`; X docs now use `ads-api.x.com`.
 
 ## Use Cases

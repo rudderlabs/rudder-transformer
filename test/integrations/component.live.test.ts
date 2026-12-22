@@ -257,8 +257,8 @@ describe('Live Integration Test Suite', () => {
                     connection,
                     deliveryAccount,
                     http: {
-                      post: async (url, body, onVendorResponse) => {
-                        if (!onVendorResponse) return agent().post(url).send(body);
+                      post: async (url, body, onVendorResponse, headers = {}) => {
+                        if (!onVendorResponse) return agent().post(url).set(headers).send(body);
                         // Keep the last vendor reply; each /proxy delivery is expected to make one vendor call.
                         const interceptorId = axios.interceptors.response.use(
                           (response) => {
@@ -287,7 +287,7 @@ describe('Live Integration Test Suite', () => {
                           },
                         );
                         try {
-                          return await agent().post(url).send(body);
+                          return await agent().post(url).set(headers).send(body);
                         } finally {
                           axios.interceptors.response.eject(interceptorId);
                         }

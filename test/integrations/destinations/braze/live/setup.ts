@@ -1,6 +1,6 @@
 import { pollUntil } from '@rudderstack/integrations-lib/build/live-test';
 import type { RunContext } from '../../../live/types';
-import { createUserWithAttributes, exportUserByExternalId } from './api';
+import { createUserWithAttributes, exportUserByAlias, exportUserByExternalId } from './api';
 import { NESTED_ARRAY_ATTR, dedupExistingInitialAttrs, nestedArrayInitialAttrs } from './profiles';
 
 // Alias-merge collapses two existing external_id profiles into one. Seed both up front — the "keep"
@@ -38,6 +38,21 @@ export const createGroupUserAndWait = async (ctx: RunContext): Promise<void> => 
     },
     {
       label: 'group user searchable',
+      attempts: 9,
+      delayMs: (n) => Math.min(1000 * 2 ** n, 16000),
+    },
+  );
+};
+
+// The merge needs an existing alias-only profile to act on, so wait until Braze returns it.
+export const waitForAnonymousUser = async (ctx: RunContext): Promise<void> => {
+  await pollUntil(
+    async () => {
+      const p = await exportUserByAlias(ctx, ctx.identity('anon'));
+      return { done: Boolean(p?.email), value: p };
+    },
+    {
+      label: 'anonymous user searchable',
       attempts: 9,
       delayMs: (n) => Math.min(1000 * 2 ** n, 16000),
     },

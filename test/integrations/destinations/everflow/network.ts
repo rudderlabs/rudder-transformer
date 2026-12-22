@@ -18,6 +18,15 @@ export const networkCallsData = [
     httpRes: { status: 204, data: '' },
   },
   {
+    description: 'Everflow rejected unattributed conversion with an empty 204 response',
+    httpReq: {
+      method: 'GET',
+      url: endpoint,
+      params: { nid: 'network-1', verification_token: 'verification-token-1' },
+    },
+    httpRes: { status: 204, data: '' },
+  },
+  {
     description: 'Everflow failure with a string response body',
     httpReq: request('string-failure'),
     httpRes: { status: 400, data: 'Invalid transaction ID' },

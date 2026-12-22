@@ -6,13 +6,17 @@ const {
 } = require('@rudderstack/integrations-lib');
 const { EventType } = require('../../../constants');
 const { ENDPOINT } = require('./config');
-const { populatePayload, getBoardDetails, checkAllowedEventNameFromUI } = require('./util');
+const {
+  getBoardId,
+  populatePayload,
+  getBoardDetails,
+  checkAllowedEventNameFromUI,
+} = require('./util');
 const {
   defaultRequestConfig,
   defaultPostRequestConfig,
   removeUndefinedAndNullValues,
   simpleProcessRouterDest,
-  getDestinationExternalID,
   validateEventName,
 } = require('../../util');
 const { JSON_MIME_TYPE } = require('../../util/constant');
@@ -40,15 +44,9 @@ const responseBuilder = (payload, endpoint, apiToken) => {
  */
 const trackResponseBuilder = async ({ message, destination: { Config }, metadata }) => {
   const { apiToken } = Config;
-  let boardId = getDestinationExternalID(message, 'boardId');
   const event = get(message, 'event');
   validateEventName(event);
-  if (!boardId) {
-    boardId = Config.boardId;
-  }
-  if (!boardId) {
-    throw new ConfigurationError('boardId is a required field');
-  }
+  const boardId = getBoardId(message, Config);
   if (!checkAllowedEventNameFromUI(event, Config)) {
     throw new ConfigurationError('Event Discarded. To allow this event, add this in Allowlist');
   }

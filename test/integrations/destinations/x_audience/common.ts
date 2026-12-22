@@ -8,6 +8,16 @@ export const destination = {
   ID: 'xpixel-1234',
 };
 
+export const missingAccountIdDestination = {
+  ...destination,
+  Config: { audienceId: destination.Config.audienceId },
+};
+
+export const missingAudienceIdDestination = {
+  ...destination,
+  Config: { accountId: destination.Config.accountId },
+};
+
 export const generateMetadata = (jobId: number, userId?: string): any => {
   return {
     jobId,
@@ -25,3 +35,85 @@ export const generateMetadata = (jobId: number, userId?: string): any => {
     dontBatch: false,
   };
 };
+
+export const hashEnabledDestination = {
+  ...destination,
+  Config: { ...destination.Config, enableHash: true },
+};
+
+export const normalizationEnabledForAll = {
+  X_AUDIENCE_NORMALIZATION_ENABLED_WORKSPACE_IDS: 'ALL',
+};
+
+export const normalizationEnabledForOtherWorkspace = {
+  X_AUDIENCE_NORMALIZATION_ENABLED_WORKSPACE_IDS: 'some-other-workspaceId',
+};
+
+export const buildRouterInput = (
+  jobId: number,
+  fields: Record<string, string>,
+  eventDestination: Record<string, unknown>,
+  action = 'insert',
+) => ({
+  destination: eventDestination,
+  message: {
+    type: 'record',
+    action,
+    fields,
+    channel: 'sources',
+    context: {},
+    recordId: `${jobId}`,
+  },
+  metadata: generateMetadata(jobId),
+});
+
+export const buildRouterOutput = (
+  jobIds: number[],
+  operations: unknown[],
+  eventDestination: Record<string, unknown>,
+) => ({
+  batched: true,
+  batchedRequest: {
+    version: '1',
+    type: 'REST',
+    method: 'POST',
+    endpoint: 'https://ads-api.twitter.com/12/accounts/1234/custom_audiences/dummyId/users',
+    headers: {
+      Authorization: authHeaderConstant,
+      'Content-Type': 'application/json',
+    },
+    params: {},
+    body: {
+      JSON: {},
+      JSON_ARRAY: { batch: JSON.stringify(operations) },
+      XML: {},
+      FORM: {},
+    },
+    files: {},
+  },
+  destination: eventDestination,
+  metadata: jobIds.map((jobId) => generateMetadata(jobId)),
+  statusCode: 200,
+});
+
+export const buildRouterError = (
+  jobId: number,
+  error: string,
+  eventDestination: Record<string, unknown>,
+) => ({
+  metadata: [generateMetadata(jobId)],
+  destination: eventDestination,
+  batched: false,
+  statusCode: 400,
+  error,
+  statTags: {
+    errorCategory: 'dataValidation',
+    destinationId: 'default-destinationId',
+    errorType: 'instrumentation',
+    destType: 'X_AUDIENCE',
+    module: 'destination',
+    implementation: 'native',
+    workspaceId: 'default-workspaceId',
+    feature: 'router',
+  },
+});

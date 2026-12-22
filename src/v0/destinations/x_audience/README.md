@@ -1,6 +1,6 @@
 # X Audience Destination
 
-Implementation in **JavaScript** (v0), `src/v0/destinations/x_audience/`. Adds and removes users in an X (Twitter) Ads **Custom Audience** from RETL (VDM V2 `record` events). OAuth helpers are shared with `src/v0/destinations/twitter_ads/util.js`.
+Implementation in **TypeScript** (v0), `src/v0/destinations/x_audience/`. Adds and removes users in an X (Twitter) Ads **Custom Audience** from RETL (VDM V2 `record` events). OAuth helpers are shared with `src/v0/destinations/twitter_ads/util.js`.
 
 ## Configuration
 
@@ -25,7 +25,7 @@ Implementation in **JavaScript** (v0), `src/v0/destinations/x_audience/`. Adds a
 
 ### Implementation
 
-- **Implemented in**: JavaScript (v0)
+- **Implemented in**: TypeScript (v0)
 - **CDK v2 Enabled**: No
 - **Processor vs Router**: Router (`transformAtV1: "router"`, `X_AUDIENCE: { routerTransform: true }`)
 
@@ -40,11 +40,11 @@ Implementation in **JavaScript** (v0), `src/v0/destinations/x_audience/`. Adds a
 ### Validations
 
 - `type` must be `record`.
-- `accountId` and `audienceId` are meant to be checked, but the check is broken (see [businesslogic.md](docs/businesslogic.md#known-issues)), so missing values only fail at `JSON.parse` or at X.
+- `accountId` and `audienceId` must be set. Otherwise each event fails with a `ConfigurationError`.
 
 ### Batching Support
 
-- **Yes.** Events are grouped by `operation_type` + `effective_at` + `expires_at`. Each group becomes one operation object with all its users; operations are packed into requests of at most **2500 operations** and **4,000,000 bytes** (`config.js`).
+- **Yes.** Events are grouped by `operation_type` + `effective_at` + `expires_at`. Each group becomes one operation object with all its users; operations are packed into requests of at most **2500 operations** and **4,000,000 bytes** (`config.ts`).
 - X limits: 2500 operations and 5,000,000 bytes per request; the request is atomic (all or nothing).
 
 ### Rate Limits
@@ -71,6 +71,7 @@ Implementation in **JavaScript** (v0), `src/v0/destinations/x_audience/`. Adds a
 
 - Sync behaviour `mirror` only (`syncBehaviours`).
 - Field values can be comma-separated lists; each is split and hashed individually.
+- Normalization before hashing is rolled out per workspace with `X_AUDIENCE_NORMALIZATION_ENABLED_WORKSPACE_IDS` (workspace IDs or `ALL`). See [businesslogic.md](docs/businesslogic.md#normalization-rollout-behind-x_audience_normalization_enabled_workspace_ids).
 
 ## General Queries
 
@@ -92,7 +93,7 @@ Implementation in **JavaScript** (v0), `src/v0/destinations/x_audience/`. Adds a
 ### Current Version
 
 - **Version:** `12`
-- **Where in code:** `config.js` (`BASE_URL` = `https://ads-api.twitter.com/12/accounts/:account_id/custom_audiences/:audience_id/users`)
+- **Where in code:** `config.ts` (`BASE_URL` = `https://ads-api.twitter.com/12/accounts/:account_id/custom_audiences/:audience_id/users`)
 
 rudder-integrations-info uses `https://ads-api.x.com/12/...`.
 

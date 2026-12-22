@@ -1561,4 +1561,113 @@ export const data = [
       },
     },
   },
+  {
+    name: 'monday',
+    description: 'Board id with GraphQL syntax in externalId is rejected',
+    feature: 'processor',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: [
+          {
+            destination: {
+              Config: {
+                apiToken: secretApiToken,
+                boardId: '339283933',
+                groupTitle: '',
+                columnToPropertyMapping: [],
+                whitelistedEvents: [{ eventName: 'create an item' }],
+              },
+            },
+            message: {
+              event: 'create an item',
+              type: 'track',
+              userId: 'user@27',
+              channel: 'web',
+              properties: { name: 'Task 1' },
+              context: {
+                externalId: [
+                  {
+                    type: 'boardId',
+                    id: '339283933) { name } users { email } boards (ids: 339283934',
+                  },
+                ],
+              },
+            },
+          },
+        ],
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: [
+          {
+            error: 'boardId in externalId must contain only digits',
+            statTags: {
+              destType: 'MONDAY',
+              errorCategory: 'dataValidation',
+              errorType: 'instrumentation',
+              feature: 'processor',
+              implementation: 'native',
+              module: 'destination',
+            },
+            statusCode: 400,
+          },
+        ],
+      },
+    },
+  },
+  {
+    name: 'monday',
+    description: 'Non-numeric board id in config is rejected',
+    feature: 'processor',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: [
+          {
+            destination: {
+              Config: {
+                apiToken: secretApiToken,
+                boardId: '339283933, 339283934',
+                groupTitle: '',
+                columnToPropertyMapping: [],
+                whitelistedEvents: [{ eventName: 'create an item' }],
+              },
+            },
+            message: {
+              event: 'create an item',
+              type: 'track',
+              userId: 'user@27',
+              channel: 'web',
+              properties: { name: 'Task 1' },
+              context: {},
+            },
+          },
+        ],
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: [
+          {
+            error: 'boardId must contain only digits',
+            statTags: {
+              destType: 'MONDAY',
+              errorCategory: 'dataValidation',
+              errorType: 'configuration',
+              feature: 'processor',
+              implementation: 'native',
+              module: 'destination',
+            },
+            statusCode: 400,
+          },
+        ],
+      },
+    },
+  },
 ];

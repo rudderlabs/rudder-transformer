@@ -7,13 +7,15 @@ import { REDDIT_COLUMNS, type RedditColumn } from './config';
  * Email — the documented steps, in order:
  *   1. lowercase the whole address
  *   2. remove the alias: everything from the first `+` to the end of the username
- *   3. remove all non-alphanumeric characters from the username
+ *   3. remove the periods from the username, keeping every other character
  *   4. SHA-256, returned as lowercase hex (64 chars)
  *
  * Note step 3 applies to the username of EVERY domain — this is not Gmail-only
- * dot-stripping. The domain is left untouched. Reddit's own published vectors
- * pin this: `alice@example.com` and `Al.ice$+Apple@Example.Com` must both hash
- * to ff8d9819fc0e12bf0d24892e45987e249a28dce836a85cad60e28eaaa8c6d976.
+ * dot-stripping. The domain is left untouched, and so are `_`, `-` and every
+ * other symbol in the username. Reddit's own published vector pins this:
+ * `alice$@example.com` and `Al.ice$+Apple@Example.Com` must both hash to
+ * 798730f4ebe7e5e3faadc1745101ebc181574ef65ae5127213a617d8ca209fa1.
+ * The Manage Customer Lists guide sends custom-audience emails to these rules.
  *
  * Getting this wrong does not fail — it produces a silently reduced match rate
  * with no error from Reddit, so the vectors are asserted in the unit tests.
@@ -29,7 +31,7 @@ export const canonicalizeEmail = (value: unknown): string => {
   const username = lowered.slice(0, at);
   const domain = lowered.slice(at + 1);
   const withoutAlias = username.split('+')[0];
-  const stripped = withoutAlias.replace(/[^\da-z]/g, '');
+  const stripped = withoutAlias.replaceAll('.', '');
   return `${stripped}@${domain}`;
 };
 

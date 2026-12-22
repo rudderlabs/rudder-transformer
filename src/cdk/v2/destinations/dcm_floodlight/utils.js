@@ -43,7 +43,7 @@ const transformCustomVariable = (customFloodlightVariable, message) => {
       // boolean values are not supported
       typeof itemValue !== 'boolean'
     ) {
-      customVariable[`u${customMapping[key].replace(/u/g, '')}`] = encodeURIComponent(itemValue);
+      customVariable[`u${customMapping[key].replace(/u/g, '')}`] = itemValue;
     }
   });
 

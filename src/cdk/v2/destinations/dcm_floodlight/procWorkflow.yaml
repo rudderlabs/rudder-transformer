@@ -103,7 +103,7 @@ steps:
       $.context.payload = $.removeUndefinedAndNullValues($.context.payload)
   - name: prepareEndpoint
     template: |
-      const payloadParams = Object.entries($.context.payload).map(lambda ?0[0] + "=" + ?0[1]).join(";");
+      const payloadParams = Object.entries($.context.payload).map(lambda ?0[0] + "=" + encodeURIComponent(?0[1])).join(";");
       $.context.endpoint = $.BASE_URL + payloadParams;
   - name: buildResponseForProcessTransformation
     template: |

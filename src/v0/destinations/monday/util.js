@@ -11,12 +11,13 @@ const { getDynamicErrorType } = require('../../../adapters/utils/networkUtils');
 const tags = require('../../util/tags');
 const { JSON_MIME_TYPE } = require('../../util/constant');
 
+// The board id is interpolated unquoted into GraphQL and can come from the event,
+// so anything but digits could change the query.
 const BOARD_ID_REGEX = /^\d+$/;
 
 /**
  * Returns the board id from the event's externalId, else from the destination config.
- * The id is interpolated unquoted into GraphQL queries and externalId is controlled by
- * the event sender, so anything other than digits is rejected.
+ * Throws unless the id is digits only.
  * @param {*} message
  * @param {*} Config
  * @returns {string}

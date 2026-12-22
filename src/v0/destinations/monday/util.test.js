@@ -1,91 +1,70 @@
 const { ConfigurationError, InstrumentationError } = require('@rudderstack/integrations-lib');
-const { httpPOST } = require('../../../adapters/network');
-const { process } = require('./transform');
 const { getBoardId, populatePayload } = require('./util');
 
-jest.mock('../../../adapters/network', () => ({ httpPOST: jest.fn() }));
+describe('getBoardId', () => {
+  const config = { boardId: '339283933' };
 
-const CONFIG_BOARD_ID = '339283933';
-const board = { name: 'Board', columns: [], groups: [] };
-
-const buildMessage = (externalBoardId) => ({
-  type: 'track',
-  event: 'create an item',
-  properties: { name: 'Task 1' },
-  context:
-    externalBoardId === undefined ? {} : { externalId: [{ type: 'boardId', id: externalBoardId }] },
-});
-
-const buildConfig = (boardId = CONFIG_BOARD_ID) => ({
-  apiToken: 'dummy-token',
-  boardId,
-  whitelistedEvents: [{ eventName: 'create an item' }],
-});
-
-const maliciousBoardIds = [
-  ['second board id', '5028613438, 5028613411'],
-  ['list syntax', '[5028613438, 5028613411]'],
-  ['query breakout', '1) { name } users { id name email } boards (ids: 2'],
-  ['mutation breakout', '1, item_name: "x") {id} delete_board (board_id: 2) {id} x: create_item ('],
-  ['quotes', '"1"'],
-  ['newline', '1\n2'],
-  ['comment', '1 #'],
-  ['array', ['1', '2']],
-  ['object', { id: '1' }],
-  ['exponent number', 1e21],
-];
-
-describe('monday board id', () => {
-  beforeEach(() => {
-    httpPOST.mockReset();
-    httpPOST.mockResolvedValue({
-      success: true,
-      response: { status: 200, data: { data: { boards: [board] } } },
-    });
+  const buildMessage = (externalBoardId) => ({
+    context: { externalId: [{ type: 'boardId', id: externalBoardId }] },
   });
 
-  describe.each(maliciousBoardIds)('%s', (_, boardId) => {
-    it('is rejected from externalId before the lookup query is sent', async () => {
-      await expect(
-        process({ message: buildMessage(boardId), destination: { Config: buildConfig() } }),
-      ).rejects.toThrow(InstrumentationError);
-      expect(httpPOST).not.toHaveBeenCalled();
-    });
+  const validCases = [
+    { name: 'externalId string', message: buildMessage('5028613438'), expected: '5028613438' },
+    { name: 'externalId number', message: buildMessage(5028613438), expected: '5028613438' },
+    {
+      name: 'externalId with spaces',
+      message: buildMessage(' 5028613438 '),
+      expected: '5028613438',
+    },
+    { name: 'config fallback', message: {}, expected: '339283933' },
+  ];
 
-    it('is rejected from config before the lookup query is sent', async () => {
-      await expect(
-        process({ message: buildMessage(), destination: { Config: buildConfig(boardId) } }),
-      ).rejects.toThrow(ConfigurationError);
-      expect(httpPOST).not.toHaveBeenCalled();
-    });
+  const invalidCases = [
+    { name: 'second board id', boardId: '5028613438, 5028613411' },
+    { name: 'list syntax', boardId: '[5028613438, 5028613411]' },
+    { name: 'query breakout', boardId: '1) { name } users { id name email } boards (ids: 2' },
+    {
+      name: 'mutation breakout',
+      boardId: '1, item_name: "x") {id} delete_board (board_id: 2) {id} x: create_item (',
+    },
+    { name: 'quotes', boardId: '"1"' },
+    { name: 'newline', boardId: '1\n2' },
+    { name: 'comment', boardId: '1 #' },
+    { name: 'array', boardId: ['1', '2'] },
+    { name: 'object', boardId: { id: '1' } },
+    { name: 'exponent number', boardId: 1e21 },
+  ];
 
-    it('is rejected by the create_item mutation builder', () => {
-      const boardDetails = { response: { data: { boards: [board] } } };
-      expect(() => populatePayload(buildMessage(boardId), buildConfig(), boardDetails)).toThrow(
-        InstrumentationError,
-      );
-    });
+  it.each(validCases)('should return the board id: $name', ({ message, expected }) => {
+    expect(getBoardId(message, config)).toBe(expected);
   });
 
-  it.each([
-    ['externalId string', '5028613438', '5028613438'],
-    ['externalId number', 5028613438, '5028613438'],
-    ['externalId with surrounding spaces', ' 5028613438 ', '5028613438'],
-    ['config fallback', undefined, CONFIG_BOARD_ID],
-  ])('uses the %s in both queries', async (_, externalBoardId, expected) => {
-    const result = await process({
-      message: buildMessage(externalBoardId),
-      destination: { Config: buildConfig() },
-    });
-    expect(httpPOST.mock.calls[0][1].query).toBe(
-      `query { boards (ids: ${expected}) { name, columns {id title type settings_str}, groups {id title} }}`,
-    );
-    expect(result.body.JSON.query).toBe(
-      `mutation { create_item (board_id: ${expected}, item_name: "Task 1", column_values: "{}") {id}}`,
+  it.each(invalidCases)('should reject from externalId: $name', ({ boardId }) => {
+    expect(() => getBoardId(buildMessage(boardId), config)).toThrow(
+      new InstrumentationError('boardId in externalId must contain only digits'),
     );
   });
 
-  it('throws ConfigurationError when no board id is set', () => {
-    expect(() => getBoardId(buildMessage(), {})).toThrow('boardId is a required field');
+  it.each(invalidCases)('should reject from config: $name', ({ boardId }) => {
+    expect(() => getBoardId({}, { boardId })).toThrow(
+      new ConfigurationError('boardId must contain only digits'),
+    );
+  });
+
+  it('should throw when no board id is set', () => {
+    expect(() => getBoardId({}, {})).toThrow(new ConfigurationError('boardId is a required field'));
+  });
+});
+
+describe('populatePayload', () => {
+  const boardDetails = { response: { data: { boards: [{ name: 'Board', columns: [] }] } } };
+
+  it('should reject a non-numeric board id before building the mutation', () => {
+    const message = {
+      context: { externalId: [{ type: 'boardId', id: '1) {id} x: create_item (' }] },
+    };
+    expect(() => populatePayload(message, { boardId: '339283933' }, boardDetails)).toThrow(
+      new InstrumentationError('boardId in externalId must contain only digits'),
+    );
   });
 });

@@ -28,6 +28,7 @@ const {
   removeUndefinedAndNullValues,
   isDefinedAndNotNull,
   isAppleFamily,
+  isObject,
   isDefinedAndNotNullAndNotEmpty,
   isValidInteger,
   setValueForUntrustedPath,
@@ -164,6 +165,13 @@ const createRevenuePayload = (message, rawPayload) => {
   return rawPayload;
 };
 
+// Malformed traits (string, array) are dropped so that the rest of the event is still delivered.
+const getUserTraits = (message) => [message.traits, message.context?.traits].find(isObject);
+
+// get-value returns the target itself when it is not an object, so reading any key from
+// string traits would yield the whole string.
+const getTraitValue = (traits, key) => (isObject(traits) ? get(traits, key) : undefined);
+
 const updateTraitsObject = (property, traitsObject, actionKey) => {
   const propertyToUpdate = getValueFromMessage(traitsObject, property);
   if (traitsObject[actionKey] && property && typeof property === 'string') {
@@ -245,7 +253,7 @@ const handleMappingJsonObject = (
         }
       }
     } else {
-      const data = get(message.traits, outKey);
+      const data = getTraitValue(message.traits, outKey);
       // when in identify(or any other call) it checks whether outKey is present in traits
       // then that value is assigned else function is applied.
       // that key (outKey) will be a default key for reverse ETL and thus removed from the payload.
@@ -268,7 +276,7 @@ const updateConfigProperty = (message, payload, mappingJson, validatePayload, Co
       handleMappingJsonObject(mappingJson, sourceKey, validatePayload, payload, message, Config);
     } else if (validatePayload) {
       // if data is present in traits assign
-      const messageData = get(message.traits, mappingJson[sourceKey]);
+      const messageData = getTraitValue(message.traits, mappingJson[sourceKey]);
       if (isDefinedAndNotNull(messageData)) {
         set(payload, mappingJson[sourceKey], messageData);
       } else {
@@ -281,7 +289,7 @@ const updateConfigProperty = (message, payload, mappingJson, validatePayload, Co
         }
       }
     } else {
-      const data = get(message.traits, mappingJson[sourceKey]);
+      const data = getTraitValue(message.traits, mappingJson[sourceKey]);
       if (isDefinedAndNotNull(data)) {
         set(payload, mappingJson[sourceKey], data);
       } else {
@@ -293,7 +301,7 @@ const updateConfigProperty = (message, payload, mappingJson, validatePayload, Co
 const userPropertiesHandler = (message, destination, rawPayload) => {
   // update payload user_properties from userProperties/traits/context.traits/nested traits of Rudder message
   // traits like address converted to top level user properties (think we can skip this extra processing as AM supports nesting upto 40 levels)
-  let traits = getFieldValueFromMessage(message, 'traits');
+  let traits = getUserTraits(message);
   if (traits) {
     traits = handleTraits(traits, destination);
   }
@@ -332,7 +340,7 @@ const userPropertiesHandler = (message, destination, rawPayload) => {
 };
 
 const getDefaultResponseData = (message, rawPayload, evType, groupInfo) => {
-  const traits = getFieldValueFromMessage(message, 'traits');
+  const traits = getUserTraits(message);
   set(rawPayload, 'event_properties', message.properties);
 
   if (traits) {
@@ -606,8 +614,8 @@ const getGroupInfo = (destination, groupInfo, groupTraits) => {
   const { groupTypeTrait, groupValueTrait } = destination.Config;
   if (groupTypeTrait && groupValueTrait) {
     let updatedGroupInfo = { ...groupInfo };
-    const groupTypeValue = get(groupTraits, groupTypeTrait);
-    const groupNameValue = get(groupTraits, groupValueTrait);
+    const groupTypeValue = getTraitValue(groupTraits, groupTypeTrait);
+    const groupNameValue = getTraitValue(groupTraits, groupValueTrait);
     // since the property updates on group at https://api2.amplitude.com/groupidentify
     // expects a string group name and value , so error out if the keys are not primitive
     // Note: This different for groups object at https://api.amplitude.com/2/httpapi where the

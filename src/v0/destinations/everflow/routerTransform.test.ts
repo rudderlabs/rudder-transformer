@@ -269,12 +269,34 @@ describe('EverflowIntegration', () => {
     expect(params).not.toHaveProperty('aid');
   });
 
-  it('keeps an event advertiser ID on a click postback', () => {
+  it('drops an event advertiser ID on a click postback', () => {
     const { params } = transform(track({ properties: { transactionId: 'click-1', aid: 789 } }), {
       ...destination.Config,
       advertiserId: 123,
     });
-    expect(params).toMatchObject({ transaction_id: 'click-1', aid: 789 });
+    expect(params).toHaveProperty('transaction_id', 'click-1');
+    expect(params).not.toHaveProperty('aid');
+  });
+
+  it('keeps the advertiser ID on a click postback with a coupon code', () => {
+    const { params } = transform(
+      track({ properties: { transactionId: 'click-1', coupon: 'SPRING' } }),
+      { ...destination.Config, advertiserId: '4025' },
+    );
+    expect(params).toMatchObject({ transaction_id: 'click-1', coupon_code: 'SPRING', aid: '4025' });
+  });
+
+  it('treats a whitespace-only transaction ID as no click', () => {
+    const { params } = transform(
+      track({ properties: { transactionId: '   ', oid: 'offer-1', affid: 'partner-1' } }),
+      { ...destination.Config, advertiserId: '4025' },
+    );
+    expect(params).not.toHaveProperty('transaction_id');
+    expect(params).toMatchObject({ oid: 'offer-1', affid: 'partner-1', aid: '4025' });
+  });
+
+  it('trims an event advertiser ID', () => {
+    expect(transform(track({ properties: { aid: ' 456 ' } })).params).toHaveProperty('aid', '456');
   });
 
   it('skips a whitespace-only aid in favour of the next advertiser ID alias', () => {

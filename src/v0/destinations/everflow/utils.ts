@@ -51,16 +51,18 @@ const resolveAmount = (message: EverflowMessage): number | undefined => {
 };
 
 // The first alias holding a number or a non-blank string wins, so a blank `aid` can't mask
-// `advertiserId`. The account Advertiser ID only fills clickless postbacks: Everflow already knows
-// a click's advertiser and rejects (204) a click postback whose `aid` doesn't match it.
+// `advertiserId`; the account Advertiser ID is the fallback.
 const resolveAdvertiserId = (
   message: EverflowMessage,
   accountAdvertiserId: EverflowDestinationConfig['advertiserId'],
 ): unknown => {
   for (const path of EVERFLOW_MAPPING_CONFIG.advertiserIdPaths) {
     const value = getValueFromMessage(message, path);
-    if (typeof value === 'number' || (typeof value === 'string' && value.trim())) {
+    if (typeof value === 'number') {
       return value;
+    }
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
     }
   }
   return accountAdvertiserId;
@@ -114,6 +116,15 @@ export const buildEverflowParams = (
     message,
     EVERFLOW_MAPPING_CONFIG.standardMappings,
   ) as Record<string, unknown>;
+  // `constructPayload` keeps whitespace-only strings; a blank click ID is no click at all.
+  if (typeof mappedParams.transaction_id === 'string' && !mappedParams.transaction_id.trim()) {
+    delete mappedParams.transaction_id;
+  }
+  // Everflow already knows a click's advertiser and rejects (204) a click postback whose `aid`
+  // doesn't match it, so `aid` is left off click postbacks, except with `coupon_code`, where Coupon
+  // Code Based Attribution Priority needs it.
+  const sendsAdvertiserId =
+    mappedParams.transaction_id === undefined || mappedParams.coupon_code !== undefined;
 
   // `constructPayload` never emits empty values, so only the optional block below needs filtering.
   return {
@@ -122,10 +133,7 @@ export const buildEverflowParams = (
     ...pickBy(
       {
         verification_token: config.verificationToken,
-        aid: resolveAdvertiserId(
-          message,
-          mappedParams.transaction_id === undefined ? config.advertiserId : undefined,
-        ),
+        aid: sendsAdvertiserId ? resolveAdvertiserId(message, config.advertiserId) : undefined,
         amount: resolveAmount(message),
         currency: resolveCurrency(message),
         timestamp: resolveTimestamp(message),

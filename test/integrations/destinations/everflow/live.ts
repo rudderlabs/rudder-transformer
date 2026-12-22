@@ -150,36 +150,43 @@ export const live = {
       ],
     },
     {
-      id: 'everflow-click-with-advertiser-id',
-      description: "A click postback carrying the click's own advertiser ID converts",
+      id: 'everflow-clickless-with-advertiser-id',
+      description: 'A clickless postback carrying the offer advertiser ID (aid) converts',
       steps: [
+        // Minting a click is only how the test learns the offer's advertiser ID; the postback
+        // itself is clickless.
         { stepType: 'action', name: 'mint click', run: mintClick },
         {
           stepType: 'pipeline',
-          name: 'deliver conversion with aid',
+          name: 'deliver clickless conversion with aid',
           expectedOutputs: 1,
           expectedProxyRequests: 1,
-          retries: 2,
           seed: (ctx) =>
             trackEvent(
               ctx,
-              { transactionId: transactionId(ctx), aid: advertiserId(ctx) },
-              'click-aid',
+              {
+                ...offerParams(ctx),
+                aid: advertiserId(ctx),
+                order_id: ctx.identity('clickless-aid-order'),
+              },
+              'clickless-aid',
             ),
         },
       ],
     },
     {
-      id: 'everflow-click-with-mismatched-advertiser-id',
-      description: "Everflow rejects (204) a click postback whose aid isn't the click's advertiser",
+      id: 'everflow-click-drops-mismatched-advertiser-id',
+      description:
+        "A click postback converts even when the event's aid isn't the click's advertiser, " +
+        'because aid is only sent on clickless postbacks (Everflow rejects a mismatched one)',
       steps: [
         { stepType: 'action', name: 'mint click', run: mintClick },
         {
           stepType: 'pipeline',
-          name: 'reject mismatched aid',
+          name: 'deliver click conversion with a mismatched event aid',
           expectedOutputs: 1,
           expectedProxyRequests: 1,
-          expectedFailure: { items: [0] },
+          retries: 2,
           seed: (ctx) =>
             trackEvent(
               ctx,
@@ -201,12 +208,26 @@ export const live = {
           expectedOutputs: 1,
           expectedProxyRequests: 1,
           expectedFailure: { items: [0] },
+          // Give Everflow time to record the fresh click, so the rejection can't be "click not
+          // recorded yet"; the next step proves the click was recorded and valid.
+          delayBeforeMs: 5000,
           seed: (ctx) =>
             trackEvent(
               ctx,
               { transactionId: transactionId(ctx), advEventId: 'Close Position' },
               'named-event',
             ),
+        },
+        {
+          // A rejected postback records nothing, so the same click still converts without the
+          // named event: the rejection above came from the event name.
+          stepType: 'pipeline',
+          name: 'deliver the same click without adv_event_id',
+          expectedOutputs: 1,
+          expectedProxyRequests: 1,
+          retries: 2,
+          seed: (ctx) =>
+            trackEvent(ctx, { transactionId: transactionId(ctx) }, 'named-event-control'),
         },
       ],
     },

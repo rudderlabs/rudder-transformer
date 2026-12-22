@@ -71,17 +71,20 @@ describe('Everflow delivery', () => {
     },
   ])('aborts HTTP 204 with names only for $name', ({ params, sent }) => {
     const reason = `Everflow rejected the conversion (status 204); attribution parameters sent: ${sent}. Check that nid, oid and event IDs are valid and belong together. See Everflow Conversion Report → Show Rejected for the rejection reason.`;
-    expect(deliver(204, '', params)).toEqual({
+    const result = deliver(204, '', params);
+    expect(result).toEqual({
       status: 204,
       message: `[EVERFLOW] ${reason}`,
       response: [{ statusCode: 400, metadata, error: reason }],
       statTags: { errorCategory: 'network', errorType: 'aborted' },
     });
+    // No value, and no non-attribution key, may reach the stored error.
+    const serialized = JSON.stringify(result);
     for (const value of Object.values(params)) {
-      expect(reason).not.toContain(String(value));
+      expect(serialized).not.toContain(String(value));
     }
-    expect(reason).not.toContain('verification_token');
-    expect(reason).not.toContain('unexpected');
+    expect(serialized).not.toContain('verification_token');
+    expect(serialized).not.toContain('unexpected');
   });
 
   it.each([

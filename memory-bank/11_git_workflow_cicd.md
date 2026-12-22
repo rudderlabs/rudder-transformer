@@ -147,7 +147,6 @@ The repository uses GitHub Actions for CI/CD with the following key workflows:
 
 4. **Other release workflows**:
    - `prepare-for-dev-deploy.yml`: `latest` dev images on every merge to `main`
-   - `release-pr-reminder.yml`: lists deploy PRs still open on the release PR
    - `create-release-branch.yml`: creates `release/X.Y.x` for an urgent patch
    - `prepare-for-prod-rollback.yml`: rollback PRs
 

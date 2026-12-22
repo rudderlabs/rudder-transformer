@@ -21,8 +21,8 @@ setup as rudder-server and rudder-config-backend.
 
 ## Releasing
 
-1. Open the release PR. Read the bot comment listing transformer deploy PRs still open from earlier
-   releases. If one is pending, check with its author before releasing again.
+1. Check that shared prod runs the latest release. If it does not, finish that rollout first, unless the
+   release owner decides to go ahead.
 2. Approve and merge the release PR (squash). Lint, secret paths and `Code Coverage` must pass.
 3. The `Release Please` workflow then:
    - tags the merge commit `vX.Y.Z` and publishes the GitHub release,
@@ -108,6 +108,5 @@ or below that version, such as a user-transformer that was never upgraded, is le
 | `.github/actions/is-highest-release`              | re-check before moving `latest` or a rolling UT PR         |
 | `.github/scripts/release/image-state.sh`          | whether an image still has to be built                     |
 | `.github/scripts/devops/set-image-tags.sh`        | which deploy-repo files each target edits, never backwards |
-| `.github/workflows/release-pr-reminder.yml`       | the pending-deploy comment on the release PR               |
 | `.github/workflows/create-release-branch.yml`     | creates `release/X.Y.x`                                    |
 | `.github/workflows/prepare-for-prod-rollback.yml` | rollback PRs                                               |

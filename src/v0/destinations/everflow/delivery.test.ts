@@ -62,12 +62,11 @@ describe('Everflow delivery', () => {
         verification_token: 'secret-token',
         transaction_id: 'secret-click',
         oid: 'secret-offer',
-        aid: 314,
         email: 'secret@example.com',
         adv_event_id: 'secret-event',
         unexpected: 'secret-key',
       },
-      sent: 'transaction_id, oid, aid, email, adv_event_id',
+      sent: 'transaction_id, oid, email, adv_event_id',
     },
   ])('aborts HTTP 204 with names only for $name', ({ params, sent }) => {
     const reason = `Everflow rejected the conversion (status 204); attribution parameters sent: ${sent}. Check that nid, oid and event IDs are valid and belong together. See Everflow Conversion Report → Show Rejected for the rejection reason.`;

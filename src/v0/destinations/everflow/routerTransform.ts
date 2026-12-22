@@ -29,12 +29,14 @@ class EverflowIntegration extends DestinationIntegration<
   transformEvent(
     input: z.infer<typeof everflowInputSchema>,
   ): TransformedEvent<EverflowPostbackPayload> {
+    const { postbackUrl, networkId, verificationToken } = this.destination.Config;
+
     return {
       body: {},
-      endpoint: this.destination.Config.postbackUrl,
+      endpoint: postbackUrl,
       endpointPath: 'postback',
       method: HTTP_METHOD,
-      params: buildEverflowParams(input.message, this.destination.Config),
+      params: buildEverflowParams(input.message, { networkId, verificationToken }),
     };
   }
 

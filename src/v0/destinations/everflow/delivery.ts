@@ -25,7 +25,6 @@ const attributionParams = [
   'oid',
   'affid',
   'coupon_code',
-  'aid',
   'email',
   'event_id',
   'adv_event_id',

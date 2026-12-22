@@ -8,16 +8,12 @@ setup as rudder-server and rudder-config-backend.
 - `main` is the only long-lived branch. Every PR targets `main`, with a conventional-commit title.
 - New or risky behaviour ships behind an env flag, so `main` is always safe to release.
 - `main` allows squash merges only. With merge commits, release-please reads every commit inside a PR, so a
-  `feat: wip` commit in a `fix` PR would release a minor.
+  `feat: wip` commit in a `fix` PR would show up as a feature in the changelog.
 - Every merge to `main` updates one release PR, `chore(release): X.Y.Z`. Every commit type counts,
   Dependabot bumps included.
-- The commits merged since the last release set the version:
-
-  | Merged since the last release    | Next version               |
-  | -------------------------------- | -------------------------- |
-  | one or more `feat`               | next minor, e.g. `1.178.0` |
-  | no `feat`                        | next patch, e.g. `1.177.1` |
-  | a breaking change (e.g. `feat!`) | next major, e.g. `2.0.0`   |
+- Every release from `main` is the next minor (`always-bump-minor`), e.g. `1.177.0` → `1.178.0`, whatever the
+  commits are. Patches (`1.177.1`) come only from release branches, so the two never release the same version.
+  For a major, merge a commit with the footer `Release-As: 2.0.0`.
 
 ## Releasing
 
@@ -49,20 +45,14 @@ Staging and prod run the same image. `latest` and `ut-latest` move only for the 
 ## Urgent fixes (rare)
 
 1. Merge the fix to `main` first.
-2. Read the version in the title of the open release PR.
-3. If it is a patch (`X.Y.Z` with `Z` greater than 0), merge the release PR. Stop here.
-4. If it is a minor (`X.Y.0`), check its "Features". If all of them can ship now, merge the release PR.
-   Stop here.
-5. Only if one of them must not ship yet, use a release branch.
+2. Check the open release PR. If everything in it can ship now, merge it. Stop here.
+3. Only if something in it must not ship yet, use a release branch.
 
 ### Release branches
 
-Two rules keep a release branch from claiming a version that `main` releases too. **Create Release Branch**
-refuses to break either:
+`main` only releases minors, so a release branch never claims a version that `main` releases too.
+**Create Release Branch** enforces one rule:
 
-- **The minor must be older than the one `main` releases next.** If the release PR is `1.178.0`, a release
-  branch can patch `1.177`. If the release PR is `1.177.1`, it cannot: both would release `1.177.1`. Merge
-  the release PR instead.
 - **The branch starts from the latest tag of that minor.** If prod runs `1.177.0` but `v1.177.1` is already
   released, the branch starts from `v1.177.1`, so the patch also ships what is in `1.177.1`.
 

@@ -198,8 +198,8 @@ The repository uses Semantic Versioning (SemVer) with automated version calculat
 
 1. **Version Format**: `MAJOR.MINOR.PATCH` (e.g., `1.2.3`)
 2. **Version Bumping**:
-   - A `feat` since the last release bumps the MINOR version; otherwise the PATCH version is bumped
-   - Create a `release/X.Y.x` branch only for a minor older than the one in `main`'s release PR, or both would release the same version
+   - Every release from `main` bumps the MINOR version (`always-bump-minor`); a major needs a `Release-As` footer
+   - PATCH versions come only from `release/X.Y.x` branches (`always-bump-patch`)
    - Every commit type is releasable, so every merge to `main` updates the release PR
 3. **Tools**:
    - `release-please`: version bumping, changelog and GitHub releases (`release-please-config.json`)

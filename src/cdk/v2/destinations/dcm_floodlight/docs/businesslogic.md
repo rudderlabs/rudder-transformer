@@ -6,7 +6,7 @@
 - Endpoint: `https://ad.doubleclick.net/ddm/activity/` followed by `key=value` pairs joined with `;`
 - Headers: `User-Agent: <context.userAgent>`
 
-Every value is URL-encoded once, when the endpoint is built.
+Every value is URL-encoded once, when the endpoint is built. Malformed Unicode (lone surrogates) is sent as `U+FFFD`.
 
 ## Base Mapping
 

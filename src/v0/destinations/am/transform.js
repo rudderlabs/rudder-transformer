@@ -166,10 +166,7 @@ const createRevenuePayload = (message, rawPayload) => {
 };
 
 // Malformed traits (string, array) are dropped so that the rest of the event is still delivered.
-const getUserTraits = (message) => {
-  const traits = getFieldValueFromMessage(message, 'traits');
-  return isObject(traits) ? traits : undefined;
-};
+const getUserTraits = (message) => [message.traits, message.context?.traits].find(isObject);
 
 // get-value returns the target itself when it is not an object, so reading any key from
 // string traits would yield the whole string.

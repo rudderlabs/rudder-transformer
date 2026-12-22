@@ -190,6 +190,18 @@ describe('AM malformed traits', () => {
     },
   );
 
+  it.each(
+    malformedTraits.flatMap((malformed) => [
+      { ...malformed, type: 'identify' },
+      { ...malformed, type: 'track' },
+    ]),
+  )('uses context.traits on $type when top-level traits is a $traitsName', ({ traits, type }) => {
+    const fields = { traits, context: { traits: { plan: 'pro' } } };
+    const [{ body }] = process(buildEvent(type, fields, destination.Config));
+
+    expect(body.JSON.events[0].user_properties).toEqual({ plan: 'pro' });
+  });
+
   it('still applies trait operations to object traits', () => {
     const traits = { visits: 1, first_name: 'Ada', tags: 'x', recent: 'y', plan: 'pro' };
     const [{ body }] = process(buildEvent('identify', { traits }, configWithTraitOperations));

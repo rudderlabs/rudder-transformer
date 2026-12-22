@@ -87,7 +87,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0 # all tags, to tell whether this is the highest version
 
-      # Build only a tag published by the release App, at the commit it was released from.
+      # Build only a release published by the release App, at a commit on main or its release branch.
       - name: Check the tag is a release
         id: release
         env:
@@ -99,14 +99,17 @@ jobs:
         run: |
           set -euo pipefail
           sha=$(git rev-parse HEAD)
-          release=$(gh api "repos/$REPO/releases/tags/$TAG" --jq '"\(.author.type) \(.target_commitish)"' 2>/dev/null) || release=""
-          read -r author_type released_at <<<"$release"
-          if [[ "$author_type" != "Bot" ]]; then
+          release=$(gh api "repos/$REPO/releases/tags/$TAG" --jq '"\(.author.login) \(.target_commitish)"' 2>/dev/null) || release=""
+          read -r author released_at <<<"$release"
+          if [[ "$author" != "rudderstack-github-actions[bot]" ]]; then
             echo "::error::tag '$TAG' has no GitHub release published by the release App."
             exit 1
           fi
-          # target_commitish is the release commit or its branch.
-          if [[ "$released_at" =~ ^[0-9a-f]{40}$ && "$released_at" != "$sha" ]]; then
+          if ! [[ "$released_at" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::the $TAG release was cut from '$released_at', not from a commit."
+            exit 1
+          fi
+          if [[ "$released_at" != "$sha" ]]; then
             echo "::error::tag '$TAG' points at $sha, but the release was cut at $released_at."
             exit 1
           fi
@@ -116,8 +119,13 @@ jobs:
           fi
 
           version="${TAG#v}"
+          line="${version%.*}"
+          if ! git merge-base --is-ancestor "$sha" origin/main &&
+            ! git merge-base --is-ancestor "$sha" "origin/release/$line.x" 2>/dev/null; then
+            echo "::error::$sha is on neither main nor release/$line.x."
+            exit 1
+          fi
           if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            line="${version%.*}"
             newest=$(git tag --list "v$line.*" | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)
             if [[ "$TAG" != "$newest" ]]; then
               echo "::error::'$TAG' is not the newest release of $line.x ($newest). A manual run cannot send an older release."
@@ -273,6 +281,41 @@ jobs:
       tag: ${{ inputs.tag }}
     secrets:
       RELEASE_PRIVATE_KEY: ${{ secrets.RELEASE_PRIVATE_KEY }}
+
+  notify-failure:
+    name: Notify Slack on failure
+    needs:
+      [
+        resolve,
+        go-tag,
+        build-transformer-image,
+        build-user-transformer-image,
+        deploy,
+        update-ingestion-service,
+      ]
+    if: ${{ failure() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Harden the runner (Audit all outbound calls)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+
+      - name: Notify Slack Channel
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
+        continue-on-error: true
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          payload: |
+            {
+              "channel": "${{ secrets.SLACK_RELEASE_CHANNEL_ID }}",
+              "text": ":x: Rudder Transformer release ${{ inputs.tag }} failed: <${{ env.RUN_URL }}|run>. Re-run the failed jobs (docs/RELEASE_PROCESS.md, When a release run fails).\nCC: <!subteam^S02AEQL26CT>"
+            }
 
   notify-release:
     name: Notify Slack

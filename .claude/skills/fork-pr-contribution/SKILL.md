@@ -1,6 +1,6 @@
 ---
 name: fork-pr-contribution
-description: Take an open-source contribution (a PR from a fork) through review and into main. The contributor PR is merged into a contrib/<pr> branch in our repo, and a PR from that branch runs the full CI and is merged into main with a merge commit. Use when asked to "handle", "land", "merge" or "run CI for" a contributor, community or fork PR, or when a PR's head repo is not rudderlabs/rudder-transformer.
+description: Take an open-source contribution (a PR from a fork) through review and into main. The contributor PR is merged into a contrib/<pr> branch in our repo, and a PR from that branch runs the full CI and is squash-merged into main with the contributor as co-author. Use when asked to "handle", "land", "merge" or "run CI for" a contributor, community or fork PR, or when a PR's head repo is not rudderlabs/rudder-transformer.
 argument-hint: <contributor-pr-number>
 ---
 
@@ -16,7 +16,7 @@ as **skipped**, and branch protection treats skipped as passing. So a fork PR mu
 merged straight into `main`. It goes through a `contrib/<pr>` branch in our repo, where the full CI runs.
 
 ```
-fork PR ──(squash)──▶ contrib/<pr> ──(PR, full CI, merge commit)──▶ main
+fork PR ──(squash)──▶ contrib/<pr> ──(PR, full CI, squash + Co-authored-by)──▶ main
 ```
 
 ## Before you start
@@ -106,8 +106,7 @@ gh pr merge <pr> -R rudderlabs/rudder-transformer --squash --match-head-commit <
 - `--match-head-commit` makes GitHub refuse the merge if the contributor pushed after your
   review, so unreviewed code never reaches our repo. If it's refused, go back to step 1.
 - The contributor's PR now shows as **Merged**. The squash commit's author is the PR
-  author, so the contributor keeps the credit, and `main` gets one commit titled with
-  the PR title.
+  author, so the contributor keeps the credit on `contrib/<pr>`.
 - Changing the base doesn't re-run checks. That's fine, because the sanity checks already
   passed in step 1.
 
@@ -126,8 +125,7 @@ Put this at the top of the body:
 ```markdown
 > **Contributed by @<author> in #<pr>** (fork PR). This PR brings their commits from
 > `contrib/<pr>` to `main` so the full CI (Docker build + ingestion-service test,
-> SonarCloud) runs. **Merge with "Create a merge commit" (not squash)** to keep the
-> contributor's commits on `main`.
+> SonarCloud) runs. It is squash-merged with @<author> as co-author.
 ```
 
 ```bash
@@ -139,7 +137,7 @@ gh pr create -R rudderlabs/rudder-transformer --base main --head contrib/<pr> \
 Then comment on the contributor PR with the new PR's link, so they can follow it to
 `main`.
 
-## 5. Full CI, then merge with a merge commit
+## 5. Full CI, then squash-merge with the contributor as co-author
 
 ```bash
 gh pr checks <new-pr> -R rudderlabs/rudder-transformer --watch
@@ -152,11 +150,15 @@ gh pr checks <new-pr> -R rudderlabs/rudder-transformer --watch
   maintainer may push it to `contrib/<pr>` directly, and must say so on the PR.
 - If `main` moved on, update the branch with a merge
   (`gh pr update-branch <new-pr> -R rudderlabs/rudder-transformer`), not a rebase.
-- Needs one approval. Then merge with a **merge commit**:
+- Needs one approval. Then squash-merge it, crediting the contributor (`main` allows squash only):
 
 ```bash
-gh pr merge <new-pr> -R rudderlabs/rudder-transformer --merge --delete-branch
+id=$(gh api users/<author> --jq .id)
+gh pr merge <new-pr> -R rudderlabs/rudder-transformer --squash --delete-branch \
+  --body "Co-authored-by: <author> <$id+<author>@users.noreply.github.com>"
 ```
+
+- The squash commit title is the PR title, so release-please reads one conventional commit.
 
 ## Follow-up fixes
 
@@ -176,9 +178,9 @@ a new `contrib/` branch for the fix PR.
 
 - **Never merge a fork PR straight into `main`.** Its skipped checks count as passing, so
   the merge button looks green when the full CI hasn't run.
-- **Squash into `contrib/<pr>`, merge-commit into `main`.** A squash commit is authored by
-  whoever opened the PR. That's the contributor in step 3, but you in step 5, so squashing
-  there would replace their authorship with yours.
+- **Credit the contributor in step 5.** A squash commit is authored by whoever opened the PR.
+  That's the contributor in step 3, but you in step 5, so the `Co-authored-by` trailer keeps
+  their credit on `main`.
 - **Always use `contrib/<pr>`** for the branch name, so anyone can see where the branch came from.
 - **Don't edit the contributor's code** in `contrib/<pr>` without saying so on the PR.
   Requested changes go back to the contributor.

@@ -58,9 +58,12 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          current=$(GH_TOKEN="$DEVOPS_TOKEN" gh api -H 'Accept: application/vnd.github.raw' \
-            repos/rudderlabs/rudder-devops/contents/helm-charts/shared-services/per-az/environment/production/production.yaml |
-            yq eval '.rudder-transformer.image.tag' -)
+          prod_file=helm-charts/shared-services/per-az/environment/production/production.yaml
+          prod_version() {
+            GH_TOKEN="$DEVOPS_TOKEN" gh api -H 'Accept: application/vnd.github.raw' \
+              "repos/rudderlabs/rudder-devops/contents/$prod_file?ref=$1" | yq eval '.rudder-transformer.image.tag' -
+          }
+          current=$(prod_version master)
           echo "Shared prod runs $current."
 
           tag="$INPUT_TAG"
@@ -69,10 +72,18 @@ jobs:
               echo "::error::shared prod version '$current' is not X.Y.Z. Run again with a tag."
               exit 1
             fi
-            tag=$( { gh api "repos/$REPO/tags" --paginate --jq '.[].name' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$'; echo "v$current"; } |
-              sort -uV | grep -B1 -x "v$current" | head -n 1)
-            if [[ "$tag" == "v$current" ]]; then
-              echo "::error::no release below $current to roll back to."
+            # The last lower version shared prod ran: releases can skip prod.
+            commits=$(GH_TOKEN="$DEVOPS_TOKEN" gh api "repos/rudderlabs/rudder-devops/commits?sha=master&path=$prod_file&per_page=100" --jq '.[].sha')
+            for commit in $commits; do
+              version=$(prod_version "$commit")
+              if [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$version" != "$current" &&
+                "$(printf '%s\n' "$version" "$current" | sort -V | head -n 1)" == "$version" ]]; then
+                tag="v$version"
+                break
+              fi
+            done
+            if [[ -z "$tag" ]]; then
+              echo "::error::no lower version in the last 100 shared prod changes. Run again with a tag."
               exit 1
             fi
           fi

@@ -7,6 +7,8 @@ setup as rudder-server and rudder-config-backend.
 
 - `main` is the only long-lived branch. Every PR targets `main`, with a conventional-commit title.
 - New or risky behaviour ships behind an env flag, so `main` is always safe to release.
+- `main` allows squash merges only. With merge commits, release-please reads every commit inside a PR, so a
+  `feat: wip` commit in a `fix` PR would release a minor.
 - Every merge to `main` updates one release PR, `chore(release): X.Y.Z`. Every commit type counts,
   Dependabot bumps included.
 - The commits merged since the last release set the version:
@@ -42,6 +44,7 @@ Staging and prod run the same image. `latest` and `ut-latest` move only for the 
   It creates `go/vX.Y.Z` if it is missing, and never rebuilds a finished image: it recreates the `X.Y.Z` tags
   in ECR and Docker Hub from the images already pushed. It does not post the release to Slack.
 - If Docker Hub cannot be checked, the run stops instead of guessing. Re-run it later.
+- A failed run posts to the release Slack channel.
 
 ## Urgent fixes (rare)
 
@@ -85,8 +88,8 @@ PRs into a release branch cannot carry `Release-As`, because it could produce a 
 ## Rollback
 
 Run **Prepare for Rollback in Production Environment** from `main`. Leave `tag` empty to roll back to the
-release before the one in shared prod, or set it to a release. It opens rollback PRs for shared, hosted
-and dedicated transformers and user-transformers.
+last lower version shared prod ran (a release that never reached prod is skipped), or set it to a release.
+It opens rollback PRs for shared, hosted and dedicated transformers and user-transformers.
 
 ## Files
 

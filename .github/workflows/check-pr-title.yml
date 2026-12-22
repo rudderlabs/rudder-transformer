@@ -60,7 +60,10 @@ jobs:
 
       # Release-As could produce a version that belongs to main.
       - name: Reject Release-As
-        if: ${{ !startsWith(github.head_ref, 'release-please--') }}
+        if: >-
+          ${{ !(startsWith(github.head_ref, 'release-please--')
+          && github.event.pull_request.user.login == 'rudderstack-github-actions[bot]'
+          && github.event.pull_request.head.repo.full_name == github.repository) }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

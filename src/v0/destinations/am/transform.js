@@ -28,6 +28,7 @@ const {
   removeUndefinedAndNullValues,
   isDefinedAndNotNull,
   isAppleFamily,
+  isObject,
   isDefinedAndNotNullAndNotEmpty,
   isValidInteger,
   setValueForUntrustedPath,
@@ -164,6 +165,12 @@ const createRevenuePayload = (message, rawPayload) => {
   return rawPayload;
 };
 
+// Malformed traits (string, array) are dropped so that the rest of the event is still delivered.
+const getUserTraits = (message) => {
+  const traits = getFieldValueFromMessage(message, 'traits');
+  return isObject(traits) ? traits : undefined;
+};
+
 const updateTraitsObject = (property, traitsObject, actionKey) => {
   const propertyToUpdate = getValueFromMessage(traitsObject, property);
   if (traitsObject[actionKey] && property && typeof property === 'string') {
@@ -293,7 +300,7 @@ const updateConfigProperty = (message, payload, mappingJson, validatePayload, Co
 const userPropertiesHandler = (message, destination, rawPayload) => {
   // update payload user_properties from userProperties/traits/context.traits/nested traits of Rudder message
   // traits like address converted to top level user properties (think we can skip this extra processing as AM supports nesting upto 40 levels)
-  let traits = getFieldValueFromMessage(message, 'traits');
+  let traits = getUserTraits(message);
   if (traits) {
     traits = handleTraits(traits, destination);
   }
@@ -332,7 +339,7 @@ const userPropertiesHandler = (message, destination, rawPayload) => {
 };
 
 const getDefaultResponseData = (message, rawPayload, evType, groupInfo) => {
-  const traits = getFieldValueFromMessage(message, 'traits');
+  const traits = getUserTraits(message);
   set(rawPayload, 'event_properties', message.properties);
 
   if (traits) {

@@ -91,3 +91,92 @@ describe('AM userPropertiesHandler - trait keys that set-value refuses to write'
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 });
+
+describe('AM malformed traits', () => {
+  const configWithTraitOperations = {
+    ...destination.Config,
+    enableEnhancedUserOperations: true,
+    traitsToIncrement: [{ traits: 'visits' }],
+    traitsToSetOnce: [{ traits: 'first_name' }],
+    traitsToAppend: [{ traits: 'tags' }],
+    traitsToPrepend: [{ traits: 'recent' }],
+  };
+  const configs = [
+    { configName: 'no trait operations', Config: destination.Config, emptyUserProperties: {} },
+    // the dashboard saves an empty row by default, which was enough to trigger the crash
+    {
+      configName: 'an empty trait operation row',
+      Config: { ...destination.Config, traitsToIncrement: [{ traits: '' }] },
+      emptyUserProperties: {},
+    },
+    {
+      configName: 'all trait operations',
+      Config: configWithTraitOperations,
+      emptyUserProperties: { $set: {} },
+    },
+  ];
+  const malformedTraits = [
+    { traitsName: 'string', traits: 'not-an-object' },
+    { traitsName: 'array', traits: ['a', 'b'] },
+  ];
+  const locations = [
+    { location: 'traits', place: (traits) => ({ traits }) },
+    { location: 'context.traits', place: (traits) => ({ context: { traits } }) },
+  ];
+  const cases = configs.flatMap((config) =>
+    malformedTraits.flatMap((malformed) =>
+      locations.map((location) => ({ ...config, ...malformed, ...location })),
+    ),
+  );
+
+  const buildEvent = (type, traitsFields, Config) => ({
+    message: {
+      type,
+      userId: 'user-1',
+      anonymousId: 'anon-1',
+      timestamp: '2026-09-02T17:51:13.000Z',
+      ...(type === 'track' && { event: 'Clicked', properties: { button: 'buy' } }),
+      ...traitsFields,
+    },
+    destination: { ...destination, Config },
+  });
+
+  it.each(cases)(
+    'drops $traitsName $location on identify with $configName',
+    ({ traits, place, Config, emptyUserProperties }) => {
+      const [{ body }] = process(buildEvent('identify', place(traits), Config));
+      const [event] = body.JSON.events;
+
+      expect(event).toMatchObject({ event_type: '$identify', user_id: 'user-1' });
+      expect(event.user_properties).toEqual(emptyUserProperties);
+    },
+  );
+
+  it.each(cases)(
+    'drops $traitsName $location on track with $configName and keeps the event',
+    ({ traits, place, Config, emptyUserProperties }) => {
+      const [{ body }] = process(buildEvent('track', place(traits), Config));
+      const [event] = body.JSON.events;
+
+      expect(event).toMatchObject({
+        event_type: 'Clicked',
+        user_id: 'user-1',
+        event_properties: { button: 'buy' },
+      });
+      expect(event.user_properties).toEqual(emptyUserProperties);
+    },
+  );
+
+  it('still applies trait operations to object traits', () => {
+    const traits = { visits: 1, first_name: 'Ada', tags: 'x', recent: 'y', plan: 'pro' };
+    const [{ body }] = process(buildEvent('identify', { traits }, configWithTraitOperations));
+
+    expect(body.JSON.events[0].user_properties).toEqual({
+      $add: { visits: 1 },
+      $setOnce: { first_name: 'Ada' },
+      $append: { tags: 'x' },
+      $prepend: { recent: 'y' },
+      $set: { plan: 'pro' },
+    });
+  });
+});

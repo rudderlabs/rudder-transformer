@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - develop # until develop is renamed to main
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.sha }}

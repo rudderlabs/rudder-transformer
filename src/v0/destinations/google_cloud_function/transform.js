@@ -41,22 +41,12 @@ const processRouterDest = async (inputs, reqMetadata) => {
   const { destination } = inputs[0];
   inputs.forEach((event) => {
     try {
-      if (event.message.statusCode) {
-        // already transformed event
-        successResponseList.push({
-          message: event.message,
-          metadata: event.metadata,
-          destination,
-        });
-      } else {
-        // if not transformed
-        const response = process(event);
-        successResponseList.push({
-          message: response,
-          metadata: event.metadata,
-          destination,
-        });
-      }
+      const response = process(event);
+      successResponseList.push({
+        message: response,
+        metadata: event.metadata,
+        destination,
+      });
     } catch (error) {
       const errRespEvent = handleRtTfSingleEventError(event, error, reqMetadata);
       errorRespList.push(errRespEvent);

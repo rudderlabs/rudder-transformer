@@ -8,12 +8,11 @@ Track events are sent to the LinkedIn Conversions API as conversion events again
 
 ### Processor workflow (`procWorkflow.yaml`, run per event from the router)
 
-1. **checkIfProcessed**: already-transformed events are passed through.
-2. **validateInput / validateInputForTrack**: type must be `track`; `event` is required.
-3. **commonFields**: builds `conversionHappenedAt`, `eventId`, `conversionValue`, `user.userIds`, `user.userInfo`.
-4. **deduceConversionRules**: looks up `event` in `conversionMapping` (`from` → `to`); one or more rule IDs.
-5. **preparePayload**: one element per rule ID, with `conversion: "urn:lla:llaPartnerConversion:<ruleId>"`.
-6. **buildResponse**: `POST https://api.linkedin.com/rest/conversionEvents`, body `{ elements: [...] }`.
+1. **validateInput / validateInputForTrack**: type must be `track`; `event` is required.
+2. **commonFields**: builds `conversionHappenedAt`, `eventId`, `conversionValue`, `user.userIds`, `user.userInfo`.
+3. **deduceConversionRules**: looks up `event` in `conversionMapping` (`from` → `to`); one or more rule IDs.
+4. **preparePayload**: one element per rule ID, with `conversion: "urn:lla:llaPartnerConversion:<ruleId>"`.
+5. **buildResponse**: `POST https://api.linkedin.com/rest/conversionEvents`, body `{ elements: [...] }`.
 
 ### Router workflow (`rtWorkflow.yaml`)
 

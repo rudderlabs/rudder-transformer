@@ -59,11 +59,11 @@ const processRouterDest = async (
 
   inputs.forEach((event) => {
     try {
-      transformedEvents.push(
-        event.message.statusCode
-          ? (event as unknown as TransformedEvent) // already transformed by the processor
-          : { message: processRecordEvent(event), metadata: event.metadata, destination },
-      );
+      transformedEvents.push({
+        message: processRecordEvent(event),
+        metadata: event.metadata,
+        destination,
+      });
     } catch (error) {
       errorResponses.push(handleRtTfSingleEventError(event, error, reqMetadata));
     }

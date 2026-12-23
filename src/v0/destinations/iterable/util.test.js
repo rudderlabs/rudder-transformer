@@ -13,6 +13,7 @@ const {
   prepareAndSplitUpdateUserBatchesBasedOnPayloadSize,
   prepareAndSplitTrackBatchesBasedOnPayloadSize,
   getMergeNestedObjects,
+  filterEventsAndPrepareBatchRequests,
 } = require('./util');
 
 // Mock the config module
@@ -1179,5 +1180,21 @@ describe('iterable utils test', () => {
 
     // Since we can't easily test the internal catalog batching functions directly,
     // we'll focus on testing the track batching functionality which is exported
+  });
+
+  describe('filterEventsAndPrepareBatchRequests', () => {
+    it('does not attach the api key to a catalog endpoint outside the configured data center', () => {
+      const result = filterEventsAndPrepareBatchRequests([
+        {
+          message: {
+            endpoint: 'https://example.com/api/catalogs/items',
+            body: { JSON: { catalogId: 'id', update: {} } },
+          },
+          metadata: { jobId: 1 },
+          destination: { Config: { apiKey: 'test-key', dataCenter: 'USDC' } },
+        },
+      ]);
+      expect(result[0].batchedRequest.headers).toBeUndefined();
+    });
   });
 });

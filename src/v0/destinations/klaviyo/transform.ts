@@ -367,25 +367,15 @@ const processRouter = async (inputs, reqMetadata) => {
   await Promise.all(
     inputs.map(async (event) => {
       try {
-        if (event.message.statusCode) {
-          // already transformed event
-          getEventChunks(
-            { message: event.message, metadata: event.metadata, destination },
-            subscribeRespList,
-            nonSubscribeRespList,
-          );
-        } else {
-          // if not transformed
-          getEventChunks(
-            {
-              message: await process(event, reqMetadata),
-              metadata: event.metadata,
-              destination,
-            },
-            subscribeRespList,
-            nonSubscribeRespList,
-          );
-        }
+        getEventChunks(
+          {
+            message: await process(event, reqMetadata),
+            metadata: event.metadata,
+            destination,
+          },
+          subscribeRespList,
+          nonSubscribeRespList,
+        );
       } catch (error) {
         const errRespEvent = handleRtTfSingleEventError(event, error, reqMetadata);
         batchErrorRespList.push(errRespEvent);

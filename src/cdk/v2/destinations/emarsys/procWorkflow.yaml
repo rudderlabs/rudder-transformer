@@ -21,11 +21,6 @@ bindings:
     name: cloneDeep
 
 steps:
-  - name: checkIfProcessed
-    condition: .message.statusCode
-    template: |
-      $.batchMode ? .message.body.JSON : .message
-    onComplete: return
   - name: messageType
     template: |
       .message.type.toLowerCase()

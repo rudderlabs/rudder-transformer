@@ -726,7 +726,7 @@ const categorizeEvent = (event) => {
     return { type: 'updateUser', data: { message, metadata, destination } };
   }
 
-  if (message.endpoint.includes('api/catalogs')) {
+  if (message.endpoint.startsWith(constructEndpoint(dataCenter, ConfigCategory.CATALOG))) {
     return { type: 'catalog', data: { message, metadata, destination } };
   }
 

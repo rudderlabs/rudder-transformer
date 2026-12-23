@@ -25,6 +25,12 @@ bindings:
   - path: ./config
 
 steps:
+  - name: checkIfProcessed
+    condition: .message.statusCode
+    template: |
+      $.batchMode ? .message.body.JSON : .message
+    onComplete: return
+
   - name: messageType
     template: |
       $.context.messageType = .message.type.toLowerCase();

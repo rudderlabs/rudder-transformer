@@ -115,8 +115,15 @@ const processRouterDest = async (inputs, reqMetadata) => {
   await Promise.all(
     inputs.map(async (input) => {
       try {
-        successRespList.push(processSingleMessage(input));
-        successMetadata.push(input.metadata);
+        if (input.message.statusCode) {
+          // already transformed event
+          successRespList.push(input.message);
+          successMetadata.push(input.metadata);
+        } else {
+          // if not transformed
+          successRespList.push(processSingleMessage(input));
+          successMetadata.push(input.metadata);
+        }
       } catch (error) {
         const errRespEvent = handleRtTfSingleEventError(input, error, reqMetadata);
         errorRespList.push(errRespEvent);

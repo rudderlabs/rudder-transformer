@@ -558,7 +558,7 @@ export const data = [
   },
   {
     name: 'salesforce',
-    description: 'Event shaped like a prebuilt request is not passed through',
+    description: 'Test 3',
     feature: 'router',
     module: 'destination',
     version: 'v0',
@@ -629,13 +629,43 @@ export const data = [
         body: {
           output: [
             {
+              batchedRequest: {
+                version: '1',
+                type: 'REST',
+                method: 'POST',
+                endpoint: 'https://ap15.salesforce.com/services/data/v50.0/sobjects/Lead',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: authHeader1,
+                },
+                params: {},
+                body: {
+                  JSON: {
+                    Email: 'peter.gibbons@initech.com',
+                    Phone: '570-690-4150',
+                    Rating: 'Hot',
+                    Title: 'VP of Derp',
+                    FirstName: 'Peter',
+                    LastName: 'Gibbons',
+                    PostalCode: '94115',
+                    City: 'east greenwich',
+                    Country: 'USA',
+                    State: 'California',
+                    Street: '19123 forest lane',
+                    Company: 'Initech',
+                  },
+                  XML: {},
+                  JSON_ARRAY: {},
+                  FORM: {},
+                },
+                files: {},
+                statusCode: 200,
+              },
               metadata: [
                 { destInfo: { authKey: '1WqFFH5esuVPnUgHkvEoYxDcX3y' }, jobId: 4, userId: 'u1' },
               ],
               batched: false,
-              statusCode: 400,
-              error: 'message type REST is not supported',
-              statTags: { errorCategory: 'dataValidation', errorType: 'instrumentation' },
+              statusCode: 200,
               destination: {
                 Config: {
                   initialAccessToken: 'dummyInitialAccessToken',

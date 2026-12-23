@@ -195,15 +195,21 @@ const processRouterDest = (inputs, reqMetadata) => {
   const errorRespList = [];
   inputs.forEach((event) => {
     try {
-      getEventChunks(
-        {
-          message: process(event),
-          metadata: event.metadata,
-          destination: event.destination,
-        },
-        identifyEventChunks,
-        eventResponseList,
-      );
+      if (event.message.statusCode) {
+        // already transformed event
+        getEventChunks(event, identifyEventChunks, eventResponseList);
+      } else {
+        // if not transformed
+        getEventChunks(
+          {
+            message: process(event),
+            metadata: event.metadata,
+            destination: event.destination,
+          },
+          identifyEventChunks,
+          eventResponseList,
+        );
+      }
     } catch (error) {
       const errRespEvent = handleRtTfSingleEventError(event, error, reqMetadata);
       errorRespList.push(errRespEvent);

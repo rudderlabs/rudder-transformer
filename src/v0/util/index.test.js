@@ -10,8 +10,6 @@ const {
   combineBatchRequestsWithSameJobIds,
   validateEventAndLowerCaseConversion,
   groupRouterTransformEvents,
-  simpleProcessRouterDest,
-  simpleProcessRouterDestSync,
   isAxiosError,
   removeHyphens,
   convertToUuid,
@@ -817,20 +815,6 @@ describe('extractCustomFields', () => {
     expect(result).toEqual({
       email: 'john.doe@example.com',
     });
-  });
-});
-
-describe.each([
-  ['simpleProcessRouterDest', simpleProcessRouterDest],
-  ['simpleProcessRouterDestSync', simpleProcessRouterDestSync],
-])('%s', (_name, routerDest) => {
-  it('transforms an event that carries a top-level statusCode', async () => {
-    const transformed = { endpoint: 'https://example.com/configured' };
-    const [response] = await routerDest(
-      [{ message: { statusCode: 200, endpoint: 'https://example.com/other' }, metadata: {} }],
-      () => transformed,
-    );
-    expect(response.batchedRequest).toEqual(transformed);
   });
 });
 

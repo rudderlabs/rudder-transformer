@@ -552,6 +552,14 @@ const processRouterDest = async (inputs, reqMetadata) => {
         listOfEvents,
         async (event) => {
           try {
+            if (event.message.statusCode) {
+              // already transformed event
+              return {
+                message: event.message,
+                metadata: event.metadata,
+                destination: event.destination,
+              };
+            }
             let processedEvents = await process(event);
             processedEvents = CommonUtils.toArray(processedEvents);
             return processedEvents.map((res) => ({

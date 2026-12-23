@@ -1,4 +1,4 @@
-import { Destination } from '../../../../../src/types';
+import { Destination, RouterTransformationRequestData } from '../../../../../src/types';
 import { RouterTestData } from '../../../testTypes';
 import { routerRequestV2 } from './commonConfig';
 import { generateMetadata, transformResultBuilder } from '../../../testUtils';
@@ -54,6 +54,28 @@ const commonOutputSubscriptionProps = {
     ],
   },
 };
+
+const alreadyTransformedEvent = {
+  message: {
+    output: transformResultBuilder({
+      JSON: {
+        data: {
+          type: 'profile-subscription-bulk-create-job',
+          attributes: commonOutputSubscriptionProps,
+          relationships: subscriptionRelations,
+        },
+      },
+      endpoint: 'https://a.klaviyo.com/api/profile-subscription-bulk-create-jobs',
+      endpointPath: '/api/profile-subscription-bulk-create-jobs',
+      headers: headers,
+      method: 'POST',
+      userId: '',
+    }),
+    statusCode: 200,
+  },
+  metadata: generateMetadata(10),
+  destination,
+} as unknown as RouterTransformationRequestData;
 
 export const dataV2: RouterTestData[] = [
   {
@@ -737,6 +759,7 @@ export const dataV2: RouterTestData[] = [
       request: {
         body: {
           input: [
+            alreadyTransformedEvent,
             {
               message: {
                 // user 1 track call with userId and anonymousId
@@ -856,6 +879,26 @@ export const dataV2: RouterTestData[] = [
         status: 200,
         body: {
           output: [
+            {
+              batchedRequest: transformResultBuilder({
+                JSON: {
+                  data: {
+                    type: 'profile-subscription-bulk-create-job',
+                    attributes: commonOutputSubscriptionProps,
+                    relationships: subscriptionRelations,
+                  },
+                },
+                endpoint: 'https://a.klaviyo.com/api/profile-subscription-bulk-create-jobs',
+                endpointPath: '/api/profile-subscription-bulk-create-jobs',
+                headers: headers,
+                method: 'POST',
+                userId: '',
+              }),
+              metadata: [generateMetadata(10)],
+              batched: false,
+              statusCode: 200,
+              destination,
+            },
             {
               // user 1 track call with userId and anonymousId
               batchedRequest: {

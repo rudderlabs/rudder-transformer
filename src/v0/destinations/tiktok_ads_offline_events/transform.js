@@ -204,13 +204,23 @@ const processRouterDest = async (inputs, reqMetadata) => {
   await Promise.all(
     inputs.map(async (event) => {
       try {
-        const procRespList = await process(event);
-        const transformedPayload = {
-          message: procRespList,
-          metadata: event.metadata,
-          destination,
-        };
-        eventChunksArray.push(transformedPayload);
+        if (event.message.statusCode) {
+          // already transformed event
+          eventChunksArray.push({
+            message: event.message,
+            metadata: event.metadata,
+            destination,
+          });
+        } else {
+          // if not transformed
+          const procRespList = await process(event);
+          const transformedPayload = {
+            message: procRespList,
+            metadata: event.metadata,
+            destination,
+          };
+          eventChunksArray.push(transformedPayload);
+        }
       } catch (error) {
         const errRespEvent = handleRtTfSingleEventError(event, error, reqMetadata);
         batchErrorRespList.push(errRespEvent);

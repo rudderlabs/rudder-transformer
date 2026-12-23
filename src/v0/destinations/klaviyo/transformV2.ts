@@ -11,6 +11,7 @@ import {
   buildRequest,
   buildSubscriptionOrUnsubscriptionPayload,
   getTrackRequests,
+  fetchTransformedEvents,
   addSubscribeFlagToTraits,
 } from './util';
 import { batchRequestV2 } from './batchUtil';
@@ -210,16 +211,22 @@ const processRouter = (inputs, reqMetadata) => {
   const { destination } = inputs[0];
   inputs.map((event) => {
     try {
-      getEventChunks(
-        {
-          payload: processEvent(event),
-          metadata: event.metadata,
-        },
-        subscribeRespList,
-        profileRespList,
-        eventRespList,
-        unsubscriptionList,
-      );
+      if (event.message.statusCode) {
+        // already transformed event
+        batchResponseList.push(fetchTransformedEvents(event));
+      } else {
+        // if not transformed
+        getEventChunks(
+          {
+            payload: processEvent(event),
+            metadata: event.metadata,
+          },
+          subscribeRespList,
+          profileRespList,
+          eventRespList,
+          unsubscriptionList,
+        );
+      }
     } catch (error) {
       const errRespEvent = handleRtTfSingleEventError(event, error, reqMetadata);
       batchErrorRespList.push(errRespEvent);

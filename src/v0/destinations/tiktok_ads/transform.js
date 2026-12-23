@@ -255,15 +255,21 @@ const processRouterDest = async (inputs, reqMetadata) => {
   await Promise.all(
     inputs.map(async (event) => {
       try {
-        getEventChunks(
-          {
-            message: await process(event),
-            metadata: event.metadata,
-            destination: event.destination,
-          },
-          trackResponseList,
-          eventsChunk,
-        );
+        if (event.message.statusCode) {
+          // already transformed event
+          getEventChunks(event, trackResponseList, eventsChunk);
+        } else {
+          // if not transformed
+          getEventChunks(
+            {
+              message: await process(event),
+              metadata: event.metadata,
+              destination: event.destination,
+            },
+            trackResponseList,
+            eventsChunk,
+          );
+        }
       } catch (error) {
         const errRespEvent = handleRtTfSingleEventError(event, error, reqMetadata);
         errorRespList.push(errRespEvent);

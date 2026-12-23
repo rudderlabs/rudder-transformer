@@ -327,6 +327,12 @@ const processRouterDest = async (inputs, reqMetadata) => {
   const respList = await Promise.all(
     inputs.map(async (input) => {
       try {
+        if (input.message.statusCode) {
+          // already transformed event
+          return getSuccessRespEvents(input.message, [input.metadata], input.destination);
+        }
+
+        // unprocessed payload
         const stateInfo = {
           authInfo,
           salesforceSdk,

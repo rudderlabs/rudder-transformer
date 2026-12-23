@@ -190,12 +190,21 @@ const processRouterDest = (inputs, reqMetadata) => {
   const { destination } = inputs[0];
   inputs.forEach((event) => {
     try {
-      const transformedPayload = {
-        message: process(event),
-        metadata: event.metadata,
-        destination,
-      };
-      successRespList.push(transformedPayload);
+      if (event.message.statusCode) {
+        // already transformed event
+        successRespList.push({
+          message: event.message,
+          metadata: event.metadata,
+          destination,
+        });
+      } else {
+        const transformedPayload = {
+          message: process(event),
+          metadata: event.metadata,
+          destination,
+        };
+        successRespList.push(transformedPayload);
+      }
     } catch (error) {
       const errRespEvent = handleRtTfSingleEventError(event, error, reqMetadata);
       batchErrorRespList.push(errRespEvent);

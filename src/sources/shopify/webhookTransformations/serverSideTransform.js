@@ -22,7 +22,7 @@ const {
   addCartTokenHashToTraits,
   ensureAnonymousId,
 } = require('./serverSideUtlis');
-const { shopifyRedisKey, updateAnonymousIdToUserIdInRedis } = require('../utils');
+const { getPixelRedisKey, updateAnonymousIdToUserIdInRedis } = require('../utils');
 const { RedisDB } = require('../../../util/redis/redisConnector');
 
 const NO_OPERATION_SUCCESS = {
@@ -157,7 +157,7 @@ const processEvent = async (inputEvent, metricMetadata, sourceId) => {
   message = handleCommonProperties(message, event, shopifyTopic);
   // add cart_token_hash to traits if cart_token is present
   message = addCartTokenHashToTraits(message, event);
-  const anonymousIdKey = shopifyRedisKey(sourceId, message.anonymousId);
+  const anonymousIdKey = getPixelRedisKey(sourceId, message.anonymousId);
   const redisData = anonymousIdKey ? await RedisDB.getVal(anonymousIdKey) : null;
   if (isDefinedNotNullNotEmpty(redisData)) {
     message.userId = redisData.userId;

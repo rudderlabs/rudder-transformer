@@ -1,5 +1,6 @@
 const {
-  shopifyRedisKey,
+  getPixelRedisKey,
+  getTrackerRedisKey,
   processIdentifierEvent,
   updateAnonymousIdToUserIdInRedis,
 } = require('./utils');
@@ -28,11 +29,13 @@ describe('Shopify Utils Tests', () => {
 
   const sourceId = 'shopify-source-1';
 
-  it('constructs a source-scoped key only when the ID is present', () => {
-    expect(shopifyRedisKey(sourceId, 'cart123')).toBe('shopify-source-1:pixel:cart123');
-    expect(shopifyRedisKey(sourceId, 'cart123', '')).toBe('shopify-source-1:cart123');
-    expect(shopifyRedisKey(sourceId, undefined)).toBeNull();
-    expect(shopifyRedisKey(sourceId, '')).toBeNull();
+  it.each([
+    { name: 'pixel', getKey: getPixelRedisKey, expected: 'shopify-source-1:pixel:cart123' },
+    { name: 'tracker', getKey: getTrackerRedisKey, expected: 'shopify-source-1:cart123' },
+  ])('constructs a source-scoped $name key only when the ID is present', ({ getKey, expected }) => {
+    expect(getKey(sourceId, 'cart123')).toBe(expected);
+    expect(getKey(sourceId, undefined)).toBeNull();
+    expect(getKey(sourceId, '')).toBeNull();
   });
 
   describe('processIdentifierEvent', () => {

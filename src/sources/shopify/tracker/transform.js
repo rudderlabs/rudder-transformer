@@ -16,7 +16,7 @@ const {
 } = require('./util');
 const logger = require('../../../logger');
 const { RedisDB } = require('../../../util/redis/redisConnector');
-const { shopifyRedisKey } = require('../utils');
+const { getTrackerRedisKey } = require('../utils');
 const { removeUndefinedAndNullValues, isDefinedAndNotNull } = require('../../../v0/util');
 const Message = require('../../message');
 const { EventType } = require('../../../constants');
@@ -275,7 +275,7 @@ const isIdentifierEvent = (event) =>
 const processIdentifierEvent = async (event, metricMetadata, sourceId) => {
   const cartToken =
     typeof event.cartToken === 'string' ? event.cartToken.split('?')[0] : event.cartToken;
-  const key = shopifyRedisKey(sourceId, cartToken, '');
+  const key = getTrackerRedisKey(sourceId, cartToken);
   if (!key) {
     return NO_OPERATION_SUCCESS;
   }

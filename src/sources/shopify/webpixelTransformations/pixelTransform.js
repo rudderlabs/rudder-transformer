@@ -6,7 +6,7 @@ const stats = require('../../../util/stats');
 const logger = require('../../../logger');
 const { removeUndefinedAndNullValues } = require('../../../v0/util');
 const { RedisDB } = require('../../../util/redis/redisConnector');
-const { shopifyRedisKey } = require('../utils');
+const { getPixelRedisKey } = require('../utils');
 const {
   pageViewedEventBuilder,
   cartViewedEventBuilder,
@@ -69,7 +69,7 @@ function extractCartToken(inputEvent) {
  */
 const handleCartTokenRedisOperations = async (inputEvent, clientId, sourceId) => {
   const cartToken = extractCartToken(inputEvent);
-  const key = shopifyRedisKey(sourceId, cartToken);
+  const key = getPixelRedisKey(sourceId, cartToken);
   try {
     if (key && isDefinedNotNullNotEmpty(clientId)) {
       await RedisDB.setVal(key, ['anonymousId', clientId], 43200);
@@ -160,7 +160,7 @@ async function processPixelEvent(inputEvent, sourceId) {
 
   // attach userId to the message if anonymousId is present in Redis
   // this allows stitching of events from the same user across multiple checkouts
-  const anonymousIdKey = shopifyRedisKey(sourceId, message.anonymousId);
+  const anonymousIdKey = getPixelRedisKey(sourceId, message.anonymousId);
   const redisData = anonymousIdKey ? await RedisDB.getVal(anonymousIdKey) : null;
   if (isDefinedNotNullNotEmpty(redisData)) {
     message.userId = redisData.userId;

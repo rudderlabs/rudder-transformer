@@ -2,8 +2,11 @@ const { isDefinedNotNullNotEmpty } = require('@rudderstack/integrations-lib');
 const { RedisDB } = require('../../util/redis/redisConnector');
 const stats = require('../../util/stats');
 
-const shopifyRedisKey = (sourceId, id, prefix = 'pixel:') =>
-  isDefinedNotNullNotEmpty(id) ? `${sourceId}:${prefix}${id}` : null;
+const getPixelRedisKey = (sourceId, id) =>
+  isDefinedNotNullNotEmpty(id) ? `${sourceId}:pixel:${id}` : null;
+
+const getTrackerRedisKey = (sourceId, cartToken) =>
+  isDefinedNotNullNotEmpty(cartToken) ? `${sourceId}:${cartToken}` : null;
 
 const NO_OPERATION_SUCCESS = {
   outputToSource: {
@@ -19,7 +22,7 @@ const NO_OPERATION_SUCCESS = {
  * @param {String} userId
  */
 const updateAnonymousIdToUserIdInRedis = async (anonymousId, userId, sourceId) => {
-  const key = shopifyRedisKey(sourceId, anonymousId);
+  const key = getPixelRedisKey(sourceId, anonymousId);
   if (key && userId) {
     // set the anonymousId to userId mapping in Redis for 24 hours
     await RedisDB.setVal(key, ['userId', userId], 86400).then(() => {
@@ -40,7 +43,7 @@ const isIdentifierEvent = (payload) => ['rudderIdentifier'].includes(payload?.ev
  */
 const processIdentifierEvent = async (event, sourceId) => {
   const { cartToken, anonymousId, userId, action } = event;
-  const cartTokenKey = shopifyRedisKey(sourceId, cartToken);
+  const cartTokenKey = getPixelRedisKey(sourceId, cartToken);
   if (cartTokenKey && anonymousId && action === 'stitchCartTokenToAnonId') {
     // set the cartToken to anonymousId mapping in Redis for 12 hours
     await RedisDB.setVal(cartTokenKey, ['anonymousId', anonymousId], 43200).then(() => {
@@ -68,7 +71,8 @@ const isShopifyPixelEvent = (event) => {
 };
 
 module.exports = {
-  shopifyRedisKey,
+  getPixelRedisKey,
+  getTrackerRedisKey,
   processIdentifierEvent,
   isIdentifierEvent,
   isShopifyPixelEvent,

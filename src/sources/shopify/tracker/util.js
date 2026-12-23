@@ -24,7 +24,7 @@ const {
 const logger = require('../../../logger');
 
 const getDataFromRedis = async (cartToken, metricMetadata, event, sourceId) => {
-  const key = shopifyRedisKey(sourceId, cartToken);
+  const key = shopifyRedisKey(sourceId, cartToken, '');
   if (!key) {
     return null;
   }
@@ -230,7 +230,7 @@ const getAnonymousIdAndSessionId = async (message, metricMetadata, redisData, so
  */
 const isValidCartEvent = (newCartItems, prevCartItems) => prevCartItems !== newCartItems;
 const updateCartItemsInRedis = async (cartToken, newCartItemsHash, metricMetadata, sourceId) => {
-  const key = shopifyRedisKey(sourceId, cartToken);
+  const key = shopifyRedisKey(sourceId, cartToken, '');
   if (!key) {
     return;
   }

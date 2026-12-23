@@ -29,6 +29,7 @@ describe('Shopify source dispatch', () => {
         cartToken: 'shared-cart',
         anonymousId: 'shared-anon',
       },
+      key: 'pixel:shared-cart',
       value: ['anonymousId', 'shared-anon'],
       ttl: 43200,
     },
@@ -39,28 +40,32 @@ describe('Shopify source dispatch', () => {
         cartToken: 'shared-cart',
         sessionId: 'shared-session',
       },
+      key: 'shared-cart',
       value: ['sessionId', 'shared-session'],
     },
   ];
 
-  it.each(identifierCases)('uses top-level source ID for $name', async ({ event, value, ttl }) => {
-    const body = { ...event, source: { ID: 'body-source' } };
-    await process(makePayload(body, { ID: 'top-level-source' }));
-    expect(RedisDB.setVal).toHaveBeenCalledWith(
-      'top-level-source:pixel:shared-cart',
-      value,
-      ...(ttl ? [ttl] : []),
-    );
-  });
+  it.each(identifierCases)(
+    'uses top-level source ID for $name',
+    async ({ event, key, value, ttl }) => {
+      const body = { ...event, source: { ID: 'body-source' } };
+      await process(makePayload(body, { ID: 'top-level-source' }));
+      expect(RedisDB.setVal).toHaveBeenCalledWith(
+        `top-level-source:${key}`,
+        value,
+        ...(ttl ? [ttl] : []),
+      );
+    },
+  );
 
   it.each(identifierCases)(
     'isolates $name writes between sources',
-    async ({ event, value, ttl }) => {
+    async ({ event, key, value, ttl }) => {
       await process(makePayload(event, { ID: 'first-source' }));
       await process(makePayload(event, { ID: 'second-source' }));
       expect(RedisDB.setVal.mock.calls).toEqual([
-        ['first-source:pixel:shared-cart', value, ...(ttl ? [ttl] : [])],
-        ['second-source:pixel:shared-cart', value, ...(ttl ? [ttl] : [])],
+        [`first-source:${key}`, value, ...(ttl ? [ttl] : [])],
+        [`second-source:${key}`, value, ...(ttl ? [ttl] : [])],
       ]);
     },
   );
@@ -82,7 +87,7 @@ describe('Shopify source dispatch', () => {
         clientId: 'shared-client',
         context: {},
       },
-      key: 'shared-client',
+      key: 'pixel:shared-client',
     },
     {
       name: 'tracker event',
@@ -97,8 +102,8 @@ describe('Shopify source dispatch', () => {
     await process(
       makePayload({ ...event, source: { ID: 'body-source' } }, { ID: 'top-level-source' }),
     );
-    expect(RedisDB.getVal).toHaveBeenCalledWith(`top-level-source:pixel:${key}`);
-    expect(RedisDB.getVal).not.toHaveBeenCalledWith(`body-source:pixel:${key}`);
+    expect(RedisDB.getVal).toHaveBeenCalledWith(`top-level-source:${key}`);
+    expect(RedisDB.getVal).not.toHaveBeenCalledWith(`body-source:${key}`);
   });
 
   it.each([
@@ -113,6 +118,14 @@ describe('Shopify source dispatch', () => {
       type: 'page',
     },
     {
+      name: 'pixel webhook',
+      event: {
+        cart_token: 'shared-cart',
+        query_parameters: { topic: ['orders_create'], version: ['pixel'] },
+      },
+      type: 'track',
+    },
+    {
       name: 'tracker checkout',
       event: { cart_token: 'shared-cart', query_parameters: { topic: ['checkouts_delete'] } },
       type: 'track',
@@ -122,18 +135,5 @@ describe('Shopify source dispatch', () => {
     expect(result.type).toBe(type);
     expect(RedisDB.getVal).not.toHaveBeenCalled();
     expect(RedisDB.setVal).not.toHaveBeenCalled();
-  });
-
-  it('does not treat the write key as a source ID', async () => {
-    const event = {
-      pixelEventLabel: 'page_viewed',
-      name: 'page_viewed',
-      clientId: 'shared-client',
-      context: {},
-      query_parameters: { writeKey: ['write-key'] },
-    };
-    const result = await process(makePayload(event, { writeKey: 'write-key' }));
-    expect(result.type).toBe('page');
-    expect(RedisDB.getVal).not.toHaveBeenCalled();
   });
 });

@@ -4,11 +4,11 @@ const directoryMap = {
     "shopify_test": "shopify",
     "redis_test": "redis",
 }
-const redisId = key => key.includes(":pixel:") ? key.split(":pixel:")[1] : key;
+const redisId = key => key.split(":").pop();
 const getData = redisKey => {
     let directory = "";
     Object.keys(directoryMap).forEach(key => {
-        if (redisId(redisKey)?.includes(key)) {
+        if (redisKey.includes(key)) {
             directory = directoryMap[key];
         }
     });

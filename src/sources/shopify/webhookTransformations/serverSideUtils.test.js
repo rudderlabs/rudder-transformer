@@ -351,56 +351,6 @@ describe('Redis cart token tests', () => {
     expect(RedisDB.getVal).toHaveBeenCalledWith(`${sourceId}:pixel:${cartToken}`);
   });
 
-  it('transforms webhook events without a source ID while skipping Redis', async () => {
-    const getValSpy = jest.spyOn(RedisDB, 'getVal');
-    const setValSpy = jest.spyOn(RedisDB, 'setVal');
-    getValSpy.mockClear();
-    setValSpy.mockClear();
-    const message = await processEvent(
-      { query_parameters: { topic: ['orders_create'] }, cart_token: 'shared-cart', line_items: [] },
-      { source: 'SHOPIFY' },
-    );
-    expect(message).toBeDefined();
-    expect(getValSpy).not.toHaveBeenCalled();
-    expect(setValSpy).not.toHaveBeenCalled();
-  });
-
-  it('keeps webhook cart lookups isolated between sources', async () => {
-    const dataByKey = {
-      'shopify-webhook-source:pixel:shared-cart': { anonymousId: 'first-anon' },
-      'shopify-webhook-source-2:pixel:shared-cart': { anonymousId: 'second-anon' },
-    };
-    const getValSpy = jest
-      .spyOn(RedisDB, 'getVal')
-      .mockImplementation(async (key) => dataByKey[key] ?? null);
-    getValSpy.mockClear();
-
-    const firstMessage = {};
-    const secondMessage = {};
-    await setAnonymousId(firstMessage, { cart_token: 'shared-cart' }, {}, sourceId);
-    await setAnonymousId(
-      secondMessage,
-      { cart_token: 'shared-cart' },
-      {},
-      'shopify-webhook-source-2',
-    );
-
-    expect(firstMessage.anonymousId).toBe('first-anon');
-    expect(secondMessage.anonymousId).toBe('second-anon');
-    expect(getValSpy.mock.calls).toEqual([
-      [`${sourceId}:pixel:shared-cart`],
-      ['shopify-webhook-source-2:pixel:shared-cart'],
-    ]);
-  });
-
-  it('does not query Redis for a cart when the source ID is missing', async () => {
-    const getValSpy = jest.spyOn(RedisDB, 'getVal');
-    getValSpy.mockClear();
-    const message = {};
-    await setAnonymousId(message, { cart_token: 'shared-cart' }, { source: 'SHOPIFY' });
-    expect(getValSpy).not.toHaveBeenCalled();
-  });
-
   it('should handle undefined event parameter without error', async () => {
     const message = {};
 

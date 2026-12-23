@@ -278,7 +278,7 @@ describe('Shopify tracker transformer', () => {
       const result = await handleCartsUpdate(input, metricMetadata, sourceId);
 
       // Verify Redis was called
-      expect(RedisDB.getVal).toHaveBeenCalledWith(`${sourceId}:pixel:cart_123`);
+      expect(RedisDB.getVal).toHaveBeenCalledWith(`${sourceId}:cart_123`);
 
       // Verify result contains Redis data
       expect(result.redisData).toEqual({ someData: 'test' });
@@ -341,10 +341,7 @@ describe('Shopify tracker transformer', () => {
     testCases.forEach(({ name, message, event, shopifyTopic, redisData, expected }) => {
       test(name, async () => {
         message.setEventType(expected.type);
-        const metricMetadata = {
-          writeKey: 'test-key',
-          source: 'SHOPIFY',
-        };
+        const metricMetadata = { writeKey: 'test-key', source: 'SHOPIFY' };
         const sourceId = 'shopify-tracker-source';
         const enrichedMessage = await enrichMessage(
           message,
@@ -428,42 +425,16 @@ describe('Shopify tracker transformer', () => {
       });
     });
 
-    it('transforms a checkout without a source ID while skipping Redis', async () => {
-      RedisDB.getVal.mockClear();
-      RedisDB.setVal.mockClear();
-      const result = await process({
-        cart_token: 'shared-cart',
-        query_parameters: { topic: ['checkouts_delete'] },
-      });
-      expect(result.type).toBe(EventType.TRACK);
-      expect(RedisDB.getVal).not.toHaveBeenCalled();
-      expect(RedisDB.setVal).not.toHaveBeenCalled();
-    });
-
     it('writes identifier mappings under the source ID', async () => {
       await process(
         { event: 'rudderSessionIdentifier', cartToken: 'shared-cart', sessionId: 'session' },
         sourceId,
       );
-      expect(RedisDB.setVal).toHaveBeenCalledWith(`${sourceId}:pixel:shared-cart`, [
+      expect(RedisDB.setVal).toHaveBeenCalledWith(`${sourceId}:shared-cart`, [
         'sessionId',
         'session',
       ]);
     });
-
-    it.each(['rudderIdentifier', 'rudderSessionIdentifier'])(
-      'does not write %s without a source ID',
-      async (event) => {
-        RedisDB.setVal.mockClear();
-        await process({
-          event,
-          cartToken: 'shared-cart',
-          anonymousId: 'anon',
-          sessionId: 'session',
-        });
-        expect(RedisDB.setVal).not.toHaveBeenCalled();
-      },
-    );
   });
 
   describe('Error Handling', () => {

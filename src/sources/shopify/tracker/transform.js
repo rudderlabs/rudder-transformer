@@ -275,7 +275,7 @@ const isIdentifierEvent = (event) =>
 const processIdentifierEvent = async (event, metricMetadata, sourceId) => {
   const cartToken =
     typeof event.cartToken === 'string' ? event.cartToken.split('?')[0] : event.cartToken;
-  const key = shopifyRedisKey(sourceId, cartToken);
+  const key = shopifyRedisKey(sourceId, cartToken, '');
   if (!key) {
     return NO_OPERATION_SUCCESS;
   }

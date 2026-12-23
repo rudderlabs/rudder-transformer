@@ -2,8 +2,8 @@ const { isDefinedNotNullNotEmpty } = require('@rudderstack/integrations-lib');
 const { RedisDB } = require('../../util/redis/redisConnector');
 const stats = require('../../util/stats');
 
-const shopifyRedisKey = (sourceId, id) =>
-  sourceId && isDefinedNotNullNotEmpty(id) ? `${sourceId}:pixel:${id}` : null;
+const shopifyRedisKey = (sourceId, id, prefix = 'pixel:') =>
+  sourceId && isDefinedNotNullNotEmpty(id) ? `${sourceId}:${prefix}${id}` : null;
 
 const NO_OPERATION_SUCCESS = {
   outputToSource: {

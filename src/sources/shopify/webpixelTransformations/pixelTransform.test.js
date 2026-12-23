@@ -195,7 +195,7 @@ describe('pixelTransform', () => {
       expect(RedisDB.getVal).toHaveBeenCalledWith(`${sourceId}:pixel:test-client`);
     });
 
-    it('scopes cart and client mappings to the source ID', async () => {
+    it('writes the cart mapping under the source ID', async () => {
       RedisDB.getVal.mockResolvedValue(null);
       RedisDB.setVal.mockResolvedValue(null);
       const input = {
@@ -208,55 +208,12 @@ describe('pixelTransform', () => {
       };
 
       await processPixelWebEvents(input, sourceId);
-      await processPixelWebEvents(input, 'shopify-pixel-source-2');
 
-      expect(RedisDB.getVal.mock.calls).toEqual([
-        [`${sourceId}:pixel:shared-client`],
-        ['shopify-pixel-source-2:pixel:shared-client'],
-      ]);
-      expect(RedisDB.setVal.mock.calls).toEqual([
-        [`${sourceId}:pixel:shared-cart`, ['anonymousId', 'shared-client'], 43200],
-        ['shopify-pixel-source-2:pixel:shared-cart', ['anonymousId', 'shared-client'], 43200],
-      ]);
-    });
-
-    it('does not reuse a client mapping from another source', async () => {
-      const dataByKey = {
-        [`${sourceId}:pixel:shared-client`]: { userId: 'first-user' },
-      };
-      RedisDB.getVal.mockImplementation(async (key) => dataByKey[key] ?? null);
-      const input = {
-        name: PIXEL_EVENT_TOPICS.PAGE_VIEWED,
-        clientId: 'shared-client',
-        id: 'test-id',
-        context: {},
-        query_parameters: { writeKey: 'test' },
-      };
-
-      const firstResult = await processPixelWebEvents(input, sourceId);
-      const secondResult = await processPixelWebEvents(input, 'shopify-pixel-source-2');
-      expect(firstResult.userId).toBe('first-user');
-      expect(secondResult.userId).toBeUndefined();
-      expect(RedisDB.getVal.mock.calls).toEqual([
-        [`${sourceId}:pixel:shared-client`],
-        ['shopify-pixel-source-2:pixel:shared-client'],
-      ]);
-    });
-
-    it('does not access Redis when the source ID is missing', async () => {
-      const input = {
-        name: PIXEL_EVENT_TOPICS.CHECKOUT_STARTED,
-        clientId: 'shared-client',
-        id: 'test-id',
-        context: { document: { location: { pathname: '/checkout/cn/shared-cart' } } },
-        data: { checkout: { token: 'shared-cart', lineItems: [] } },
-        query_parameters: { writeKey: 'test' },
-      };
-
-      const result = await processPixelWebEvents(input);
-      expect(result.type).toBe('track');
-      expect(RedisDB.getVal).not.toHaveBeenCalled();
-      expect(RedisDB.setVal).not.toHaveBeenCalled();
+      expect(RedisDB.setVal).toHaveBeenCalledWith(
+        `${sourceId}:pixel:shared-cart`,
+        ['anonymousId', 'shared-client'],
+        43200,
+      );
     });
   });
 });

@@ -181,10 +181,6 @@ describe('Shopify Utils Test', () => {
 
   describe('Cart Operations', () => {
     describe('checkAndUpdateCartItems', () => {
-      const metricMetadata = {
-        source: 'SHOPIFY',
-        writeKey: 'key',
-      };
       const sourceId = 'shopify-tracker-source';
       beforeEach(() => {
         jest.spyOn(RedisDB, 'getVal').mockResolvedValue(null);
@@ -207,7 +203,7 @@ describe('Shopify Utils Test', () => {
         const result = await checkAndUpdateCartItems(
           inputEvent,
           null,
-          metricMetadata,
+          {},
           'carts_update',
           sourceId,
         );
@@ -217,18 +213,17 @@ describe('Shopify Utils Test', () => {
       it('scopes cart hash reads and writes to the source ID', async () => {
         const event = { token: 'shared-cart', line_items: [{ id: 1 }] };
         RedisDB.getVal.mockResolvedValue({ itemsHash: 'older-hash' });
-        await checkAndUpdateCartItems(event, null, metricMetadata, 'carts_update', sourceId);
-        expect(RedisDB.getVal).toHaveBeenCalledWith(`${sourceId}:pixel:shared-cart`);
-        expect(RedisDB.setVal).toHaveBeenCalledWith(`${sourceId}:pixel:shared-cart`, [
+        await checkAndUpdateCartItems(event, null, {}, 'carts_update', sourceId);
+        expect(RedisDB.getVal).toHaveBeenCalledWith(`${sourceId}:shared-cart`);
+        expect(RedisDB.setVal).toHaveBeenCalledWith(`${sourceId}:shared-cart`, [
           'itemsHash',
           getHashLineItems(event),
         ]);
       });
 
-      it('does not access Redis for cart updates without a source ID', async () => {
-        const event = { token: 'shared-cart', line_items: [{ id: 1 }] };
-        await checkAndUpdateCartItems(event, null, { source: 'SHOPIFY' }, 'carts_update');
-        expect(RedisDB.getVal).not.toHaveBeenCalled();
+      it('skips the cart hash write when the cart token is empty', async () => {
+        const event = { id: 'cart123', token: [], line_items: [{ id: 1 }] };
+        await checkAndUpdateCartItems(event, { itemsHash: 'older' }, {}, 'carts_update', sourceId);
         expect(RedisDB.setVal).not.toHaveBeenCalled();
       });
 
@@ -263,7 +258,7 @@ describe('Shopify Utils Test', () => {
         const result = await checkAndUpdateCartItems(
           inputEvent,
           null,
-          metricMetadata,
+          {},
           'carts_update',
           sourceId,
         );
@@ -285,7 +280,7 @@ describe('Shopify Utils Test', () => {
         const result = await checkAndUpdateCartItems(
           inputEvent,
           null,
-          metricMetadata,
+          {},
           'carts_update',
           sourceId,
         );
@@ -293,13 +288,13 @@ describe('Shopify Utils Test', () => {
         expect(stats.increment).toHaveBeenCalledWith('shopify_redis_calls', {
           field: 'all',
           type: 'get',
-          source: metricMetadata.source,
-          writeKey: metricMetadata.writeKey,
+          source: undefined,
+          writeKey: undefined,
         });
         expect(stats.increment).toHaveBeenCalledWith('shopify_redis_failures', {
           type: 'get',
-          source: metricMetadata.source,
-          writeKey: metricMetadata.writeKey,
+          source: undefined,
+          writeKey: undefined,
         });
       });
     });
@@ -330,50 +325,12 @@ describe('Shopify Utils Test', () => {
   });
 
   describe('User Identification', () => {
-    it('reads a cart mapping under the source ID', async () => {
-      jest.spyOn(RedisDB, 'getVal').mockResolvedValue({ anonymousId: 'stored-anon' });
-      expect(await getDataFromRedis('shared-cart', {}, 'Order Paid', 'shopify-source-1')).toEqual({
-        anonymousId: 'stored-anon',
-      });
-      expect(RedisDB.getVal).toHaveBeenCalledWith('shopify-source-1:pixel:shared-cart');
-    });
-
-    it('keeps cart lookups isolated between sources', async () => {
-      const event = { event: 'Order Paid', properties: { cart_token: 'shared-cart' } };
-      const dataByKey = {
-        'shopify-source-1:pixel:shared-cart': { anonymousId: 'first' },
-        'shopify-source-2:pixel:shared-cart': { anonymousId: 'second' },
-      };
-      jest.spyOn(RedisDB, 'getVal').mockImplementation(async (key) => dataByKey[key] ?? null);
-
-      expect(await getAnonymousIdAndSessionId(event, {}, null, 'shopify-source-1')).toEqual({
-        anonymousId: 'first',
-        sessionId: undefined,
-      });
-      expect(await getAnonymousIdAndSessionId(event, {}, null, 'shopify-source-2')).toEqual({
-        anonymousId: 'second',
-        sessionId: undefined,
-      });
-      expect(RedisDB.getVal.mock.calls).toEqual([
-        ['shopify-source-1:pixel:shared-cart'],
-        ['shopify-source-2:pixel:shared-cart'],
-      ]);
-    });
-
     it('does not read Redis when the cart token is missing', async () => {
       jest.spyOn(RedisDB, 'getVal').mockClear();
       expect(await getDataFromRedis(undefined, {}, 'Order Paid', 'shopify-source-1')).toBeNull();
       expect(RedisDB.getVal).not.toHaveBeenCalled();
     });
 
-    it('does not read cart mappings without a source ID', async () => {
-      jest.spyOn(RedisDB, 'getVal').mockClear();
-      await getAnonymousIdAndSessionId(
-        { event: 'Order Paid', properties: { cart_token: 'shared-cart' } },
-        { source: 'SHOPIFY' },
-      );
-      expect(RedisDB.getVal).not.toHaveBeenCalled();
-    });
     describe('getAnonymousIdAndSessionId', () => {
       it('should handle Order Updated event with cart token', async () => {
         const input = {

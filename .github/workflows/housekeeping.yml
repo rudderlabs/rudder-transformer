@@ -60,5 +60,5 @@ jobs:
           date: '3 months ago'
           dry_run: false
           delete_tags: false
-          extra_protected_branch_regex: ^(main|develop)$
+          extra_protected_branch_regex: ^(main|release/.*)$
           exclude_open_pr_branches: true

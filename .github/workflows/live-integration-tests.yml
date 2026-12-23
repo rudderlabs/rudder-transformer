@@ -14,13 +14,11 @@ on:
   pull_request:
     branches:
       - main
-      - develop
       - 'release/*'
     types: ['opened', 'reopened', 'synchronize']
   push:
     branches:
       - main
-      - develop
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -257,7 +255,7 @@ jobs:
         run: LOG_LEVEL=100 npm run test:live -- --destination="$MATRIX_DESTINATION"
 
       - name: Notify Slack on failure
-        # Notify on push to main/develop, and on the release-please PR only.
+        # Notify on push to main, and on the release-please PR only.
         if: >-
           ${{ failure() && (github.event_name == 'push' || (github.event_name == 'pull_request' && startsWith(github.event.pull_request.head.ref, 'release-please--'))) }}
         uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0

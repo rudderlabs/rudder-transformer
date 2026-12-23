@@ -28,10 +28,9 @@ describe('Shopify Utils Tests', () => {
 
   const sourceId = 'shopify-source-1';
 
-  it('constructs a source-scoped key only with both identifiers', () => {
+  it('constructs a source-scoped key only when the ID is present', () => {
     expect(shopifyRedisKey(sourceId, 'cart123')).toBe('shopify-source-1:pixel:cart123');
     expect(shopifyRedisKey(sourceId, 'cart123', '')).toBe('shopify-source-1:cart123');
-    expect(shopifyRedisKey(null, 'cart123')).toBeNull();
     expect(shopifyRedisKey(sourceId, undefined)).toBeNull();
     expect(shopifyRedisKey(sourceId, '')).toBeNull();
   });

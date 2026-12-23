@@ -1,3 +1,4 @@
+const { PlatformError } = require('@rudderstack/integrations-lib');
 const { process: processTrackerEvents } = require('./tracker/transform');
 const { getBodyFromV2SpecPayload } = require('../../v0/util');
 const { processPixelEvents } = require('./transformPixel');
@@ -45,9 +46,13 @@ function getEventFromV2Request(sourceEvent) {
 }
 
 const process = async (payload) => {
-  const event = getEventFromV2Request(payload);
-
   const sourceId = payload.source?.ID;
+  // Redis keys are scoped by source ID, which the gateway always sets
+  if (!sourceId) {
+    throw new PlatformError('Source ID is missing in the request', 500);
+  }
+
+  const event = getEventFromV2Request(payload);
   if (isShopifyPixelEvent(event)) {
     return processPixelEvents(event, sourceId);
   }

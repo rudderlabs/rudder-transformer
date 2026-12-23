@@ -1,3 +1,4 @@
+import { PlatformError } from '@rudderstack/integrations-lib';
 import { process } from './transform';
 import { RedisDB } from '../../util/redis/redisConnector';
 
@@ -73,14 +74,6 @@ describe('Shopify source dispatch', () => {
     },
   );
 
-  it.each(identifierCases)(
-    'does not write $name without a top-level source ID',
-    async ({ event }) => {
-      await process(makePayload({ ...event, source: { ID: 'body-source' } }));
-      expect(mockSetVal).not.toHaveBeenCalled();
-    },
-  );
-
   it.each([
     {
       name: 'pixel event',
@@ -110,33 +103,14 @@ describe('Shopify source dispatch', () => {
   });
 
   it.each([
-    {
-      name: 'pixel page',
-      event: {
-        pixelEventLabel: 'page_viewed',
-        name: 'page_viewed',
-        clientId: 'shared-client',
-        context: {},
-      },
-      type: 'page',
-    },
-    {
-      name: 'pixel webhook',
-      event: {
-        cart_token: 'shared-cart',
-        query_parameters: { topic: ['orders_create'], version: ['pixel'] },
-      },
-      type: 'track',
-    },
-    {
-      name: 'tracker checkout',
-      event: { cart_token: 'shared-cart', query_parameters: { topic: ['checkouts_delete'] } },
-      type: 'track',
-    },
-  ])('transforms $name without a source ID or Redis access', async ({ event, type }) => {
-    const result = await process(makePayload({ ...event, source: { ID: 'body-source' } }));
-    expect(result.type).toBe(type);
-    expect(mockGetVal).not.toHaveBeenCalled();
+    { name: 'no source', source: undefined },
+    { name: 'an empty source ID', source: { ID: '' } },
+  ])('throws a platform error for $name, ignoring the body source', async ({ source }) => {
+    const event = { ...identifierCases[0].event, source: { ID: 'body-source' } };
+    const error = await process(makePayload(event, source)).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(PlatformError);
+    expect(error).toHaveProperty('message', 'Source ID is missing in the request');
+    expect(error).toHaveProperty('status', 500);
     expect(mockSetVal).not.toHaveBeenCalled();
   });
 });

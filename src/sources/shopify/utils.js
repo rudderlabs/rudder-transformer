@@ -3,7 +3,7 @@ const { RedisDB } = require('../../util/redis/redisConnector');
 const stats = require('../../util/stats');
 
 const shopifyRedisKey = (sourceId, id, prefix = 'pixel:') =>
-  sourceId && isDefinedNotNullNotEmpty(id) ? `${sourceId}:${prefix}${id}` : null;
+  isDefinedNotNullNotEmpty(id) ? `${sourceId}:${prefix}${id}` : null;
 
 const NO_OPERATION_SUCCESS = {
   outputToSource: {

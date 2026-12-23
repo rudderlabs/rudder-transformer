@@ -1,5 +1,5 @@
-const { process } = require('./transform');
-const { RedisDB } = require('../../util/redis/redisConnector');
+import { process } from './transform';
+import { RedisDB } from '../../util/redis/redisConnector';
 
 jest.mock('../../util/redis/redisConnector', () => ({
   RedisDB: {
@@ -8,7 +8,10 @@ jest.mock('../../util/redis/redisConnector', () => ({
   },
 }));
 
-const makePayload = (event, source) => ({
+const mockGetVal = RedisDB.getVal as jest.Mock;
+const mockSetVal = RedisDB.setVal as jest.Mock;
+
+const makePayload = (event: Record<string, unknown>, source?: { ID: string }) => ({
   request: { body: JSON.stringify(event), query_parameters: event.query_parameters || {} },
   ...(source ? { source } : {}),
 });
@@ -16,7 +19,7 @@ const makePayload = (event, source) => ({
 describe('Shopify source dispatch', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    RedisDB.setVal.mockResolvedValue(undefined);
+    mockSetVal.mockResolvedValue(undefined);
   });
 
   const identifierCases = [
@@ -50,7 +53,7 @@ describe('Shopify source dispatch', () => {
     async ({ event, key, value, ttl }) => {
       const body = { ...event, source: { ID: 'body-source' } };
       await process(makePayload(body, { ID: 'top-level-source' }));
-      expect(RedisDB.setVal).toHaveBeenCalledWith(
+      expect(mockSetVal).toHaveBeenCalledWith(
         `top-level-source:${key}`,
         value,
         ...(ttl ? [ttl] : []),
@@ -63,7 +66,7 @@ describe('Shopify source dispatch', () => {
     async ({ event, key, value, ttl }) => {
       await process(makePayload(event, { ID: 'first-source' }));
       await process(makePayload(event, { ID: 'second-source' }));
-      expect(RedisDB.setVal.mock.calls).toEqual([
+      expect(mockSetVal.mock.calls).toEqual([
         [`first-source:${key}`, value, ...(ttl ? [ttl] : [])],
         [`second-source:${key}`, value, ...(ttl ? [ttl] : [])],
       ]);
@@ -74,7 +77,7 @@ describe('Shopify source dispatch', () => {
     'does not write $name without a top-level source ID',
     async ({ event }) => {
       await process(makePayload({ ...event, source: { ID: 'body-source' } }));
-      expect(RedisDB.setVal).not.toHaveBeenCalled();
+      expect(mockSetVal).not.toHaveBeenCalled();
     },
   );
 
@@ -98,12 +101,12 @@ describe('Shopify source dispatch', () => {
       key: 'shared-cart',
     },
   ])('reads $name using the top-level source ID', async ({ event, key }) => {
-    RedisDB.getVal.mockResolvedValue(null);
+    mockGetVal.mockResolvedValue(null);
     await process(
       makePayload({ ...event, source: { ID: 'body-source' } }, { ID: 'top-level-source' }),
     );
-    expect(RedisDB.getVal).toHaveBeenCalledWith(`top-level-source:${key}`);
-    expect(RedisDB.getVal).not.toHaveBeenCalledWith(`body-source:${key}`);
+    expect(mockGetVal).toHaveBeenCalledWith(`top-level-source:${key}`);
+    expect(mockGetVal).not.toHaveBeenCalledWith(`body-source:${key}`);
   });
 
   it.each([
@@ -133,7 +136,7 @@ describe('Shopify source dispatch', () => {
   ])('transforms $name without a source ID or Redis access', async ({ event, type }) => {
     const result = await process(makePayload({ ...event, source: { ID: 'body-source' } }));
     expect(result.type).toBe(type);
-    expect(RedisDB.getVal).not.toHaveBeenCalled();
-    expect(RedisDB.setVal).not.toHaveBeenCalled();
+    expect(mockGetVal).not.toHaveBeenCalled();
+    expect(mockSetVal).not.toHaveBeenCalled();
   });
 });

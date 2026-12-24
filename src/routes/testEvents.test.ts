@@ -61,6 +61,10 @@ describe('/test-router address restriction', () => {
       }
       res.end('internal body');
     });
+    target.on('connect', (req, socket) => {
+      hits.push(`CONNECT ${req.url}`);
+      socket.destroy();
+    });
     await new Promise<void>((resolve) => {
       target.listen(0, '0.0.0.0', resolve);
     });
@@ -113,6 +117,24 @@ describe('/test-router address restriction', () => {
       expect(hits).toEqual([path]);
     },
   );
+
+  it.each(['http', 'https'])('does not hand %s requests to a configured proxy', async (scheme) => {
+    const name = `${scheme}_proxy`;
+    const previous = process.env[name];
+    process.env[name] = `http://127.0.0.1:${port}`;
+    try {
+      expect(await send(`${scheme}://0.0.0.0:${port}/internal`)).toMatchObject({
+        destination_response: ['[EACCES] :: Permission denied'],
+      });
+      expect(hits).toEqual([]);
+    } finally {
+      if (previous === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = previous;
+      }
+    }
+  });
 
   it('delivers to a public address', async () => {
     expect(await send(`http://public.test:${port}/ok`)).toMatchObject({

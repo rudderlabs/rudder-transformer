@@ -115,7 +115,8 @@ const enhanceRequestOptions = (options) => {
   const requestOptions = {
     ...networkClientConfigs,
     ...options,
-    ...(publicOnlyStorage.getStore() && publicOnlyAgents),
+    // A proxy would connect to the target on our behalf, out of reach of the agents' address check.
+    ...(publicOnlyStorage.getStore() && { ...publicOnlyAgents, proxy: false }),
     maxContentLength: MAX_CONTENT_LENGTH,
     maxBodyLength: MAX_BODY_LENGTH,
   };

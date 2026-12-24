@@ -130,6 +130,12 @@ const retlIdentifyWithEmail = (ctx: RunContext, suffix: string) => ({
   traits: { ...retlProfileWithEmail(ctx), external_id: ctx.identity('user') },
 });
 
+// The same row as the mapper sends it when external_id is selected as the identifier.
+const mapperIdentifyWithEmail = (ctx: RunContext, suffix: string) => ({
+  ...retlIdentify(ctx, 'external_id', suffix),
+  traits: retlProfileWithEmail(ctx),
+});
+
 const verifyRetlContactWithEmail = {
   check: verifyContact(
     'external_id',
@@ -329,7 +335,7 @@ export const live = {
           name: 'rETL identify (external_id + email, new contact)',
           expectedOutputs: 1,
           expectedProxyRequests: 1,
-          seed: (ctx) => retlIdentifyWithEmail(ctx, 'retl-external-id-email'),
+          seed: (ctx) => mapperIdentifyWithEmail(ctx, 'retl-external-id-email'),
         },
       ],
       verify: verifyRetlContactWithEmail,

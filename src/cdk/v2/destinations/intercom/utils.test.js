@@ -1335,6 +1335,10 @@ describe('addOrUpdateTagsToCompany utility test', () => {
 });
 
 describe('isRetlIdentifyWithMappedExternalId utility test', () => {
+  const mapperContext = (identifierType) => ({
+    mappedToDestination: 'true',
+    externalId: [{ id: 'user-1', type: 'INTERCOM-customer', identifierType }],
+  });
   const baseMessage = {
     type: 'identify',
     context: { mappedToDestination: 'true' },
@@ -1349,6 +1353,21 @@ describe('isRetlIdentifyWithMappedExternalId utility test', () => {
     ['a group', { type: 'group' }, false],
     ['no rETL mapping', { context: {} }, false],
     ['no lookup override', { integrations: { All: true } }, false],
+    [
+      'external_id selected in the mapper',
+      { integrations: { All: true }, context: mapperContext('external_id') },
+      true,
+    ],
+    [
+      'user_id selected in the mapper',
+      { integrations: { All: true }, context: mapperContext('user_id') },
+      false,
+    ],
+    [
+      'the email lookup over external_id selected in the mapper',
+      { integrations: { INTERCOM: { lookup: 'email' } }, context: mapperContext('external_id') },
+      false,
+    ],
     ['the email lookup', { integrations: { INTERCOM: { lookup: 'email' } } }, false],
     ['no email', { traits: { external_id: 'user-1' } }, false],
     ['no external_id', { traits: { email: 'a@rudderlabs.com' } }, false],

@@ -326,20 +326,26 @@ const fetchContacts = async (lookups, destination, metadata) => {
 };
 
 /**
- * Whether an rETL identify opted into matching by a mapped external_id while also carrying an email.
+ * Whether an rETL identify opted into matching by a mapped external_id while also carrying an email,
+ * by selecting external_id as the identifier in the mapper or by a lookup override. Any other lookup
+ * override wins over the mapper.
  * Such a row sends both fields and is matched by external_id, so users sharing an email stay separate.
  * @param {*} message
  * @returns {boolean}
  */
-const isRetlIdentifyWithMappedExternalId = (message) =>
-  Boolean(
+const isRetlIdentifyWithMappedExternalId = (message) => {
+  const lookup =
+    getIntegrationsObj(message, 'INTERCOM')?.lookup ??
+    message.context?.externalId?.[0]?.identifierType;
+  return Boolean(
     message.context?.mappedToDestination &&
       message.traits?.external_id &&
       ['string', 'number'].includes(typeof message.traits.external_id) &&
       message.traits?.email &&
       message.type?.toLowerCase() === EventType.IDENTIFY &&
-      getLookUpField(message) === 'external_id',
+      lookup === 'external_id',
   );
+};
 
 /**
  * Reads a contact directly, because search results lag behind writes and can't show that a contact

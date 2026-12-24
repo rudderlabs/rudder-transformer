@@ -645,8 +645,21 @@ const retlRowSharingEmail = (externalId: string, jobId: number) => ({
   },
 });
 
+// as the mapper sends it: the identifier is only in context.externalId, with no lookup override
+const mapperRowSharingEmail = (externalId: string, jobId: number) => {
+  const row = retlRowSharingEmail(externalId, jobId);
+  return {
+    ...row,
+    message: {
+      ...row.message,
+      integrations: { All: true },
+      traits: { email: 'email-only@rudderlabs.com' },
+    },
+  };
+};
+
 const routerRequest4: RouterTransformationRequest = {
-  input: [retlRowSharingEmail('user@1', 1), retlRowSharingEmail('user@7', 2)],
+  input: [retlRowSharingEmail('user@1', 1), mapperRowSharingEmail('user@7', 2)],
   destType: 'intercom',
 };
 

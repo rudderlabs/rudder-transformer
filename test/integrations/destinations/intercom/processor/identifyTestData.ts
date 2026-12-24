@@ -1712,10 +1712,11 @@ export const identifyTestData = [
   {
     id: 'intercom-identify-test-26',
     name: 'intercom',
-    description: 'V2 version : external_id in rETL traits with email but no lookup override',
+    description:
+      'V2 version : external_id selected in the mapper along with email, without a lookup override',
     scenario: 'Business',
     successCriteria:
-      'Without the lookup override, behaviour is unchanged: match by email and drop external_id',
+      'Contact found by external_id: response should update it with both email and external_id',
     feature: 'processor',
     module: 'destination',
     version: 'v0',
@@ -1726,7 +1727,18 @@ export const identifyTestData = [
             destination: v2Destination,
             message: {
               ...rETLExternalIdMessage('user@2', 'test+2@rudderlabs.com'),
+              context: {
+                externalId: [
+                  { id: 'user@2', type: 'INTERCOM-customer', identifierType: 'external_id' },
+                ],
+                mappedToDestination: 'true',
+              },
               integrations: { All: true },
+              traits: {
+                custom_attributes: { key1: 'value1', key2: 'value2' },
+                email: 'test+2@rudderlabs.com',
+                phone: '+91 9999999999',
+              },
             },
             metadata: generateMetadata(1),
           },
@@ -1740,12 +1752,13 @@ export const identifyTestData = [
           {
             output: transformResultBuilder({
               userId: '',
-              endpoint: `${v2Endpoint}/7070129940741e45d040`,
+              endpoint: `${v2Endpoint}/70701240741e45d040`,
               headers: v2Headers,
               method: 'PUT',
               JSON: {
                 custom_attributes: { key1: 'value1', key2: 'value2' },
                 email: 'test+2@rudderlabs.com',
+                external_id: 'user@2',
                 phone: '+91 9999999999',
               },
             }),

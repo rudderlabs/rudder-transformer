@@ -71,6 +71,11 @@ describe('FB - anon_id', () => {
       expected: { app_user_id: 'user-1', anon_id: 'user-1' },
     },
     {
+      name: 'falls back to the userId when the anonymousId is empty',
+      input: buildWithIds({ anonymousId: '', userId: 'user-1' }),
+      expected: { app_user_id: 'user-1', anon_id: 'user-1' },
+    },
+    {
       name: 'is left out when an advertising ID identifies the user',
       input: buildWithIds({ userId: 'user-1' }, { advertisingId: 'adv-id' }),
       expected: { app_user_id: 'user-1', advertiser_id: 'adv-id' },

@@ -1,9 +1,9 @@
+import { createHash } from 'crypto';
 import {
   ConfigurationError,
   InstrumentationError,
   getHashFromArray,
 } from '@rudderstack/integrations-lib';
-import sha256 from 'sha256';
 import { constructPayload, isAndroidFamily, isAppleFamily } from '../../util';
 import { FilteredEventsError } from '../../util/errorTypes';
 import { ECOMM_EVENTS_WITH_PRODUCT_ARRAY } from './config';
@@ -69,7 +69,7 @@ const getEventId = (message: TopsortMessage): string => {
 // event without an anonymousId carries a hash of its userId.
 const getOpaqueUserId = ({ anonymousId, userId }: TopsortMessage): unknown => {
   if (anonymousId) return anonymousId;
-  if (userId) return sha256(String(userId));
+  if (userId) return createHash('sha256').update(String(userId)).digest('hex');
   throw new InstrumentationError('Missing required value from ["anonymousId","userId"]');
 };
 

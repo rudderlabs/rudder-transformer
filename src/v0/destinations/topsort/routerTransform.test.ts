@@ -1,4 +1,4 @@
-import sha256 from 'sha256';
+import { createHash } from 'crypto';
 import { processDestinationIntegration } from '../../../services/destination/destinationIntegration/processDestinationIntegration';
 import type {
   RouterTransformationRequestData,
@@ -225,6 +225,8 @@ describe('Topsort event id platform prefix', () => {
 });
 
 describe('Topsort opaqueUserId', () => {
+  const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+
   const withIds = (ids: Record<string, unknown>): RouterTransformationRequestData => {
     const input = makeInput(1, 'Product Clicked');
     return { ...input, message: { ...input.message, anonymousId: undefined, ...ids } };
@@ -245,6 +247,11 @@ describe('Topsort opaqueUserId', () => {
       name: 'a hash of the userId when the anonymousId is empty',
       ids: { anonymousId: '', userId: 'user-1' },
       opaqueUserId: sha256('user-1'),
+    },
+    {
+      name: 'a UTF-8 hash of a userId outside Latin-1',
+      ids: { userId: 'user-Ł' },
+      opaqueUserId: sha256('user-Ł'),
     },
   ])('sends $name', async ({ ids, opaqueUserId }) => {
     const results = await run([withIds(ids)]);

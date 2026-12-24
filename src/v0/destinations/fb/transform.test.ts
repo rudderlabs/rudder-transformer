@@ -44,3 +44,49 @@ describe('FB - property keys that set-value refuses to write', () => {
     expect(() => process(input)).not.toThrow();
   });
 });
+
+describe('FB - anon_id', () => {
+  const buildWithIds = (ids, device = {}) => {
+    const { message } = buildTrack({});
+    return {
+      message: {
+        ...message,
+        userId: undefined,
+        ...ids,
+        context: { ...message.context, device: { type: 'ios', ...device } },
+      },
+      destination,
+    };
+  };
+
+  it.each([
+    {
+      name: 'uses the anonymousId when both IDs are present',
+      input: buildWithIds({ anonymousId: 'anon-1', userId: 'user-1' }),
+      expected: { app_user_id: 'user-1', anon_id: 'anon-1' },
+    },
+    {
+      name: 'falls back to the userId without an anonymousId',
+      input: buildWithIds({ userId: 'user-1' }),
+      expected: { app_user_id: 'user-1', anon_id: 'user-1' },
+    },
+    {
+      name: 'falls back to the userId when the anonymousId is empty',
+      input: buildWithIds({ anonymousId: '', userId: 'user-1' }),
+      expected: { app_user_id: 'user-1', anon_id: 'user-1' },
+    },
+    {
+      name: 'is left out when an advertising ID identifies the user',
+      input: buildWithIds({ userId: 'user-1' }, { advertisingId: 'adv-id' }),
+      expected: { app_user_id: 'user-1', advertiser_id: 'adv-id' },
+    },
+  ])('$name', ({ input, expected }) => {
+    const { app_user_id, anon_id, advertiser_id } = process(input).body.FORM;
+
+    expect({ app_user_id, anon_id, advertiser_id }).toEqual(expected);
+  });
+
+  it('rejects an event without any identifier', () => {
+    expect(() => process(buildWithIds({}))).toThrow(/anonymousId or userId must be present/);
+  });
+});

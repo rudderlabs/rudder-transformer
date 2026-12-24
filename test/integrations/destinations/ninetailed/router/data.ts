@@ -164,7 +164,7 @@ export const data = [
             {
               batched: false,
               destination,
-              error: 'Missing required value from "anonymousId"',
+              error: 'Missing required value from ["anonymousId","userId"]',
               metadata: [{ jobId: 3, userId: 'u1' }],
               statTags: routerInstrumentationErrorStatTags,
               statusCode: 400,
@@ -291,7 +291,7 @@ export const data = [
             {
               batched: false,
               destination,
-              error: 'Missing required value from "anonymousId"',
+              error: 'Missing required value from ["anonymousId","userId"]',
               metadata: [{ jobId: 4, userId: 'u1' }],
               statTags: routerInstrumentationErrorStatTags,
               statusCode: 400,
@@ -376,5 +376,101 @@ export const data = [
       },
     },
     mockFns: defaultMockFns,
+  },
+  {
+    name: 'ninetailed',
+    id: 'Test 3 - router',
+    description: 'Track and identify calls with a userId but no anonymousId',
+    scenario: 'Framework+Buisness',
+    successCriteria: 'Both events should be sent with the userId as anonymousId',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: {
+          input: [
+            {
+              message: {
+                ...commonInput,
+                type: 'track',
+                event: 'product list viewed',
+                properties: trackProperties,
+                anonymousId: undefined,
+                userId: 'testuserId1',
+              },
+              metadata: { jobId: 1, userId: 'u1' },
+              destination,
+            },
+            {
+              message: {
+                ...commonInput,
+                type: 'identify',
+                traits,
+                anonymousId: undefined,
+                userId: 'testuserId1',
+              },
+              metadata: { jobId: 2, userId: 'u1' },
+              destination,
+            },
+          ],
+          destType: 'ninetailed',
+        },
+        method: 'POST',
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              batchedRequest: {
+                version: '1',
+                type: 'REST',
+                method: 'POST',
+                endpoint:
+                  'https://experience.ninetailed.co/v2/organizations/dummyOrganisationId/environments/main/events',
+                params: {},
+                body: {
+                  FORM: {},
+                  JSON: {
+                    events: [
+                      {
+                        ...commonOutput,
+                        anonymousId: 'testuserId1',
+                        type: 'track',
+                        event: 'product list viewed',
+                        properties: trackProperties,
+                      },
+                      {
+                        ...commonOutput,
+                        anonymousId: 'testuserId1',
+                        type: 'identify',
+                        userId: 'testuserId1',
+                        traits,
+                      },
+                    ],
+                  },
+                  JSON_ARRAY: {},
+                  XML: {},
+                },
+                headers: {
+                  'Content-Type': 'application/json',
+                },
+                files: {},
+              },
+              metadata: [
+                { jobId: 1, userId: 'u1' },
+                { jobId: 2, userId: 'u1' },
+              ],
+              batched: true,
+              statusCode: 200,
+              destination,
+            },
+          ],
+        },
+      },
+    },
   },
 ];

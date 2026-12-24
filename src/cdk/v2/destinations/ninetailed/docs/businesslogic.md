@@ -15,13 +15,13 @@ Content-Type: application/json
 
 General (`generalPayloadMapping.json`):
 
-| Ninetailed key      | Source              | Notes            |
-| ------------------- | ------------------- | ---------------- |
-| `anonymousId`       | `anonymousId`       | Required         |
-| `messageId`         | `messageId`         | Required         |
-| `channel`           | `channel`           | Default `server` |
-| `type`              | `type`              |                  |
-| `originalTimestamp` | `originalTimestamp` |                  |
+| Ninetailed key      | Source                       | Notes            |
+| ------------------- | ---------------------------- | ---------------- |
+| `anonymousId`       | `anonymousId`, else `userId` | Required         |
+| `messageId`         | `messageId`                  | Required         |
+| `channel`           | `channel`                    | Default `server` |
+| `type`              | `type`                       |                  |
+| `originalTimestamp` | `originalTimestamp`          |                  |
 
 Context (`contextMapping.json`, applied to `message.context`): `app.name`, `app.version`, `campaign`, `library.name` (default `Rudderstack Ninetailed Destination`), `library.version` (default `1`), `locale`, `page`, `userAgent`, `location` (default `{}`).
 

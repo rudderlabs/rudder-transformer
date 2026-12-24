@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import {
   ConfigurationError,
   InstrumentationError,
@@ -64,6 +65,14 @@ const getEventId = (message: TopsortMessage): string => {
   return platform ? `${platform}-${message.messageId}` : message.messageId;
 };
 
+// Topsort needs an ID on every event and asks that it doesn't reveal the original user ID, so an
+// event without an anonymousId carries a hash of its userId.
+const getOpaqueUserId = ({ anonymousId, userId }: TopsortMessage): unknown => {
+  if (anonymousId) return anonymousId;
+  if (userId) return createHash('sha256').update(String(userId)).digest('hex');
+  throw new InstrumentationError('Missing required value from ["anonymousId","userId"]');
+};
+
 // The products to fan out over, or undefined when the event maps a single product from its
 // top-level properties.
 const getProducts = ({ event, properties }: TopsortMessage): unknown[] | undefined => {
@@ -86,7 +95,10 @@ export const buildTopsortEvents = (
   { topsortEvents }: TopsortDestinationConfig,
 ): TopsortEvent[] => {
   const type = getMappedEventType(topsortEvents, message.event);
-  const basePayload = mapFields(message, trackMapping);
+  const basePayload: Record<string, unknown> = {
+    ...mapFields(message, trackMapping),
+    opaqueUserId: getOpaqueUserId(message),
+  };
   const products = getProducts(message);
   const eventId = getEventId(message);
 

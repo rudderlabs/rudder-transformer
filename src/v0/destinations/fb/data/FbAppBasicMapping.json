@@ -4,7 +4,7 @@
     "destKey": "app_user_id"
   },
   {
-    "sourceKeys": "anonymousId",
+    "sourceKeys": ["anonymousId", "userId"],
     "destKey": "anon_id"
   },
   {

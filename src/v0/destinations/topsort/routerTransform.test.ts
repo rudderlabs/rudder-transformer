@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { processDestinationIntegration } from '../../../services/destination/destinationIntegration/processDestinationIntegration';
 import type {
   RouterTransformationRequestData,
@@ -223,6 +224,44 @@ describe('Topsort event id platform prefix', () => {
   });
 });
 
+describe('Topsort opaqueUserId', () => {
+  const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+
+  const withIds = (ids: Record<string, unknown>): RouterTransformationRequestData => {
+    const input = makeInput(1, 'Product Clicked');
+    return { ...input, message: { ...input.message, anonymousId: undefined, ...ids } };
+  };
+
+  it.each([
+    {
+      name: 'the anonymousId when both IDs are present',
+      ids: { anonymousId: 'anon-1', userId: 'user-1' },
+      opaqueUserId: 'anon-1',
+    },
+    {
+      name: 'a hash of the userId without an anonymousId',
+      ids: { userId: 'user-1' },
+      opaqueUserId: sha256('user-1'),
+    },
+    {
+      name: 'a hash of the userId when the anonymousId is empty',
+      ids: { anonymousId: '', userId: 'user-1' },
+      opaqueUserId: sha256('user-1'),
+    },
+    {
+      name: 'a UTF-8 hash of a userId outside Latin-1',
+      ids: { userId: 'user-Ł' },
+      opaqueUserId: sha256('user-Ł'),
+    },
+  ])('sends $name', async ({ ids, opaqueUserId }) => {
+    const results = await run([withIds(ids)]);
+
+    expect(requestBodies(results)).toEqual([
+      { clicks: [expect.objectContaining({ opaqueUserId })] },
+    ]);
+  });
+});
+
 describe('Topsort placement', () => {
   const withPath = (input: RouterTransformationRequestData): RouterTransformationRequestData => ({
     ...input,
@@ -354,6 +393,14 @@ describe('Topsort validation', () => {
 
   // Each of these is a request Topsort rejects with a 400, so it fails before being sent.
   const rejectedByTopsortCases = [
+    {
+      name: 'an event with neither anonymousId nor userId',
+      input: {
+        ...makeInput(2, 'Product Clicked'),
+        message: { ...makeInput(2, 'Product Clicked').message, anonymousId: undefined },
+      },
+      error: 'Missing required value from ["anonymousId","userId"]',
+    },
     {
       name: 'a click with neither resolvedBidId nor entity',
       input: makeInput(2, 'Product Clicked', { resolvedBidId: undefined }),

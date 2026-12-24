@@ -18,6 +18,7 @@
 Where used in workflows:
 
 - Identify v2: `rEtlPayload = getFieldValueFromMessage(message, "traits")` and then forwarded to the contact payload with additional filtering and validation.
+- Identify v2 with an email: `external_id` is sent, and matched first, only when it is the identifier selected in the mapper (`context.externalId[0].identifierType`) or `integrations.INTERCOM.lookup` is `external_id`. Any other `lookup` wins over the mapper. Connections that select `user_id` match by email.
 - Identify v1: `rEtlPayload` similarly used, merged with v1-specific fields.
 - Track: When `mappedToDestination`, the payload is taken from input and metadata normalization applied (`addMetadataToPayload`).
 - Group: When `mappedToDestination`, the company creation/update uses the provided payload, then follows attach/tag steps as applicable.

@@ -16,7 +16,7 @@ Settings read by the transformer (`destination.Config`):
 ### Optional
 
 - **Project ID** (`projectId`): Sent as `project_id`.
-- **Track Known Users** (`trackKnownUsers`, default `true`): `visitor_id` = `userId` when on; when off, `anonymousId`, or `userId` for events without an `anonymousId`.
+- **Track Known Users** (`trackKnownUsers`, default `true`): `visitor_id` = `userId` when on, `anonymousId` when off.
 - **Track Categorized Pages** / **Track Named Pages** (`trackCategorizedPages`, `trackNamedPages`): Which of page `category` / `name` become Optimizely events. At least one must be on for Page/Screen.
 - **Event Mapping** (`eventMapping`): RudderStack event name to Optimizely event key (Track).
 - **Page Mapping** (`pageMapping`): Page name/category to Optimizely event key (Page/Screen).
@@ -76,7 +76,7 @@ NEEDS REVIEW: Optimizely does not publish a rate limit for the Event API (`logx.
 
 - `type` must be identify, track, page or screen
 - `dataFileUrl`, `accountId`, `campaignId`, `experimentId` configured
-- `trackKnownUsers` on → `userId` required; off → `anonymousId` or `userId` required
+- `trackKnownUsers` on → `userId` required; off → `anonymousId` required
 - Track: `event` required; mapped event must exist in the datafile
 - Page/Screen: `name` or `properties.category` required; one of the page toggles on; at least one mapped event found in the datafile
 - Track/Page/Screen: datafile must contain at least one event

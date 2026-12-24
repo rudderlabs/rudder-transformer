@@ -38,12 +38,7 @@ steps:
       $.assertConfig(.destination.Config.campaignId, "Campaign ID is not present. Aborting");
       $.assertConfig(.destination.Config.experimentId, "Experiment ID is not present. Aborting");
       $.assertConfig(!(.destination.Config.trackKnownUsers && !(.message.userId)), "UserId is required for event tracking when the 'Track Known Users' setting is enabled. Please include a 'userId' in your event payload");
-      $.assertConfig(!(!.destination.Config.trackKnownUsers && !(.message.anonymousId || .message.userId)), "AnonymousId or userId is required when 'Track Known Users' setting is disabled");
-
-  - name: visitorId
-    description: When 'Track Known Users' is disabled, userId is used only for events without an anonymousId
-    template: |
-      .destination.Config.trackKnownUsers ? .message.userId : (.message.anonymousId || .message.userId)
+      $.assertConfig(!(!.destination.Config.trackKnownUsers && !(.message.anonymousId)), "AnonymousId is required when 'Track Known Users' setting is disabled");
 
   - name: messageType
     template: |
@@ -147,8 +142,9 @@ steps:
             "decisions": $.outputs.prepareIdentifyPayload.decisions,
             "events": $.outputs.prepareIdentifyPayload.events
           }];
+          const visitorId = .destination.Config.trackKnownUsers ? .message.userId : .message.anonymousId;
           const visitors = [{
-            "visitor_id": $.outputs.visitorId,
+            "visitor_id": visitorId,
             "snapshots": snapshots
           }];
           const sessionId = .message.().(
@@ -208,8 +204,9 @@ steps:
             "decisions": [],
             "events": $.outputs.prepareTrackPayload.events
           }];
+          const visitorId = .destination.Config.trackKnownUsers ? .message.userId : .message.anonymousId;
           const visitors = [{
-            "visitor_id": $.outputs.visitorId,
+            "visitor_id": visitorId,
             "snapshots": snapshots
           }];
            const sessionId = .message.().(
@@ -291,8 +288,9 @@ steps:
             "decisions": [],
             "events": $.outputs.preparePageOrScreenPayload.events
           }];
+          const visitorId = .destination.Config.trackKnownUsers ? .message.userId : .message.anonymousId;
           const visitors = [{
-            "visitor_id": $.outputs.visitorId,
+            "visitor_id": visitorId,
             "snapshots": snapshots
           }];
           const sessionId = .message.().(

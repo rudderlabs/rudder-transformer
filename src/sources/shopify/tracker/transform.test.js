@@ -184,6 +184,7 @@ describe('Shopify tracker transformer', () => {
       writeKey: 'test-key',
       source: 'SHOPIFY',
     };
+    const sourceId = 'shopify-tracker-source';
 
     beforeEach(() => {
       RedisDB.getVal.mockClear();
@@ -219,7 +220,7 @@ describe('Shopify tracker transformer', () => {
         // Setup mocks
         RedisDB.getVal.mockResolvedValue(redisData);
 
-        const result = await handleCartsUpdate(input, metricMetadata);
+        const result = await handleCartsUpdate(input, metricMetadata, sourceId);
         expect(result).toMatchObject(expected);
       });
     });
@@ -241,14 +242,18 @@ describe('Shopify tracker transformer', () => {
         created_at: '2024-03-20T10:00:00Z',
         updated_at: '2024-03-20T10:00:01Z',
       };
-      await expect(handleCartsUpdate(event, metricMetadata)).rejects.toThrow(lineItemsError);
+      await expect(handleCartsUpdate(event, metricMetadata, sourceId)).rejects.toThrow(
+        lineItemsError,
+      );
       expect(RedisDB.getVal).not.toHaveBeenCalled();
     });
 
     it('rejects malformed items before cached-hash deduplication', async () => {
       const event = { id: 'cart_123', line_items: 'x' };
       RedisDB.getVal.mockResolvedValue({ itemsHash: getHashLineItems(event) });
-      await expect(handleCartsUpdate(event, metricMetadata)).rejects.toThrow(lineItemsError);
+      await expect(handleCartsUpdate(event, metricMetadata, sourceId)).rejects.toThrow(
+        lineItemsError,
+      );
       expect(RedisDB.getVal).not.toHaveBeenCalled();
     });
 
@@ -257,6 +262,7 @@ describe('Shopify tracker transformer', () => {
       const result = await handleCartsUpdate(
         { id: 'cart_123', line_items: lineItems },
         metricMetadata,
+        sourceId,
       );
       expect(result).toEqual({ invalidEvent: true });
     });
@@ -269,10 +275,10 @@ describe('Shopify tracker transformer', () => {
 
       RedisDB.getVal.mockResolvedValue({ someData: 'test' });
 
-      const result = await handleCartsUpdate(input, metricMetadata);
+      const result = await handleCartsUpdate(input, metricMetadata, sourceId);
 
       // Verify Redis was called
-      expect(RedisDB.getVal).toHaveBeenCalled();
+      expect(RedisDB.getVal).toHaveBeenCalledWith(`${sourceId}:cart_123`);
 
       // Verify result contains Redis data
       expect(result.redisData).toEqual({ someData: 'test' });
@@ -336,12 +342,14 @@ describe('Shopify tracker transformer', () => {
       test(name, async () => {
         message.setEventType(expected.type);
         const metricMetadata = { writeKey: 'test-key', source: 'SHOPIFY' };
+        const sourceId = 'shopify-tracker-source';
         const enrichedMessage = await enrichMessage(
           message,
           event,
           shopifyTopic,
           metricMetadata,
           redisData,
+          sourceId,
         );
         expect(enrichedMessage).toMatchObject(expected);
       });
@@ -349,6 +357,7 @@ describe('Shopify tracker transformer', () => {
   });
 
   describe('process and processEvent', () => {
+    const sourceId = 'shopify-tracker-source';
     const testCases = [
       {
         name: 'should process identifier event',
@@ -411,9 +420,20 @@ describe('Shopify tracker transformer', () => {
 
     testCases.forEach(({ name, input, expected }) => {
       test(name, async () => {
-        const result = await process(input);
+        const result = await process(input, sourceId);
         expect(result).toMatchObject(expected);
       });
+    });
+
+    it('writes identifier mappings under the source ID', async () => {
+      await process(
+        { event: 'rudderSessionIdentifier', cartToken: 'shared-cart', sessionId: 'session' },
+        sourceId,
+      );
+      expect(RedisDB.setVal).toHaveBeenCalledWith(`${sourceId}:shared-cart`, [
+        'sessionId',
+        'session',
+      ]);
     });
   });
 
@@ -439,7 +459,7 @@ describe('Shopify tracker transformer', () => {
     testCases.forEach(({ name, input, mockRedisError, expectedError }) => {
       test(name, async () => {
         RedisDB.setVal.mockRejectedValueOnce(mockRedisError);
-        await expect(process(input)).rejects.toThrow(expectedError);
+        await expect(process(input, 'shopify-tracker-source')).rejects.toThrow(expectedError);
       });
     });
   });

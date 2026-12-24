@@ -6,6 +6,7 @@ const stats = require('../../../util/stats');
 const logger = require('../../../logger');
 const { removeUndefinedAndNullValues } = require('../../../v0/util');
 const { RedisDB } = require('../../../util/redis/redisConnector');
+const { getPixelRedisKey } = require('../utils');
 const {
   pageViewedEventBuilder,
   cartViewedEventBuilder,
@@ -66,11 +67,12 @@ function extractCartToken(inputEvent) {
  * @param {Object} inputEvent
  * @param {String} clientId
  */
-const handleCartTokenRedisOperations = async (inputEvent, clientId) => {
+const handleCartTokenRedisOperations = async (inputEvent, clientId, sourceId) => {
   const cartToken = extractCartToken(inputEvent);
+  const key = getPixelRedisKey(sourceId, cartToken);
   try {
-    if (isDefinedNotNullNotEmpty(clientId) && isDefinedNotNullNotEmpty(cartToken)) {
-      await RedisDB.setVal(`pixel:${cartToken}`, ['anonymousId', clientId], 43200);
+    if (key && isDefinedNotNullNotEmpty(clientId)) {
+      await RedisDB.setVal(key, ['anonymousId', clientId], 43200);
       stats.increment('shopify_pixel_cart_token_set', {
         event: inputEvent.name,
         writeKey: inputEvent.query_parameters.writeKey,
@@ -85,7 +87,7 @@ const handleCartTokenRedisOperations = async (inputEvent, clientId) => {
   }
 };
 
-async function processPixelEvent(inputEvent) {
+async function processPixelEvent(inputEvent, sourceId) {
   // eslint-disable-next-line @typescript-eslint/naming-convention
   const { name, query_parameters, context, clientId, id, timestamp } = inputEvent;
   const shopifyDetails = { ...inputEvent };
@@ -97,7 +99,7 @@ async function processPixelEvent(inputEvent) {
       message = pageViewedEventBuilder(inputEvent);
       break;
     case PIXEL_EVENT_TOPICS.CART_VIEWED:
-      handleCartTokenRedisOperations(inputEvent, clientId);
+      handleCartTokenRedisOperations(inputEvent, clientId, sourceId);
       message = cartViewedEventBuilder(inputEvent);
       break;
     case PIXEL_EVENT_TOPICS.COLLECTION_VIEWED:
@@ -112,14 +114,14 @@ async function processPixelEvent(inputEvent) {
       break;
     case PIXEL_EVENT_TOPICS.CHECKOUT_STARTED:
     case PIXEL_EVENT_TOPICS.CHECKOUT_COMPLETED:
-      handleCartTokenRedisOperations(inputEvent, clientId);
+      handleCartTokenRedisOperations(inputEvent, clientId, sourceId);
       message = checkoutEventBuilder(inputEvent);
       break;
     case PIXEL_EVENT_TOPICS.CHECKOUT_ADDRESS_INFO_SUBMITTED:
     case PIXEL_EVENT_TOPICS.CHECKOUT_CONTACT_INFO_SUBMITTED:
     case PIXEL_EVENT_TOPICS.CHECKOUT_SHIPPING_INFO_SUBMITTED:
     case PIXEL_EVENT_TOPICS.PAYMENT_INFO_SUBMITTED:
-      handleCartTokenRedisOperations(inputEvent, clientId);
+      handleCartTokenRedisOperations(inputEvent, clientId, sourceId);
       message = checkoutStepEventBuilder(inputEvent);
       break;
     case PIXEL_EVENT_TOPICS.SEARCH_SUBMITTED:
@@ -158,7 +160,8 @@ async function processPixelEvent(inputEvent) {
 
   // attach userId to the message if anonymousId is present in Redis
   // this allows stitching of events from the same user across multiple checkouts
-  const redisData = await RedisDB.getVal(`pixel:${message.anonymousId}`);
+  const anonymousIdKey = getPixelRedisKey(sourceId, message.anonymousId);
+  const redisData = anonymousIdKey ? await RedisDB.getVal(anonymousIdKey) : null;
   if (isDefinedNotNullNotEmpty(redisData)) {
     message.userId = redisData.userId;
     stats.increment('shopify_pixel_userid_mapping', {
@@ -171,8 +174,8 @@ async function processPixelEvent(inputEvent) {
   return message;
 }
 
-const processPixelWebEvents = async (event) => {
-  const pixelEvent = await processPixelEvent(event);
+const processPixelWebEvents = async (event, sourceId) => {
+  const pixelEvent = await processPixelEvent(event, sourceId);
   return removeUndefinedAndNullValues(pixelEvent);
 };
 

@@ -3,7 +3,7 @@ const { isIdentifierEvent, processIdentifierEvent } = require('./utils');
 const { processWebhookEvents } = require('./webhookTransformations/serverSideTransform');
 const { processPixelWebEvents } = require('./webpixelTransformations/pixelTransform');
 
-const processPixelEvents = async (event) => {
+const processPixelEvents = async (event, sourceId) => {
   // eslint-disable-next-line @typescript-eslint/naming-convention
   const { query_parameters } = event;
 
@@ -14,15 +14,15 @@ const processPixelEvents = async (event) => {
   if (clientSideEvent) {
     // check if the event is an identifier event, used to set the anonymousId in the redis for identity stitching.
     if (isIdentifierEvent(event)) {
-      return processIdentifierEvent(event);
+      return processIdentifierEvent(event, sourceId);
     }
     // handle events from the app pixel.
-    const pixelWebEventResponse = await processPixelWebEvents(event);
+    const pixelWebEventResponse = await processPixelWebEvents(event, sourceId);
     return pixelWebEventResponse;
   }
   if (isServerSideEvent) {
     // this is a server-side event from the webhook subscription made by the pixel app.
-    const pixelWebhookEventResponse = await processWebhookEvents(event);
+    const pixelWebhookEventResponse = await processWebhookEvents(event, sourceId);
     return pixelWebhookEventResponse;
   }
   throw new PlatformError(

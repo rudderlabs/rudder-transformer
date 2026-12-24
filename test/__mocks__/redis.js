@@ -4,6 +4,7 @@ const directoryMap = {
     "shopify_test": "shopify",
     "redis_test": "redis",
 }
+const redisId = key => key.split(":").pop();
 const getData = redisKey => {
     let directory = "";
     Object.keys(directoryMap).forEach(key => {
@@ -36,7 +37,7 @@ class Redis {
     };
 
     get(key) {
-        if (getCallKeysForError.includes(key)) {
+        if (getCallKeysForError.includes(redisId(key))) {
             throw new Error("Connection is Closed");
         }
         const mockData = getData(key);
@@ -48,7 +49,7 @@ class Redis {
     }
 
     set(key, value) {
-        if (setCallKeysForError.includes(key)) {
+        if (setCallKeysForError.includes(redisId(key))) {
             throw new Error("Connection is Closed");
         }
         return {
@@ -68,7 +69,7 @@ class Redis {
         return { hmset: this.hmset, set: this.set }
     };
     hmset(key, value) {
-        if (setCallKeysForError.includes(key)) {
+        if (setCallKeysForError.includes(redisId(key))) {
             throw new Error("Connection is Closed");
         }
         return {

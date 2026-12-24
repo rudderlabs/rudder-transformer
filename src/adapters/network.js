@@ -1,5 +1,6 @@
 /* eslint-disable no-restricted-syntax */
 /* eslint-disable no-undef */
+const { AsyncLocalStorage } = require('node:async_hooks');
 const { gzip } = require('node:zlib');
 const lodash = require('lodash');
 const http = require('http');
@@ -7,6 +8,7 @@ const https = require('https');
 const axios = require('axios');
 const { PlatformError } = require('@rudderstack/integrations-lib');
 const stats = require('../util/stats');
+const { publicOnlyAgents } = require('../util/utils');
 const {
   removeUndefinedValues,
   getErrorStatusCode,
@@ -101,10 +103,19 @@ const fireHTTPStats = (clientResponse, startTime, statTags = {}) => {
   });
 };
 
+const publicOnlyStorage = new AsyncLocalStorage();
+
+/**
+ * Runs fn with every request made through this client limited to public addresses.
+ * Live delivery is not limited: self-hosted installs may deliver to private hosts.
+ */
+const withPublicAddressesOnly = (fn) => publicOnlyStorage.run(true, fn);
+
 const enhanceRequestOptions = (options) => {
   const requestOptions = {
     ...networkClientConfigs,
     ...options,
+    ...(publicOnlyStorage.getStore() && publicOnlyAgents),
     maxContentLength: MAX_CONTENT_LENGTH,
     maxBodyLength: MAX_BODY_LENGTH,
   };
@@ -576,6 +587,7 @@ module.exports = {
   getFormData,
   handleHttpRequest,
   enhanceRequestOptions,
+  withPublicAddressesOnly,
   fireHTTPStats,
   getZippedPayload,
   DELIVERY_BODY_FORMATS,

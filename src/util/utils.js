@@ -1,7 +1,7 @@
 /* eslint-disable max-classes-per-file, @typescript-eslint/return-await */
 const http = require('http');
 const https = require('https');
-const { Resolver } = require('dns').promises;
+const dns = require('dns');
 const fetch = require('node-fetch');
 const ipaddr = require('ipaddr.js');
 const { AsyncLocalStorage } = require('node:async_hooks');
@@ -11,7 +11,7 @@ const NodeCache = require('node-cache');
 const logger = require('../logger');
 const stats = require('./stats');
 
-const resolver = new Resolver();
+const resolver = new dns.promises.Resolver();
 const dnsCallbackStorage = new AsyncLocalStorage();
 
 const BLOCK_HOST_NAMES = process.env.BLOCK_HOST_NAMES || '';
@@ -219,6 +219,38 @@ const ssrfSafeAgentFactory = (parsedURL) => {
     throw new Error(`blocked request to non-public address: ${host}`);
   }
   return parsedURL.protocol === 'https:' ? sharedHttpsAgentWithLookup : sharedHttpAgentWithLookup;
+};
+
+// EACCES is what nodeSysErrorToStatus maps to an aborted "Permission denied" response.
+const blockedAddressError = (address) =>
+  Object.assign(new Error(`blocked request to non-public address: ${address}`), { code: 'EACCES' });
+
+const publicOnlyLookup = (hostname, options, cb) =>
+  dns.lookup(hostname, options, (err, address, family) => {
+    // `address` is a list of { address, family } when options.all is set, else a string
+    const blocked = !err && [address].flat().some((entry) => isBlockedIP(entry.address ?? entry));
+    cb(blocked ? blockedAddressError(hostname) : err, address, family);
+  });
+
+// Agent that refuses non-public addresses at connect time, so every redirect hop is covered too.
+// Unlike the shared agents above it resolves names the way live delivery does (dns.lookup), and it
+// checks IP literals itself: net.connect never calls `lookup` for them.
+const createPublicOnlyAgent = (protocol) => {
+  const agent = new protocol.Agent({ keepAlive: true, lookup: publicOnlyLookup });
+  const createConnection = agent.createConnection.bind(agent);
+  agent.createConnection = (options, cb) => {
+    if (ipaddr.isValid(options.host) && isBlockedIP(options.host)) {
+      cb(blockedAddressError(options.host));
+      return undefined;
+    }
+    return createConnection(options, cb);
+  };
+  return agent;
+};
+
+const publicOnlyAgents = {
+  httpAgent: createPublicOnlyAgent(http),
+  httpsAgent: createPublicOnlyAgent(https),
 };
 
 // Blocks operator-denylisted hostnames (BLOCK_HOST_NAMES). Localhost and other
@@ -443,6 +475,7 @@ module.exports = {
   extractStackTraceUptoLastSubstringMatch,
   fetchWithDnsWrapper,
   ssrfSafeAgentFactory,
+  publicOnlyAgents,
   isBlockedIP,
   staticLookup,
   dnsCallbackStorage,

@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [1.177.1](https://github.com/rudderlabs/rudder-transformer/compare/v1.177.0...v1.177.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* fall back to userId when anonymousId is missing [SDK-7842] ([#5934](https://github.com/rudderlabs/rudder-transformer/issues/5934)) ([0c8bd72](https://github.com/rudderlabs/rudder-transformer/commit/0c8bd72d707064882896fb923b139e6060cdb683))
+
+
+### Miscellaneous
+
+* keep release details off the public release PR ([#5926](https://github.com/rudderlabs/rudder-transformer/issues/5926)) ([3eb2f48](https://github.com/rudderlabs/rudder-transformer/commit/3eb2f48e70638a3612e3e9b68d7f85fcce446978))
+* move rudder-transformer to release-please ([#5915](https://github.com/rudderlabs/rudder-transformer/issues/5915)) ([9751388](https://github.com/rudderlabs/rudder-transformer/commit/97513885864db70d0cc5c35a97341cdabf069493))
+* **release:** pull main into develop post release v1.177.0 ([#5922](https://github.com/rudderlabs/rudder-transformer/issues/5922)) ([632d9d5](https://github.com/rudderlabs/rudder-transformer/commit/632d9d50aec6205df2e5ca2844230c3650d4b17d))
+* remove develop from workflows after the move to main ([#5927](https://github.com/rudderlabs/rudder-transformer/issues/5927)) ([80d1e95](https://github.com/rudderlabs/rudder-transformer/commit/80d1e9558a31ef37e244a4e801cb8d90af921cc8))
+
 ## [1.177.0](https://github.com/rudderlabs/rudder-transformer/compare/v1.176.2...v1.177.0) (2026-12-22)
 
 

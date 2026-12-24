@@ -226,19 +226,10 @@ const blockedAddressError = (address) =>
   Object.assign(new Error(`blocked request to non-public address: ${address}`), { code: 'EACCES' });
 
 const publicOnlyLookup = (hostname, options, cb) =>
-  dns.lookup(hostname, { ...options, all: true }, (err, addresses) => {
-    if (err) {
-      cb(err);
-      return;
-    }
-    const blocked = addresses.find(({ address }) => isBlockedIP(address));
-    if (blocked) {
-      cb(blockedAddressError(blocked.address));
-    } else if (options.all) {
-      cb(null, addresses);
-    } else {
-      cb(null, addresses[0].address, addresses[0].family);
-    }
+  dns.lookup(hostname, options, (err, address, family) => {
+    // `address` is a list of { address, family } when options.all is set, else a string
+    const blocked = !err && [address].flat().some((entry) => isBlockedIP(entry.address ?? entry));
+    cb(blocked ? blockedAddressError(hostname) : err, address, family);
   });
 
 // Agent that refuses non-public addresses at connect time, so every redirect hop is covered too.

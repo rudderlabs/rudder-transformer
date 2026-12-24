@@ -75,14 +75,12 @@ describe('/test-router address restriction', () => {
   beforeEach(() => {
     hits.length = 0;
     // public.test resolves to the allowed address, private.test to a blocked one
-    const { lookup } = dns;
-    jest.spyOn(dns, 'lookup').mockImplementation(((host: string, options: any, cb: any) => {
-      const fake = { 'public.test': '127.0.0.1', 'private.test': '0.0.0.0' }[host];
-      if (!fake) {
-        return lookup(host, options, cb);
-      }
-      return options.all ? cb(null, [{ address: fake, family: 4 }]) : cb(null, fake, 4);
-    }) as any);
+    jest
+      .spyOn(dns, 'lookup')
+      .mockImplementation(((host: string, _options: any, cb: any) =>
+        cb(null, [
+          { address: host === 'public.test' ? '127.0.0.1' : '0.0.0.0', family: 4 },
+        ])) as any);
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -119,21 +117,15 @@ describe('/test-router address restriction', () => {
   );
 
   it.each(['http', 'https'])('does not hand %s requests to a configured proxy', async (scheme) => {
-    const name = `${scheme}_proxy`;
-    const previous = process.env[name];
-    process.env[name] = `http://127.0.0.1:${port}`;
-    try {
-      expect(await send(`${scheme}://0.0.0.0:${port}/internal`)).toMatchObject({
-        destination_response: ['[EACCES] :: Permission denied'],
-      });
-      expect(hits).toEqual([]);
-    } finally {
-      if (previous === undefined) {
-        delete process.env[name];
-      } else {
-        process.env[name] = previous;
-      }
-    }
+    jest.replaceProperty(process, 'env', {
+      ...process.env,
+      [`${scheme}_proxy`]: `http://127.0.0.1:${port}`,
+    });
+    expect(await send(`${scheme}://0.0.0.0:${port}/internal`)).toMatchObject({
+      destination_response: ['[EACCES] :: Permission denied'],
+      destination_response_status: [400],
+    });
+    expect(hits).toEqual([]);
   });
 
   it('delivers to a public address', async () => {

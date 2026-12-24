@@ -68,7 +68,7 @@ export const data = [
               version: '1',
               type: 'REST',
               method: 'POST',
-              endpoint: 'https://onesignal.com/api/v1/players',
+              endpoint: 'https://api.onesignal.com/players',
               headers: {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
@@ -108,7 +108,7 @@ export const data = [
               version: '1',
               type: 'REST',
               method: 'POST',
-              endpoint: 'https://onesignal.com/api/v1/players',
+              endpoint: 'https://api.onesignal.com/players',
               headers: {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
@@ -216,7 +216,7 @@ export const data = [
               version: '1',
               type: 'REST',
               method: 'POST',
-              endpoint: 'https://onesignal.com/api/v1/players',
+              endpoint: 'https://api.onesignal.com/players',
               headers: {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
@@ -257,7 +257,7 @@ export const data = [
               version: '1',
               type: 'REST',
               method: 'POST',
-              endpoint: 'https://onesignal.com/api/v1/players',
+              endpoint: 'https://api.onesignal.com/players',
               headers: {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
@@ -298,7 +298,7 @@ export const data = [
               version: '1',
               type: 'REST',
               method: 'POST',
-              endpoint: 'https://onesignal.com/api/v1/players',
+              endpoint: 'https://api.onesignal.com/players',
               headers: {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
@@ -408,7 +408,7 @@ export const data = [
               version: '1',
               type: 'REST',
               method: 'POST',
-              endpoint: 'https://onesignal.com/api/v1/players',
+              endpoint: 'https://api.onesignal.com/players',
               headers: {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
@@ -517,7 +517,7 @@ export const data = [
               version: '1',
               type: 'REST',
               method: 'POST',
-              endpoint: 'https://onesignal.com/api/v1/players',
+              endpoint: 'https://api.onesignal.com/players',
               headers: {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
@@ -626,7 +626,7 @@ export const data = [
               version: '1',
               type: 'REST',
               method: 'PUT',
-              endpoint: 'https://onesignal.com/api/v1/players/external-player-id',
+              endpoint: 'https://api.onesignal.com/players/external-player-id',
               headers: {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
@@ -739,7 +739,7 @@ export const data = [
               },
               version: '1',
               endpoint:
-                'https://onesignal.com/api/v1/apps/random-818c-4a28-b98e-6cd8a994eb22/users/user%4027',
+                'https://api.onesignal.com/apps/random-818c-4a28-b98e-6cd8a994eb22/users/user%4027',
               userId: '',
             },
             statusCode: 200,
@@ -830,7 +830,7 @@ export const data = [
               },
               version: '1',
               endpoint:
-                'https://onesignal.com/api/v1/apps/random-818c-4a28-b98e-6cd8a994eb22/users/user%4027',
+                'https://api.onesignal.com/apps/random-818c-4a28-b98e-6cd8a994eb22/users/user%4027',
               userId: '',
             },
             statusCode: 200,
@@ -915,7 +915,7 @@ export const data = [
               },
               version: '1',
               endpoint:
-                'https://onesignal.com/api/v1/apps/random-818c-4a28-b98e-6cd8a994eb22/users/user%4027',
+                'https://api.onesignal.com/apps/random-818c-4a28-b98e-6cd8a994eb22/users/user%4027',
               userId: '',
             },
             statusCode: 200,
@@ -994,7 +994,7 @@ export const data = [
               },
               version: '1',
               endpoint:
-                'https://onesignal.com/api/v1/apps/random-818c-4a28-b98e-6cd8a994eb22/users/user%4027',
+                'https://api.onesignal.com/apps/random-818c-4a28-b98e-6cd8a994eb22/users/user%4027',
               userId: '',
             },
             statusCode: 200,
@@ -1078,7 +1078,7 @@ export const data = [
               },
               version: '1',
               endpoint:
-                'https://onesignal.com/api/v1/apps/random-818c-4a28-b98e-6cd8a994eb22/users/user%4027',
+                'https://api.onesignal.com/apps/random-818c-4a28-b98e-6cd8a994eb22/users/user%4027',
               userId: '',
             },
             statusCode: 200,

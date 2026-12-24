@@ -110,7 +110,7 @@ export const data = [
                   version: '1',
                   type: 'REST',
                   method: 'POST',
-                  endpoint: 'https://onesignal.com/api/v1/players',
+                  endpoint: 'https://api.onesignal.com/players',
                   headers: {
                     Accept: 'application/json',
                     'Content-Type': 'application/json',
@@ -146,7 +146,7 @@ export const data = [
                   version: '1',
                   type: 'REST',
                   method: 'POST',
-                  endpoint: 'https://onesignal.com/api/v1/players',
+                  endpoint: 'https://api.onesignal.com/players',
                   headers: {
                     Accept: 'application/json',
                     'Content-Type': 'application/json',
@@ -211,7 +211,7 @@ export const data = [
                 },
                 version: '1',
                 endpoint:
-                  'https://onesignal.com/api/v1/apps/random-818c-4a28-b98e-6cd8a994eb22/users/user%4027',
+                  'https://api.onesignal.com/apps/random-818c-4a28-b98e-6cd8a994eb22/users/user%4027',
               },
               metadata: [{ jobId: 2, userId: 'u1' }],
               batched: false,

@@ -4,12 +4,12 @@
 
 ## Endpoints
 
-| Version | Event                      | Method | Endpoint                                                           |
-| ------- | -------------------------- | ------ | ------------------------------------------------------------------ |
-| V1      | Identify (no `playerId`)   | POST   | `https://onesignal.com/api/v1/players`                             |
-| V1      | Identify (with `playerId`) | PUT    | `https://onesignal.com/api/v1/players/{playerId}`                  |
-| V1      | Track, Group               | PUT    | `https://onesignal.com/api/v1/apps/{appId}/users/{encoded userId}` |
-| V2      | Identify, Track, Group     | POST   | `https://api.onesignal.com/apps/{appId}/users`                     |
+| Version | Event                      | Method | Endpoint                                                        |
+| ------- | -------------------------- | ------ | --------------------------------------------------------------- |
+| V1      | Identify (no `playerId`)   | POST   | `https://api.onesignal.com/players`                             |
+| V1      | Identify (with `playerId`) | PUT    | `https://api.onesignal.com/players/{playerId}`                  |
+| V1      | Track, Group               | PUT    | `https://api.onesignal.com/apps/{appId}/users/{encoded userId}` |
+| V2      | Identify, Track, Group     | POST   | `https://api.onesignal.com/apps/{appId}/users`                  |
 
 Headers: `Accept` and `Content-Type: application/json`. V1 also sends `OneSignal-Usage: Rudderstack | Partner Integration`. No `Authorization` header is sent.
 
@@ -93,7 +93,7 @@ Body: `identity`, `properties.tags` with `groupId` and allowed properties.
 
 Input: `{ "type": "track", "event": "Order Completed", "userId": "u1", "properties": { "plan": "pro" } }` with `allowedProperties: [{ "propertyName": "plan" }]`, `eventAsTags: false`
 
-Output: `PUT https://onesignal.com/api/v1/apps/{appId}/users/u1`
+Output: `PUT https://api.onesignal.com/apps/{appId}/users/u1`
 
 ```json
 { "tags": { "Order Completed": true, "plan": "pro" } }

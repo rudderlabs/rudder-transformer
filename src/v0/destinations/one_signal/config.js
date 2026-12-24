@@ -1,6 +1,6 @@
 const { getMappingConfig } = require('../../util');
 
-const BASE_URL = 'https://onesignal.com/api/v1';
+const BASE_URL = 'https://api.onesignal.com';
 const BASE_URL_V2 = 'https://api.onesignal.com/apps/{{app_id}}/users';
 const PARTNER_NAME = 'Rudderstack | Partner Integration';
 

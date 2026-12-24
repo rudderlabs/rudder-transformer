@@ -44,7 +44,7 @@ From OneSignal's [rate limits reference](https://documentation.onesignal.com/ref
 - 1 request/second per user or subscription
 - HTTP 429 with `Retry-After` when exceeded
 
-NEEDS REVIEW: Limits for the legacy Player endpoints (`/api/v1/players`, `/api/v1/apps/{app_id}/users/{external_user_id}`) are not separately documented.
+NEEDS REVIEW: Limits for the legacy Player endpoints (`/players`, `/apps/{app_id}/users/{external_user_id}`) are not separately documented.
 
 ### Intermediate Calls
 
@@ -105,8 +105,8 @@ NEEDS REVIEW: The transformer sends **no `Authorization` header** in either vers
 ### Current Version
 
 - **API:** Player model (`V1`, default)
-- **Version:** `v1`
-- **Where in code:** `config.js` (`BASE_URL`, `https://onesignal.com/api/v1`; paths in `ENDPOINTS`)
+- **Version:** `Unversioned`
+- **Where in code:** `config.js` (`BASE_URL`, `https://api.onesignal.com`; paths in `ENDPOINTS`)
 - **API:** User model (`V2`)
 - **Version:** `Unversioned`
 - **Where in code:** `config.js` (`BASE_URL_V2`, `https://api.onesignal.com/apps/{{app_id}}/users`)
@@ -124,7 +124,7 @@ NEEDS REVIEW: The transformer sends **no `Authorization` header** in either vers
 - **Sunset date:** None announced
 - **Source:** [Create user](https://documentation.onesignal.com/reference/create-user)
 
-OneSignal lists the Player model endpoints under "Deprecated" in its API reference, and the [Add a device](https://documentation.onesignal.com/reference/add-a-device) page says "This is a Legacy API. Use Create User or Create Subscription instead." The [Software Lifecycle Policy](https://onesignal.com/software-lifecycle-policy) promises a deprecation window of 3 to 6 months before a shutdown. No removal date for `/api/v1/players` is published.
+OneSignal lists the Player model endpoints under "Deprecated" in its API reference, and the [Add a device](https://documentation.onesignal.com/reference/add-a-device) page says "This is a Legacy API. Use Create User or Create Subscription instead." The [Software Lifecycle Policy](https://onesignal.com/software-lifecycle-policy) promises a deprecation window of 3 to 6 months before a shutdown. No removal date for `/players` is published.
 
 ### Latest Available Version
 

@@ -16,4 +16,4 @@ None.
 
 ## RETL Flow
 
-No `mappedToDestination` or `record` handling exists. Warehouse rows must arrive as `track` or `identify` events with `anonymousId` and `messageId`, and then follow the event-stream flow in [businesslogic.md](businesslogic.md).
+No `mappedToDestination` or `record` handling exists. Warehouse rows must arrive as `track` or `identify` events with `anonymousId` or `userId`, and `messageId`, and then follow the event-stream flow in [businesslogic.md](businesslogic.md).

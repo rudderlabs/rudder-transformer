@@ -14,7 +14,7 @@
 | RudderStack field                         | Facebook field                 | Notes                                                |
 | ----------------------------------------- | ------------------------------ | ---------------------------------------------------- |
 | `userId`                                  | `app_user_id`                  |                                                      |
-| `anonymousId`                             | `anon_id`                      | Dropped when user data or `advertiser_id` is present |
+| `anonymousId`, else `userId`              | `anon_id`                      | Dropped when user data or `advertiser_id` is present |
 | `context.device.adTrackingEnabled`        | `advertiser_tracking_enabled`  | Converted to `"0"`/`"1"` (NaN becomes `"0"`)         |
 | `properties.application_tracking_enabled` | `application_tracking_enabled` | Converted to `"0"`/`"1"` (NaN becomes `"0"`)         |
 | `context.device.advertisingId`            | `advertiser_id`                |                                                      |
@@ -131,14 +131,14 @@ Output (abridged):
 
 ## Validations
 
-| Check                                             | Error                                                                                         |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `context.device.type` not android or Apple family | `Extended device information i.e, "context.device.type" is required`                          |
-| Message type not track, screen or page            | `Message type <type> not supported`                                                           |
-| Event name fails regex                            | `Event name <name> is not a valid FB APP event name...`                                       |
-| `revenue` without `currency`                      | `If properties.revenue is present, properties.currency is required.`                          |
-| Mapped property of wrong type                     | `Value of <prop> is not of valid type. It should be of type <type>`                           |
-| No user data, no advertising ID, no anonymous ID  | `Either context.device.advertisingId or traits or anonymousId must be present for all events` |
+| Check                                                 | Error                                                                                                   |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `context.device.type` not android or Apple family     | `Extended device information i.e, "context.device.type" is required`                                    |
+| Message type not track, screen or page                | `Message type <type> not supported`                                                                     |
+| Event name fails regex                                | `Event name <name> is not a valid FB APP event name...`                                                 |
+| `revenue` without `currency`                          | `If properties.revenue is present, properties.currency is required.`                                    |
+| Mapped property of wrong type                         | `Value of <prop> is not of valid type. It should be of type <type>`                                     |
+| No user data, advertising ID, anonymous ID or user ID | `Either context.device.advertisingId or traits or anonymousId or userId must be present for all events` |
 
 ## Error Handling
 

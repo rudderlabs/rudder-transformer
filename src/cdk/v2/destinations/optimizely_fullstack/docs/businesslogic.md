@@ -22,7 +22,7 @@
 
 | Field          | Source                                                                                                                                                                               |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `visitor_id`   | `userId` if `trackKnownUsers`, else `anonymousId`                                                                                                                                    |
+| `visitor_id`   | `userId` if `trackKnownUsers`, else `anonymousId`, falling back to `userId`                                                                                                          |
 | `session_id`   | generic `sessionId` paths, stringified (omitted if absent)                                                                                                                           |
 | `attributes`   | For each `attributeMapping` `from → to` where the trait exists and `to` matches a datafile attribute key: `{ entity_id: attr.id, key: attr.key, type: "custom", value: traitValue }` |
 | `snapshots[0]` | `{ decisions, events }` (below)                                                                                                                                                      |

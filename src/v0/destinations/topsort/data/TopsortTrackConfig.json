@@ -5,11 +5,6 @@
     "required": true
   },
   {
-    "destKey": "opaqueUserId",
-    "sourceKeys": "anonymousId",
-    "required": true
-  },
-  {
     "destKey": "resolvedBidId",
     "sourceKeys": "properties.resolvedBidId",
     "required": false

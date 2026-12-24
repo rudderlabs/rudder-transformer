@@ -1,6 +1,6 @@
 [
   {
-    "sourceKeys": "anonymousId",
+    "sourceKeys": ["anonymousId", "userId"],
     "required": true,
     "destKey": "anonymousId"
   },

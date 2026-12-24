@@ -37,7 +37,7 @@ Cloud mode: `track`, `identify`. (`page` is supported only in web device mode.)
 
 - `message.type` must be `track` or `identify`.
 - `Config.organisationId` and `Config.environment` required (`ConfigurationError`).
-- `anonymousId` and `messageId` are required by the mapping (`generalPayloadMapping.json`); `track` requires `event`.
+- `anonymousId` (or `userId` when it is missing) and `messageId` are required by the mapping (`generalPayloadMapping.json`); `track` requires `event`.
 
 ### Batching
 

@@ -82,7 +82,7 @@ None.
 - Event names (after mapping) must match `^[0-9a-zA-Z_][0-9a-zA-Z _-]{0,39}$`.
 - If `properties.revenue` is set, `properties.currency` is required.
 - Mapped properties must have the right type: `revenue`, `quantity` are numbers; `currency`, `name`, `category`, `query`, `products[].product_id` are strings.
-- At least one of: hashed user data (`ud[...]`), `context.device.advertisingId`, or `anonymousId`.
+- At least one of: hashed user data (`ud[...]`), `context.device.advertisingId`, `anonymousId`, or `userId`.
 
 ### Rate Limits
 

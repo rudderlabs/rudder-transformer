@@ -4,9 +4,9 @@ export const validationFailures = [
   {
     id: 'Ninetailed-validation-test-1',
     name: 'ninetailed',
-    description: 'Required field anonymousId not present',
+    description: 'Neither anonymousId nor userId present',
     scenario: 'Framework',
-    successCriteria: 'Transformationn Error for anonymousId not present',
+    successCriteria: 'Transformationn Error for missing anonymousId and userId',
     feature: 'processor',
     module: 'destination',
     version: 'v0',
@@ -19,7 +19,6 @@ export const validationFailures = [
               type: 'track',
               event: 'product purchased',
               sentAt: '2021-01-25T16:12:02.048Z',
-              userId: 'sajal12',
               context,
               properties: {
                 products: [{}],
@@ -43,7 +42,7 @@ export const validationFailures = [
         body: [
           {
             error:
-              'Missing required value from "anonymousId": Workflow: procWorkflow, Step: preparePayload, ChildStep: undefined, OriginalError: Missing required value from "anonymousId"',
+              'Missing required value from ["anonymousId","userId"]: Workflow: procWorkflow, Step: preparePayload, ChildStep: undefined, OriginalError: Missing required value from ["anonymousId","userId"]',
             metadata: {
               destinationId: 'dummyDestId',
               jobId: '1',

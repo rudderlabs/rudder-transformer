@@ -145,7 +145,7 @@ function sanityCheckPayloadForTypesAndModifications(updatedEvent) {
 
   if (!isUDSet && !clonedUpdatedEvent.advertiser_id && !clonedUpdatedEvent.anon_id) {
     throw new InstrumentationError(
-      'Either context.device.advertisingId or traits or anonymousId must be present for all events',
+      'Either context.device.advertisingId or traits or anonymousId or userId must be present for all events',
     );
   }
 

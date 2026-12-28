@@ -146,7 +146,7 @@ const staticLookup =
         if (onDnsResolved) {
           onDnsResolved({ resolveStartTime, cacheHit: false, error: true });
         }
-        cb(new Error(`unable to resolve IP address for ${hostname}`), null);
+        cb(new Error(`unable to resolve IP address for ${hostname}`, { cause: error }), null);
       });
   };
 
@@ -221,8 +221,9 @@ const ssrfSafeAgentFactory = (parsedURL) => {
   return parsedURL.protocol === 'https:' ? sharedHttpsAgentWithLookup : sharedHttpAgentWithLookup;
 };
 
-// EACCES is what nodeSysErrorToStatus maps to an aborted "Permission denied" response.
-const refusedRequestError = (message) => Object.assign(new Error(message), { code: 'EACCES' });
+// nodeSysErrorToStatus maps EACCES to "Permission denied" and ENOTFOUND to "DNS lookup failed", both aborted.
+const refusedRequestError = (message, code = 'EACCES') =>
+  Object.assign(new Error(message), { code });
 
 const lookupPublicAddress = staticLookup();
 
@@ -232,9 +233,10 @@ const createPublicOnlyAgent = (protocol) => {
   const agent = new protocol.Agent({
     keepAlive: true,
     // staticLookup errors carry no code, and callers of the network client need one.
+    // Only a failed resolution has a cause; a blocked address does not.
     lookup: (hostname, options, cb) =>
       lookupPublicAddress(hostname, options, (err, ...result) =>
-        cb(err && refusedRequestError(err.message), ...result),
+        cb(err && refusedRequestError(err.message, err.cause && 'ENOTFOUND'), ...result),
       ),
   });
   const createConnection = agent.createConnection.bind(agent);

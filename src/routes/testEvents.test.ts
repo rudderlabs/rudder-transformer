@@ -114,10 +114,19 @@ describe('/test-router address restriction', () => {
     ['an IPv6 literal', () => `http://[::1]:${port}/internal`],
     ['an https IP literal', () => `https://0.0.0.0:${port}/internal`],
     ['a name that resolves to a private address', () => `http://private.test:${port}/internal`],
-    ['a name that does not resolve', () => `http://unknown.test:${port}/internal`],
     ['a name in BLOCK_HOST_NAMES', () => `http://denied.test:${port}/internal`],
   ])('refuses %s', async (_name, endpoint) => {
     expect(await send(endpoint())).toEqual(refused(endpoint()));
+    expect(hits).toEqual([]);
+  });
+
+  it('reports a name that does not resolve as a DNS failure', async () => {
+    const endpoint = `http://unknown.test:${port}/internal`;
+    expect(await send(endpoint)).toEqual({
+      dest_transformed_payload: [payload(endpoint)],
+      destination_response: ['[ENOTFOUND] :: DNS lookup failed'],
+      destination_response_status: [400],
+    });
     expect(hits).toEqual([]);
   });
 

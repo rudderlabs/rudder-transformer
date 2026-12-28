@@ -167,7 +167,6 @@ export const groupTests = [
                       groupId: 'group@27',
                       brand: 'John Players',
                       price: '15000',
-                      firstName: 'Test',
                     },
                   },
                 },

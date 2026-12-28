@@ -113,11 +113,11 @@ const trackOrGroupResponseBuilder = (message, { Config }, msgtype) => {
   }
 
   // Populating tags using allowed properties(from dashboard)
-  // For group calls, context.traits holds the user's traits, so it only fills gaps
-  const sources =
-    msgtype === EventType.GROUP
-      ? [message.traits, message.properties, message.context?.traits]
-      : [message.properties];
+  // V1 reads group traits, so V2 falls back to them
+  const sources = [message.properties];
+  if (msgtype === EventType.GROUP) {
+    sources.push(getFieldValueFromMessage(message, 'traits'));
+  }
   if (Array.isArray(allowedProperties)) {
     allowedProperties.forEach(({ propertyName }) => {
       const value = sources

@@ -185,7 +185,8 @@ scenario-level `cleanup`. There are no lifecycle hooks. Each step declares a req
   `expectedStatuses` pins each event's final status in seed order, e.g. `[299, 298]`. Set
   `acceptsFilterCodes: true` for a transform that returns 298/299 only when rudder-server accepts them.
   `expectedRequests` pins the request count and each endpoint, and checks the vendor's response
-  against `accepts(status, body)`. Set `bodyFormat: 'GZIP'` to require an exclusive non-empty router
+  against `accepts(status, body)`. Use a pattern for the endpoint when its path contains an account
+  id, because failures print it. Set `bodyFormat: 'GZIP'` to require an exclusive non-empty router
   GZIP body and verify that the sent request uses gzip encoding and decompresses exactly to that
   body. Failures never print request headers, bytes, or vendor bodies.
   Unless the step declares `expectedFailure.transformStatusCode`, the runner fails it on any output that

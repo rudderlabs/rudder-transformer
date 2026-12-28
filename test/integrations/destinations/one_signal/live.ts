@@ -38,7 +38,6 @@ export const live = {
     emailDeviceType: true,
     smsDeviceType: true,
     eventAsTags: false,
-    allowedProperties: [{ propertyName: 'plan' }],
     ...s.config,
   }),
   // Users stay in the test app: OneSignal deletes them only with an API key.
@@ -127,27 +126,6 @@ export const live = {
             event: 'Order Completed',
             timestamp: ctx.now(),
             properties: { products: [{ sku: 101, iso: 'USD', quantity: '2', amount: 19.99 }] },
-          }),
-        },
-      ],
-    },
-    {
-      id: 'one-signal-group-traits',
-      description: 'A group stores the group ID and allowed traits as tags',
-      steps: [
-        {
-          stepType: 'pipeline',
-          name: 'deliver group',
-          expectedRequests: stored(
-            ({ properties }) =>
-              properties?.tags?.groupId === 'ci-group' && properties.tags.plan === 'pro',
-          ),
-          seed: (ctx) => ({
-            type: 'group',
-            userId: ctx.identity('user'),
-            groupId: 'ci-group',
-            timestamp: ctx.now(),
-            traits: { plan: 'pro' },
           }),
         },
       ],

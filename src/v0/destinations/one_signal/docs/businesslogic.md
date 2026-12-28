@@ -17,7 +17,7 @@ Headers: `Accept` and `Content-Type: application/json`. V1 also sends `OneSignal
 
 `populateTags` (Identify): every **string** trait (generic `traits` paths) becomes a tag; `anonymousId` is added as tag `anonymousId`. Non-string traits are dropped.
 
-Allowed properties (Track/Group): for each `allowedProperties[].propertyName`, a string value is added as a tag. Track reads `properties`; V1 Group reads traits, V2 Group takes a string value from `properties`, else from traits (`traits`, or `context.traits` when `traits` is absent). With `eventAsTags`, Track tag keys become `<event>_<propertyName>`.
+Allowed properties (Track/Group): for each `allowedProperties[].propertyName`, a string value is added as a tag. Track reads `properties`; V1 Group reads traits, V2 Group reads `properties`. With `eventAsTags`, Track tag keys become `<event>_<propertyName>`.
 
 ## V1 (Player model)
 

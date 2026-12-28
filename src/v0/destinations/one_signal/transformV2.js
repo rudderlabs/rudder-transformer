@@ -113,11 +113,7 @@ const trackOrGroupResponseBuilder = (message, { Config }, msgtype) => {
   }
 
   // Populating tags using allowed properties(from dashboard)
-  // V1 reads group traits, so V2 falls back to them
-  const properties =
-    msgtype === EventType.GROUP
-      ? { ...getFieldValueFromMessage(message, 'traits'), ...message.properties }
-      : get(message, 'properties');
+  const properties = get(message, 'properties');
   if (properties && allowedProperties && Array.isArray(allowedProperties)) {
     allowedProperties.forEach((item) => {
       if (typeof properties[item.propertyName] === 'string') {

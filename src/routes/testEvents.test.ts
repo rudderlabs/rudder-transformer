@@ -16,6 +16,17 @@ jest.mock('../util/utils', () => {
   return jest.requireActual('../util/utils');
 });
 
+// runDestTransform is private, so spying on it needs a cast.
+const eventTester = EventTesterService as unknown as {
+  runDestTransform: () => Promise<{ payload: unknown }[]>;
+};
+
+type LookupCallback = (
+  err: Error | null,
+  address: string | dns.LookupAddress[],
+  family?: number,
+) => void;
+
 describe('/test-router address restriction', () => {
   let target: http.Server;
   let app: http.Server;
@@ -40,9 +51,7 @@ describe('/test-router address restriction', () => {
   });
 
   const send = async (endpoint: string) => {
-    jest
-      .spyOn(EventTesterService as any, 'runDestTransform')
-      .mockResolvedValue([{ payload: payload(endpoint) }]);
+    jest.spyOn(eventTester, 'runDestTransform').mockResolvedValue([{ payload: payload(endpoint) }]);
     const response = await request(app)
       .post('/test-router/v0/webhook')
       .send({
@@ -82,10 +91,14 @@ describe('/test-router address restriction', () => {
   beforeEach(() => {
     hits.length = 0;
     // public.test resolves to the allowed address, private.test to a blocked one
-    jest.spyOn(dns, 'lookup').mockImplementation(((host: string, options: any, cb: any) => {
+    jest.spyOn(dns, 'lookup').mockImplementation(((
+      host: string,
+      options: dns.LookupOptions,
+      cb: LookupCallback,
+    ) => {
       const address = host === 'public.test' ? '127.0.0.1' : '0.0.0.0';
       return options.all ? cb(null, [{ address, family: 4 }]) : cb(null, address, 4);
-    }) as any);
+    }) as typeof dns.lookup);
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -109,7 +122,7 @@ describe('/test-router address restriction', () => {
 
   it('refuses a private name when the lookup returns a single address', async () => {
     // Without family auto-selection, net.connect asks for one address instead of a list.
-    const agent = publicOnlyAgents.httpAgent as any;
+    const agent = publicOnlyAgents.httpAgent as http.Agent & { options: http.AgentOptions };
     jest.replaceProperty(agent, 'options', { ...agent.options, autoSelectFamily: false });
     const endpoint = `http://private.test:${port}/internal`;
     expect(await send(endpoint)).toEqual(refused(endpoint));
@@ -150,8 +163,8 @@ describe('/test-router address restriction', () => {
   });
 
   it('refuses requests a destination makes while transforming, on the batch route', async () => {
-    const results: any[] = [];
-    jest.spyOn(EventTesterService as any, 'runDestTransform').mockImplementation(async () => {
+    const results: { success: boolean; response: { code?: string } }[] = [];
+    jest.spyOn(eventTester, 'runDestTransform').mockImplementation(async () => {
       results.push(await httpGET(`http://0.0.0.0:${port}/internal`, {}));
       results.push(await httpPOST(`http://0.0.0.0:${port}/internal`, {}, {}));
       return [];

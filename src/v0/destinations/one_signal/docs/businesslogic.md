@@ -11,7 +11,7 @@
 | V1      | Track, Group               | PUT    | `https://onesignal.com/api/v1/apps/{appId}/users/{encoded userId}` |
 | V2      | Identify, Track, Group     | POST   | `https://api.onesignal.com/apps/{appId}/users`                     |
 
-Headers: `Accept` and `Content-Type: application/json`. V1 also sends `OneSignal-Usage: Rudderstack | Partner Integration`. No `Authorization` header is sent.
+Headers: `Accept` and `Content-Type: application/json`. V1 also sends `OneSignal-Usage: Rudderstack | Partner Integration`. V2 also sends `Authorization: Key <apiKey>` when `apiKey` is configured; V1 never sends one.
 
 ## Tags (both versions)
 

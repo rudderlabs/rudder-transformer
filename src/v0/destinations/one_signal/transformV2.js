@@ -22,13 +22,14 @@ const {
 const { JSON_MIME_TYPE } = require('../../util/constant');
 
 const responseBuilder = (payload, Config) => {
-  const { appId } = Config;
+  const { appId, apiKey } = Config;
   if (payload) {
     const response = defaultRequestConfig();
     response.endpoint = `${BASE_URL_V2.replace('{{app_id}}', appId)}`;
     response.headers = {
       Accept: JSON_MIME_TYPE,
       'Content-Type': JSON_MIME_TYPE,
+      ...(apiKey && { Authorization: `Key ${apiKey}` }),
     };
     response.method = defaultPostRequestConfig.requestMethod;
     response.body.JSON = removeUndefinedAndNullValues(payload);

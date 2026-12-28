@@ -11,6 +11,7 @@ Implementation in **JavaScript** (`src/v0/destinations/one_signal/`)
 ### Optional Settings
 
 - **Version** (`version`): `V1` (default, legacy Player model) or `V2` (User model). Selects `transform.js` (V1) or `transformV2.js` (V2).
+- **App API Key** (`apiKey`): V2 only. Sent as `Authorization: Key <apiKey>` when set. Marked secret.
 - **Email device type** (`emailDeviceType`, default `false`): On Identify, also create an email device / subscription from the user's email.
 - **SMS device type** (`smsDeviceType`, default `false`): On Identify, also create an SMS device / subscription from the user's phone.
 - **Event as tags** (`eventAsTags`, default `false`): Track only. Prefixes allowed-property tags with the event name (`<event>_<property>`).
@@ -62,7 +63,7 @@ None.
 
 - **Supported**: No.
 
-NEEDS REVIEW: The transformer sends **no `Authorization` header** in either version. V1 sends only `OneSignal-Usage: Rudderstack | Partner Integration`. OneSignal's current docs list a REST API key as required on Add a device and show one in the Create user examples, so check whether requests still succeed without a key.
+V2 sends `Authorization: Key <apiKey>` when `apiKey` is configured, and no `Authorization` header otherwise. Some OneSignal apps accept V2 requests without a key and others reject them with a 401. V1 never sends a key; it sends `OneSignal-Usage: Rudderstack | Partner Integration`.
 
 ### Additional Functionalities
 

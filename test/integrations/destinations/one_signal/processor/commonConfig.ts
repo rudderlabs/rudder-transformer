@@ -1,3 +1,5 @@
+import { defaultApiKey } from '../../../common/secrets';
+
 export const destination = {
   Config: {
     appId: 'random-818c-4a28-b98e-6cd8a994eb22',
@@ -13,9 +15,15 @@ export const destination = {
   },
 };
 
+export const destinationWithApiKey = {
+  Config: { ...destination.Config, apiKey: defaultApiKey },
+};
+
 export const endpoint = 'https://api.onesignal.com/apps/random-818c-4a28-b98e-6cd8a994eb22/users';
 
 export const headers = { Accept: 'application/json', 'Content-Type': 'application/json' };
+
+export const headersWithApiKey = { ...headers, Authorization: `Key ${defaultApiKey}` };
 
 export const commonTraits = {
   brand: 'John Players',

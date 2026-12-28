@@ -1,3 +1,5 @@
+import { destinationWithApiKey, endpoint, headersWithApiKey } from '../processor/commonConfig';
+
 export const data = [
   {
     name: 'one_signal',
@@ -225,6 +227,61 @@ export const data = [
                   allowedProperties: [{ propertyName: 'brand' }, { propertyName: 'price' }],
                 },
               },
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
+    name: 'one_signal',
+    description: 'V2 -> sends the API key in the Authorization header when it is configured',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: {
+          input: [
+            {
+              destination: destinationWithApiKey,
+              metadata: { jobId: 1, userId: 'u1' },
+              message: { type: 'track', event: 'Signed Up', userId: 'user@27' },
+            },
+          ],
+          destType: 'one_signal',
+        },
+        method: 'POST',
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              batchedRequest: {
+                version: '1',
+                type: 'REST',
+                method: 'POST',
+                endpoint,
+                headers: headersWithApiKey,
+                params: {},
+                body: {
+                  JSON: {
+                    identity: { external_id: 'user@27' },
+                    properties: { tags: { 'Signed Up': true }, purchases: [] },
+                  },
+                  JSON_ARRAY: {},
+                  XML: {},
+                  FORM: {},
+                },
+                files: {},
+              },
+              metadata: [{ jobId: 1, userId: 'u1' }],
+              batched: false,
+              statusCode: 200,
+              destination: destinationWithApiKey,
             },
           ],
         },

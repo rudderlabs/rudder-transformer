@@ -1,3 +1,10 @@
+import {
+  message,
+  missingCredentialsError,
+  serviceAccountKeyWithoutCredentialsDestination,
+  workloadIdentityDestination,
+} from '../common';
+
 export const data = [
   {
     name: 'google_cloud_function',
@@ -168,6 +175,60 @@ export const data = [
           {
             error:
               '[GCF]:: Service Account credentials are required if your function required authentication. Aborting',
+            statTags: {
+              destType: 'GOOGLE_CLOUD_FUNCTION',
+              errorCategory: 'dataValidation',
+              errorType: 'configuration',
+              feature: 'processor',
+              implementation: 'native',
+              module: 'destination',
+            },
+            statusCode: 400,
+          },
+        ],
+      },
+    },
+  },
+  {
+    name: 'google_cloud_function',
+    description:
+      'Workload identity federation: authentication without a stored key passes validation',
+    feature: 'processor',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: [{ destination: workloadIdentityDestination, message }],
+        method: 'POST',
+      },
+      pathSuffix: '',
+    },
+    output: {
+      response: {
+        status: 200,
+        body: [{ output: { ...message, userId: '' }, statusCode: 200 }],
+      },
+    },
+  },
+  {
+    name: 'google_cloud_function',
+    description: 'Service account key auth without credentials is aborted',
+    feature: 'processor',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: [{ destination: serviceAccountKeyWithoutCredentialsDestination, message }],
+        method: 'POST',
+      },
+      pathSuffix: '',
+    },
+    output: {
+      response: {
+        status: 200,
+        body: [
+          {
+            error: missingCredentialsError,
             statTags: {
               destType: 'GOOGLE_CLOUD_FUNCTION',
               errorCategory: 'dataValidation',

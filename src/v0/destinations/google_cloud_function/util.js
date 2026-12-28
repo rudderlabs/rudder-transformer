@@ -1,5 +1,8 @@
 const { ConfigurationError } = require('@rudderstack/integrations-lib');
 
+// rudder-server mints the ID token through workload identity federation, so no key is stored.
+const WORKLOAD_IDENTITY_FEDERATION = 'workloadIdentityFederation';
+
 /**
  * validate destination config
  * @param {*} param0
@@ -9,7 +12,11 @@ const validateDestinationConfig = ({ Config }) => {
   if (!Config.googleCloudFunctionUrl) {
     throw new ConfigurationError('[GCF]:: Url not found. Aborting');
   }
-  if (Config.requireAuthentication && !Config.credentials) {
+  if (
+    Config.requireAuthentication &&
+    Config.authMethod !== WORKLOAD_IDENTITY_FEDERATION &&
+    !Config.credentials
+  ) {
     throw new ConfigurationError(
       '[GCF]:: Service Account credentials are required if your function required authentication. Aborting',
     );

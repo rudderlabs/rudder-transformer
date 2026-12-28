@@ -913,6 +913,57 @@ const deliveryCallsData = [
   },
   {
     httpReq: {
+      url: 'https://api.intercom.io/users/test5',
+      data: userPayload,
+      params: {},
+      headers: v0VersionHeaders,
+      method: 'POST',
+    },
+    httpRes: {
+      data: {
+        type: 'error.list',
+        request_id: 'request400',
+        errors: [{ code: 'parameter_invalid', message: 'Invalid parameter' }],
+      },
+      status: 400,
+    },
+  },
+  {
+    httpReq: {
+      url: 'https://api.intercom.io/users/test6',
+      data: userPayload,
+      params: {},
+      headers: v0VersionHeaders,
+      method: 'POST',
+    },
+    httpRes: {
+      data: {
+        type: 'error.list',
+        request_id: 'request404',
+        errors: [{ code: 'not_found', message: 'User Not Found' }],
+      },
+      status: 404,
+    },
+  },
+  {
+    httpReq: {
+      url: 'https://api.intercom.io/users/test7',
+      data: userPayload,
+      params: {},
+      headers: v0VersionHeaders,
+      method: 'POST',
+    },
+    httpRes: {
+      data: {
+        type: 'error.list',
+        request_id: 'request422',
+        errors: [{ code: 'data_invalid', message: 'Data is invalid' }],
+      },
+      status: 422,
+    },
+  },
+  {
+    httpReq: {
       method: 'post',
       url: 'https://api.eu.intercom.io/contacts/70701240741e45d040/companies',
       data: {

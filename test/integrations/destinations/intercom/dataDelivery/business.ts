@@ -4,6 +4,7 @@ import {
   generateProxyV0Payload,
   generateProxyV1Payload,
 } from '../../../testUtils';
+import { expectedStatTags, failureMessage } from './other';
 
 const commonHeaders = {
   'Content-Type': 'application/json',
@@ -108,6 +109,55 @@ const sendMessageRequestParameters = {
 
 const metadataArray = [generateMetadata(1)];
 
+const errorResponses = {
+  unauthorized: {
+    type: 'error.list',
+    request_id: 'request123',
+    errors: [{ code: 'unauthorized', message: 'Access Token Invalid' }],
+  },
+  parameterInvalid: {
+    type: 'error.list',
+    request_id: 'request_1',
+    errors: [
+      { code: 'parameter_invalid', message: "Custom attribute 'isOpenSource' does not exist" },
+    ],
+  },
+  apiPlanRestricted: {
+    type: 'error.list',
+    request_id: 'request124',
+    errors: [{ code: 'api_plan_restricted', message: 'Active subscription needed.' }],
+  },
+  rateLimitExceeded: {
+    type: 'error.list',
+    request_id: 'request125',
+    errors: [
+      {
+        code: 'rate_limit_exceeded',
+        message: 'The rate limit for the App has been exceeded',
+      },
+    ],
+  },
+  archivedContactConflict: {
+    type: 'error.list',
+    request_id: 'archived_request_126',
+    errors: [
+      {
+        code: 'conflict',
+        message: 'An archived contact matching those details already exists with id=test1',
+      },
+    ],
+  },
+  mediaTypeNotAcceptable: {
+    errors: [
+      {
+        code: 'media_type_not_acceptable',
+        message: 'The Accept header should send a media type of application/json',
+      },
+    ],
+    type: 'error.list',
+  },
+};
+
 export const testScenariosForV0API = [
   {
     id: 'intercom_v0_other_scenario_1',
@@ -134,17 +184,9 @@ export const testScenariosForV0API = [
         status: 401,
         body: {
           output: {
-            destinationResponse: {
-              errors: [
-                {
-                  code: 'unauthorized',
-                  message: 'Access Token Invalid',
-                },
-              ],
-              request_id: 'request123',
-              type: 'error.list',
-            },
-            message: 'Request Processed Successfully',
+            destinationResponse: { response: errorResponses.unauthorized, status: 401 },
+            statTags: expectedStatTags('aborted'),
+            message: failureMessage(401, errorResponses.unauthorized),
             status: 401,
           },
         },
@@ -175,17 +217,9 @@ export const testScenariosForV0API = [
         status: 401,
         body: {
           output: {
-            destinationResponse: {
-              errors: [
-                {
-                  code: 'parameter_invalid',
-                  message: "Custom attribute 'isOpenSource' does not exist",
-                },
-              ],
-              request_id: 'request_1',
-              type: 'error.list',
-            },
-            message: 'Request Processed Successfully',
+            destinationResponse: { response: errorResponses.parameterInvalid, status: 401 },
+            statTags: expectedStatTags('aborted'),
+            message: failureMessage(401, errorResponses.parameterInvalid),
             status: 401,
           },
         },
@@ -216,17 +250,9 @@ export const testScenariosForV0API = [
         status: 403,
         body: {
           output: {
-            destinationResponse: {
-              errors: [
-                {
-                  code: 'api_plan_restricted',
-                  message: 'Active subscription needed.',
-                },
-              ],
-              request_id: 'request124',
-              type: 'error.list',
-            },
-            message: 'Request Processed Successfully',
+            destinationResponse: { response: errorResponses.apiPlanRestricted, status: 403 },
+            statTags: expectedStatTags('aborted'),
+            message: failureMessage(403, errorResponses.apiPlanRestricted),
             status: 403,
           },
         },
@@ -256,17 +282,9 @@ export const testScenariosForV0API = [
         status: 429,
         body: {
           output: {
-            destinationResponse: {
-              errors: [
-                {
-                  code: 'rate_limit_exceeded',
-                  message: 'The rate limit for the App has been exceeded',
-                },
-              ],
-              request_id: 'request125',
-              type: 'error.list',
-            },
-            message: 'Request Processed Successfully',
+            destinationResponse: { response: errorResponses.rateLimitExceeded, status: 429 },
+            statTags: expectedStatTags('throttled'),
+            message: failureMessage(429, errorResponses.rateLimitExceeded),
             status: 429,
           },
         },
@@ -359,18 +377,9 @@ export const testScenariosForV0API = [
         status: 409,
         body: {
           output: {
-            destinationResponse: {
-              type: 'error.list',
-              request_id: 'archived_request_126',
-              errors: [
-                {
-                  code: 'conflict',
-                  message:
-                    'An archived contact matching those details already exists with id=test1',
-                },
-              ],
-            },
-            message: 'Request Processed Successfully',
+            destinationResponse: { response: errorResponses.archivedContactConflict, status: 409 },
+            statTags: expectedStatTags('aborted'),
+            message: failureMessage(409, errorResponses.archivedContactConflict),
             status: 409,
           },
         },
@@ -404,16 +413,9 @@ export const testScenariosForV0API = [
         status: 406,
         body: {
           output: {
-            destinationResponse: {
-              errors: [
-                {
-                  code: 'media_type_not_acceptable',
-                  message: 'The Accept header should send a media type of application/json',
-                },
-              ],
-              type: 'error.list',
-            },
-            message: 'Request Processed Successfully',
+            destinationResponse: { response: errorResponses.mediaTypeNotAcceptable, status: 406 },
+            statTags: expectedStatTags('aborted'),
+            message: failureMessage(406, errorResponses.mediaTypeNotAcceptable),
             status: 406,
           },
         },
@@ -451,18 +453,15 @@ export const testScenariosForV1API = [
         status: 200,
         body: {
           output: {
-            message: 'Request Processed Successfully',
+            message: failureMessage(401, errorResponses.unauthorized),
             response: [
               {
-                error: JSON.stringify({
-                  type: 'error.list',
-                  request_id: 'request123',
-                  errors: [{ code: 'unauthorized', message: 'Access Token Invalid' }],
-                }),
+                error: JSON.stringify(errorResponses.unauthorized),
                 metadata: generateMetadata(1),
                 statusCode: 401,
               },
             ],
+            statTags: expectedStatTags('aborted'),
             status: 401,
           },
         },
@@ -496,15 +495,15 @@ export const testScenariosForV1API = [
         status: 200,
         body: {
           output: {
-            message: 'Request Processed Successfully',
+            message: failureMessage(401, errorResponses.parameterInvalid),
             response: [
               {
-                error:
-                  '{"type":"error.list","request_id":"request_1","errors":[{"code":"parameter_invalid","message":"Custom attribute \'isOpenSource\' does not exist"}]}',
+                error: JSON.stringify(errorResponses.parameterInvalid),
                 metadata: generateMetadata(1),
                 statusCode: 401,
               },
             ],
+            statTags: expectedStatTags('aborted'),
             status: 401,
           },
         },
@@ -538,18 +537,15 @@ export const testScenariosForV1API = [
         status: 200,
         body: {
           output: {
-            message: 'Request Processed Successfully',
+            message: failureMessage(403, errorResponses.apiPlanRestricted),
             response: [
               {
-                error: JSON.stringify({
-                  type: 'error.list',
-                  request_id: 'request124',
-                  errors: [{ code: 'api_plan_restricted', message: 'Active subscription needed.' }],
-                }),
+                error: JSON.stringify(errorResponses.apiPlanRestricted),
                 metadata: generateMetadata(1),
                 statusCode: 403,
               },
             ],
+            statTags: expectedStatTags('aborted'),
             status: 403,
           },
         },
@@ -582,23 +578,15 @@ export const testScenariosForV1API = [
         status: 200,
         body: {
           output: {
-            message: 'Request Processed Successfully',
+            message: failureMessage(429, errorResponses.rateLimitExceeded),
             response: [
               {
-                error: JSON.stringify({
-                  type: 'error.list',
-                  request_id: 'request125',
-                  errors: [
-                    {
-                      code: 'rate_limit_exceeded',
-                      message: 'The rate limit for the App has been exceeded',
-                    },
-                  ],
-                }),
+                error: JSON.stringify(errorResponses.rateLimitExceeded),
                 metadata: generateMetadata(1),
                 statusCode: 429,
               },
             ],
+            statTags: expectedStatTags('throttled'),
             status: 429,
           },
         },
@@ -700,24 +688,15 @@ export const testScenariosForV1API = [
         status: 200,
         body: {
           output: {
-            message: 'Request Processed Successfully',
+            message: failureMessage(409, errorResponses.archivedContactConflict),
             response: [
               {
-                error: JSON.stringify({
-                  type: 'error.list',
-                  request_id: 'archived_request_126',
-                  errors: [
-                    {
-                      code: 'conflict',
-                      message:
-                        'An archived contact matching those details already exists with id=test1',
-                    },
-                  ],
-                }),
+                error: JSON.stringify(errorResponses.archivedContactConflict),
                 metadata: generateMetadata(1),
                 statusCode: 409,
               },
             ],
+            statTags: expectedStatTags('aborted'),
             status: 409,
           },
         },
@@ -754,22 +733,15 @@ export const testScenariosForV1API = [
         status: 200,
         body: {
           output: {
-            message: 'Request Processed Successfully',
+            message: failureMessage(406, errorResponses.mediaTypeNotAcceptable),
             response: [
               {
-                error: JSON.stringify({
-                  errors: [
-                    {
-                      code: 'media_type_not_acceptable',
-                      message: 'The Accept header should send a media type of application/json',
-                    },
-                  ],
-                  type: 'error.list',
-                }),
+                error: JSON.stringify(errorResponses.mediaTypeNotAcceptable),
                 metadata: generateMetadata(1),
                 statusCode: 406,
               },
             ],
+            statTags: expectedStatTags('aborted'),
             status: 406,
           },
         },

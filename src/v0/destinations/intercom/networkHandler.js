@@ -1,6 +1,11 @@
-const { RetryableError } = require('@rudderstack/integrations-lib');
+const { RetryableError, NetworkError } = require('@rudderstack/integrations-lib');
 const { prepareProxyRequest, httpSend } = require('../../../adapters/network');
-const { processAxiosResponse } = require('../../../adapters/utils/networkUtils');
+const {
+  processAxiosResponse,
+  getDynamicErrorType,
+} = require('../../../adapters/utils/networkUtils');
+const { isHttpStatusSuccess } = require('../../util');
+const tags = require('../../util/tags');
 
 const isArchivedContactConflict = (response) =>
   response?.errors?.some(
@@ -25,6 +30,14 @@ const errorResponseHandler = (destinationResponse, dest, destinationRequest) => 
     throw new RetryableError(
       `[Intercom Response Handler] Request failed for destination ${dest} with status: ${status}`,
       500,
+      destinationResponse,
+    );
+  }
+  if (!isHttpStatusSuccess(status)) {
+    throw new NetworkError(
+      `[Intercom Response Handler] Request failed for destination ${dest} with status: ${status}. ${JSON.stringify(response)}`,
+      status,
+      { [tags.TAG_NAMES.ERROR_TYPE]: getDynamicErrorType(status) },
       destinationResponse,
     );
   }

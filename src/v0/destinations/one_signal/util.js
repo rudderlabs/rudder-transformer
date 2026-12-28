@@ -7,6 +7,7 @@ const {
   getBrowserInfo,
   constructPayload,
   removeUndefinedAndNullValues,
+  getValidE164PhoneNumber,
 } = require('../../util');
 const {
   ConfigCategory,
@@ -96,7 +97,11 @@ const populateDeviceType = (message, payload) => {
 const getDeviceDetails = (message) => {
   const integrationsObj = getIntegrationsObj(message, 'one_signal');
   const devicePayload = {};
-  if (isDefinedAndNotNull(integrationsObj?.deviceType) && integrationsObj?.identifier) {
+  // 0 is iOS
+  if (
+    (integrationsObj?.deviceType || integrationsObj?.deviceType === 0) &&
+    integrationsObj?.identifier
+  ) {
     devicePayload.type = integrationsObj.deviceType;
     devicePayload.token = integrationsObj.token || integrationsObj.identifier;
   }
@@ -123,8 +128,11 @@ const getDeviceDetails = (message) => {
 };
 // OneSignal rejects the whole request when these fields have the wrong type
 const toStringIfDefined = (value) => (isDefinedAndNotNull(value) ? String(value) : undefined);
+// Number() turns null, '' and booleans into 0 or 1
+const toNumber = (value) =>
+  typeof value === 'number' || (typeof value === 'string' && value.trim()) ? Number(value) : NaN;
 const toCount = (quantity) => {
-  const count = parseFloat(quantity);
+  const count = toNumber(quantity);
   return Number.isInteger(count) ? count : undefined;
 };
 const buildPurchase = (product) =>
@@ -181,13 +189,20 @@ const constructSubscription = (message, subscriptionType, token, subscriptionFie
   return deviceSubscriptionPayload;
 };
 
-// OneSignal rejects the whole user when any one subscription token is invalid
-const tokenValidators = {
-  iOSPush: (token) => /^[\da-f]+$/i.test(token),
-  Email: (token) => validator.isEmail(token),
-  SMS: (token) => /^\+[1-9]\d{1,14}$/.test(token),
+// OneSignal rejects the whole user when any one subscription token is invalid.
+// Each returns the token to send, or null when it is not valid.
+const tokenCleaners = {
+  iOSPush: (token) => (/^[\da-f]+$/i.test(token) ? token : null),
+  Email: (token) => {
+    const email = String(token).trim();
+    return validator.isEmail(email) ? email : null;
+  },
+  SMS: getValidE164PhoneNumber,
 };
-const hasValidToken = ({ type, token }) => tokenValidators[type]?.(String(token)) ?? true;
+const cleanSubscription = (subscription) => {
+  const clean = tokenCleaners[subscription.type];
+  return clean ? { ...subscription, token: clean(subscription.token) } : subscription;
+};
 
 /**
  * Removes the properties for which OneSignal would reject the whole user
@@ -196,16 +211,16 @@ const hasValidToken = ({ type, token }) => tokenValidators[type]?.(String(token)
  */
 const removeInvalidProperties = (properties) => {
   const { timezone_id: timezone, lat, long, ...rest } = properties;
-  const toCoordinate = (value, limit) => {
-    const coordinate = parseFloat(value);
-    return Math.abs(coordinate) <= limit ? coordinate : undefined;
-  };
+  const latitude = toNumber(lat);
+  const longitude = toNumber(long);
+  // Half a location would be combined with the other half already stored
+  const isValidLocation = Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180;
   return removeUndefinedAndNullValues({
     ...rest,
     // zone() ignores case but OneSignal does not
     timezone_id: moment.tz.zone(String(timezone))?.name === timezone ? timezone : undefined,
-    lat: toCoordinate(lat, 90),
-    long: toCoordinate(long, 180),
+    lat: isValidLocation ? latitude : undefined,
+    long: isValidLocation ? longitude : undefined,
   });
 };
 
@@ -230,19 +245,17 @@ const getSubscriptions = (message, Config) => {
   if (emailDeviceType) {
     const token = getFieldValueFromMessage(message, 'email');
     if (isDefinedAndNotNullAndNotEmpty(token)) {
-      subscriptions.push(constructSubscription(message, 'Email', String(token).trim(), 'email'));
+      subscriptions.push(constructSubscription(message, 'Email', token, 'email'));
     }
   }
   // Creating a device with phone as an identifier
   if (smsDeviceType) {
     const token = getFieldValueFromMessage(message, 'phone');
     if (isDefinedAndNotNullAndNotEmpty(token)) {
-      // OneSignal accepts E.164 only, without separators
-      const phone = String(token).replace(/[\s().-]/g, '');
-      subscriptions.push(constructSubscription(message, 'SMS', phone, 'phone'));
+      subscriptions.push(constructSubscription(message, 'SMS', token, 'phone'));
     }
   }
-  const validSubscriptions = subscriptions.filter(hasValidToken);
+  const validSubscriptions = subscriptions.map(cleanSubscription).filter(({ token }) => token);
   return validSubscriptions.length > 0 ? validSubscriptions : undefined;
 };
 

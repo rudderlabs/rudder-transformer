@@ -200,7 +200,7 @@ export const identifyTests = [
                 traits: {
                   ...commonTraits,
                   email: 'example@abc.com',
-                  phone: '+12345678',
+                  phone: '+14155550100',
                   subscriptions: {
                     email: {
                       enabled: true,
@@ -244,7 +244,7 @@ export const identifyTests = [
                 FORM: {},
                 JSON: {
                   properties: {
-                    tags: { ...commonTags, email: 'example@abc.com', phone: '+12345678' },
+                    tags: { ...commonTags, email: 'example@abc.com', phone: '+14155550100' },
                     laguage: 'en-US',
                     created_at: 1609693373,
                     last_active: 1609693373,
@@ -271,7 +271,7 @@ export const identifyTests = [
                     {
                       device_model: 'dummy model',
                       device_os: '1.0.0',
-                      token: '+12345678',
+                      token: '+14155550100',
                       type: 'SMS',
                     },
                   ],

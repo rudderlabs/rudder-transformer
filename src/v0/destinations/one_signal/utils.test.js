@@ -55,6 +55,17 @@ describe('getSubscriptions', () => {
     ['an unknown type', mobile({ type: 'constructor', token: 'x' }), undefined],
     ['a V1 numeric type', override(1, 'fcm'), [['AndroidPush', 'fcm']]],
     ['a V1 numeric type 0', override(0, iosToken), [['iOSPush', iosToken]]],
+    [
+      'an empty type override',
+      { ...override('', 'x'), ...mobile({ type: 'Android', token: 'fcm' }) },
+      [['AndroidPush', 'fcm']],
+    ],
+    [
+      'an override phone with separators',
+      override(14, '+1 415-555-0100'),
+      [['SMS', '+14155550100']],
+    ],
+    ['a phone with a trunk zero', user({ phone: '+44 (0)20 7946 0958' }), undefined],
     ['a V1 numeric string type', override('0', iosToken), [['iOSPush', iosToken]]],
     ['a lowercase email type', override('email', 'a@example.com'), [['Email', 'a@example.com']]],
     [
@@ -91,7 +102,12 @@ describe('removeInvalidProperties', () => {
     [{ timezone_id: 'GMT+0100', country: 'US' }, { country: 'US' }],
     [{ timezone_id: 'europe/paris' }, {}],
     [{ timezone_id: 5 }, {}],
-    [{ lat: '48.8', long: 181 }, { lat: 48.8 }],
+    [
+      { lat: '48.8', long: '2.3' },
+      { lat: 48.8, long: 2.3 },
+    ],
+    [{ lat: 48.8, long: 181 }, {}],
+    [{ lat: '48,8', long: '2,3' }, {}],
     [{ lat: 'north', long: null }, {}],
   ];
   it.each(cases)('%j -> %j', (properties, expected) => {
@@ -106,6 +122,7 @@ describe('getProductPurchasesDetails', () => {
       [{ sku: '3', iso: 'USD', count: 2, amount: '10.5' }],
     ],
     [{ products: [{ sku: 'S', quantity: 1.5 }] }, [{ sku: 'S' }]],
+    [{ products: [{ sku: 'S', quantity: '1,000' }] }, [{ sku: 'S' }]],
     [{ amount: 50 }, [{ amount: '50' }]],
     [{ plan: 'pro' }, []],
     [undefined, []],

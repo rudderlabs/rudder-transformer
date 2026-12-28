@@ -423,7 +423,7 @@ const buildBatchResponseForEvent = (batch) => {
 };
 
 const separateTestEvents = (event, processedTestEvents, processedEvents) => {
-  // only for already transformed payload
+  // the batching below reads message as an array
   // eslint-disable-next-line no-param-reassign
   event.message = Array.isArray(event.message) ? event.message : [event.message];
 

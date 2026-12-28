@@ -24,8 +24,6 @@ export type XAudienceUser = Record<string, unknown[]>;
 
 export type XAudienceMessage = Omit<RudderRecordV2, 'fields'> & {
   fields: XAudienceFields;
-  // Present only on events the processor has already transformed
-  statusCode?: number;
 };
 
 export type XAudienceEvent = RouterTransformationRequestData<

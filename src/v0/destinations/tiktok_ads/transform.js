@@ -226,7 +226,7 @@ function batchEvents(eventsChunk) {
 }
 
 function getEventChunks(event, trackResponseList, eventsChunk) {
-  // only for already transformed payload
+  // the batching below reads message as an array
   // eslint-disable-next-line no-param-reassign
   event.message = Array.isArray(event.message) ? event.message : [event.message];
 

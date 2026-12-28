@@ -1312,7 +1312,7 @@ export const data: RouterTestData[] = [
   {
     id: 'router-1736135082963',
     name: 'iterable',
-    description: 'Already transformed event sent in the message body',
+    description: 'Event-supplied statusCode and endpoint do not affect the request',
     scenario: 'Default router scenario',
     successCriteria: 'Router test should pass successfully',
     feature: 'router',
@@ -1324,36 +1324,13 @@ export const data: RouterTestData[] = [
           input: [
             {
               message: {
+                type: 'track' as MessageType,
+                userId: 'user-1',
+                event: 'Test Event',
+                originalTimestamp: '2020-08-28T16:26:06.468Z',
                 statusCode: 200,
-                version: '1',
-                type: 'REST' as MessageType,
-                method: 'POST',
-                endpoint: 'https://api.eu.iterable.com/api/catalogs/test-ruchira/items',
-                endpointPath: 'catalogs',
-                headers: {
-                  'Content-Type': 'application/json',
-                  api_key: '583af2f8-15ba-49c0-8511-76383e7de07e',
-                },
-                params: {},
-                body: {
-                  JSON: {
-                    documents: {
-                      Tiffany: {
-                        ruchira: 'donaldbaker@ellis.com',
-                        new_field2: 'GB',
-                      },
-                      ABC: {
-                        ruchira: 'abc@ellis.com',
-                        new_field2: 'GB1',
-                      },
-                    },
-                    replaceUploadedFieldsOnly: true,
-                  },
-                  JSON_ARRAY: {},
-                  XML: {},
-                  FORM: {},
-                },
-                files: {},
+                endpoint: 'https://example.com/api/catalogs/test/items',
+                body: { JSON: { catalogId: 'item-1', update: { k: 'v' } } },
               },
               metadata: generateMetadata(4),
               destination: {
@@ -1395,14 +1372,19 @@ export const data: RouterTestData[] = [
                 body: {
                   FORM: {},
                   JSON: {
-                    documents: {},
-                    replaceUploadedFieldsOnly: true,
+                    events: [
+                      {
+                        userId: 'user-1',
+                        eventName: 'Test Event',
+                        createdAt: 1598631966468,
+                      },
+                    ],
                   },
                   JSON_ARRAY: {},
                   XML: {},
                 },
-                endpoint: 'https://api.eu.iterable.com/api/catalogs/test-ruchira/items',
-                endpointPath: 'catalogs',
+                endpoint: 'https://api.iterable.com/api/events/trackBulk',
+                endpointPath: 'events/trackBulk',
                 files: {},
                 headers: {
                   'Content-Type': 'application/json',

@@ -172,15 +172,6 @@ const processRouterDest = async (inputs, reqMetadata) => {
     inputs,
     async (event) => {
       try {
-        if (event.message.statusCode) {
-          // already transformed event
-          return {
-            message: event.message,
-            metadata: event.metadata,
-            destination: event.destination,
-          };
-        }
-
         const responsesFn = process(event);
         const transformedPayloadsArr = Array.isArray(responsesFn) ? responsesFn : [responsesFn];
         return transformedPayloadsArr.map((res) => ({

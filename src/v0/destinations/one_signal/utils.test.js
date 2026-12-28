@@ -50,8 +50,13 @@ describe('getSubscriptions', () => {
     ['SDK iOS', mobile({ type: 'iOS', token: iosToken }), [['iOSPush', iosToken]]],
     ['SDK Android', mobile({ type: 'Android', token: 'fcm' }), [['AndroidPush', 'fcm']]],
     ['a V2 type', mobile({ type: 'AndroidPush', token: 'fcm' }), [['AndroidPush', 'fcm']]],
-    ['a device without a token', mobile({ type: 'Android', id: 'device-id' }), undefined],
-    ['an iOS token that is not hex', mobile({ type: 'ios', token: 'fcm:token' }), undefined],
+    [
+      'a V2 type with only a device id',
+      mobile({ type: 'AndroidPush', id: 'id' }),
+      [['AndroidPush', 'id']],
+    ],
+    ['an iOS device id that is not a token', mobile({ type: 'iOS', id: '6D92-A1' }), undefined],
+    ['an iOS token with a symbol', mobile({ type: 'ios', token: 'fcm:token' }), undefined],
     ['an unknown type', mobile({ type: 'constructor', token: 'x' }), undefined],
     ['a V1 numeric type', override(1, 'fcm'), [['AndroidPush', 'fcm']]],
     ['a V1 numeric string type', override('0', iosToken), [['iOSPush', iosToken]]],
@@ -80,6 +85,7 @@ describe('removeInvalidProperties', () => {
       { timezone_id: 'Europe/Paris', lat: 0, long: -180 },
     ],
     [{ timezone_id: 'GMT+0100', country: 'US' }, { country: 'US' }],
+    [{ timezone_id: 'America/Coyhaique' }, { timezone_id: 'America/Coyhaique' }],
     [{ timezone_id: 'europe/paris' }, {}],
     [{ timezone_id: 5 }, {}],
     [

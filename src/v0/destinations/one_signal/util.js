@@ -105,7 +105,9 @@ const getDeviceDetails = (message) => {
     // if channel is mobile, checking for type from `context.device.type`
     if (message.channel === 'mobile') {
       devicePayload.type = message.context?.device?.type;
-      devicePayload.token = message.context?.device?.token; // device.id is not a push token
+      devicePayload.token = message.context?.device?.token
+        ? message.context.device.token
+        : message.context?.device?.id;
     }
     // Parsing the UA to get the browser info to map the device_type
     if (message.channel === 'web' && message.context?.userAgent) {
@@ -181,12 +183,16 @@ const constructSubscription = (message, subscriptionType, token, subscriptionFie
 
 // OneSignal rejects the whole user when any one subscription token is invalid
 const tokenValidators = {
-  iOSPush: (token) => /^[\da-f]+$/i.test(token),
+  iOSPush: (token) => /^[\da-z]+$/i.test(token),
   Email: (token) => validator.isEmail(token),
   SMS: (token) => /^\+[1-9]\d{1,14}$/.test(token),
 };
 const hasValidToken = ({ type, token }) => tokenValidators[type]?.(String(token)) ?? true;
 
+// moment ignores case but OneSignal does not; Intl adds zones newer than moment's data
+const isValidTimezone = (timezone) =>
+  moment.tz.zone(String(timezone))?.name === timezone ||
+  Intl.supportedValuesOf('timeZone').includes(timezone);
 const toCoordinate = (value, limit) => (Math.abs(value) <= limit ? Number(value) : undefined);
 
 /**
@@ -197,8 +203,7 @@ const toCoordinate = (value, limit) => (Math.abs(value) <= limit ? Number(value)
 const removeInvalidProperties = ({ timezone_id: timezone, lat, long, ...rest }) =>
   removeUndefinedAndNullValues({
     ...rest,
-    // zone() ignores case but OneSignal does not
-    timezone_id: moment.tz.zone(String(timezone))?.name === timezone ? timezone : undefined,
+    timezone_id: isValidTimezone(timezone) ? timezone : undefined,
     lat: toCoordinate(lat, 90),
     long: toCoordinate(long, 180),
   });

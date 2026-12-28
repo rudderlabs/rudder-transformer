@@ -54,8 +54,17 @@ describe('getSubscriptions', () => {
     ['an iOS token that is not hex', mobile({ type: 'ios', token: 'fcm:token' }), undefined],
     ['an unknown type', mobile({ type: 'constructor', token: 'x' }), undefined],
     ['a V1 numeric type', override(1, 'fcm'), [['AndroidPush', 'fcm']]],
+    ['a V1 numeric type 0', override(0, iosToken), [['iOSPush', iosToken]]],
     ['a V1 numeric string type', override('0', iosToken), [['iOSPush', iosToken]]],
     ['a lowercase email type', override('email', 'a@example.com'), [['Email', 'a@example.com']]],
+    [
+      'separators in the phone and spaces around the email',
+      user({ email: ' a@example.com ', phone: '+1 (415) 555-0100' }),
+      [
+        ['Email', 'a@example.com'],
+        ['SMS', '+14155550100'],
+      ],
+    ],
     [
       'an invalid phone next to a valid email',
       user({ email: 'a@example.com', phone: '(415) 555-0100' }),
@@ -82,7 +91,8 @@ describe('removeInvalidProperties', () => {
     [{ timezone_id: 'GMT+0100', country: 'US' }, { country: 'US' }],
     [{ timezone_id: 'europe/paris' }, {}],
     [{ timezone_id: 5 }, {}],
-    [{ lat: '48.8', long: 181 }, {}],
+    [{ lat: '48.8', long: 181 }, { lat: 48.8 }],
+    [{ lat: 'north', long: null }, {}],
   ];
   it.each(cases)('%j -> %j', (properties, expected) => {
     expect(removeInvalidProperties(properties)).toEqual(expected);

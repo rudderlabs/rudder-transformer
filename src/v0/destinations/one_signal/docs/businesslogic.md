@@ -17,7 +17,7 @@ Headers: `Accept` and `Content-Type: application/json`. V1 also sends `OneSignal
 
 `populateTags` (Identify): every **string** trait (generic `traits` paths) becomes a tag; `anonymousId` is added as tag `anonymousId`. Non-string traits are dropped.
 
-Allowed properties (Track/Group): for each `allowedProperties[].propertyName`, a string value is added as a tag. Track reads `properties`; V1 Group reads traits, V2 Group reads traits and `properties` (traits win). With `eventAsTags`, Track tag keys become `<event>_<propertyName>`.
+Allowed properties (Track/Group): for each `allowedProperties[].propertyName`, a string value is added as a tag. Track reads `properties`; V1 Group reads traits, V2 Group takes the first string value from `traits`, `properties`, then `context.traits`. With `eventAsTags`, Track tag keys become `<event>_<propertyName>`.
 
 ## V1 (Player model)
 
@@ -79,7 +79,7 @@ Mapping `OneSignalIdentifyConfigV2.json`:
 - `subscriptions`: device subscription plus `Email` / `SMS` subscriptions when toggles are on. Each has `token`, `device_model`, `device_os`; extra fields (`enabled`, `notification_types`, `session_time`, `session_count`, `app_version`, `test_type`) come from `traits.subscriptions.email|phone`.
   - Device type comes from the integrations object, mobile `context.device.type`, or `<Browser>Push` for web. V1 numeric types and SDK names (`ios`, `Android`) are mapped to User Model types; unknown types are skipped.
   - On mobile, `context.device.token` is required. `context.device.id` is not used, because it is not a push token.
-- OneSignal rejects the whole request when one field is invalid, so these are left out and the rest is sent: an email that is not valid, a phone that is not E.164, an iOS token that is not hexadecimal, a timezone that is not an IANA name, and a latitude or longitude that is not a number in range.
+- OneSignal rejects the whole request when one field is invalid, so these are left out and the rest is sent: an email that is not valid, a phone that is not E.164, an iOS token that is not hexadecimal, a timezone that is not an IANA name, and a latitude or longitude that is not a number in range. Spaces around the email and separators in the phone are removed first.
 
 ### Track
 

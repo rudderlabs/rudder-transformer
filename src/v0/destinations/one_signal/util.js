@@ -96,12 +96,12 @@ const populateDeviceType = (message, payload) => {
 const getDeviceDetails = (message) => {
   const integrationsObj = getIntegrationsObj(message, 'one_signal');
   const devicePayload = {};
-  if (integrationsObj?.deviceType && integrationsObj?.identifier) {
+  if (isDefinedAndNotNull(integrationsObj?.deviceType) && integrationsObj?.identifier) {
     devicePayload.type = integrationsObj.deviceType;
     devicePayload.token = integrationsObj.token || integrationsObj.identifier;
   }
   // Mapping device type when it is not present in the integrationsObject
-  if (!devicePayload.type) {
+  if (!isDefinedAndNotNull(devicePayload.type)) {
     // if channel is mobile, checking for type from `context.device.type`
     if (message.channel === 'mobile') {
       devicePayload.type = message.context?.device?.type;
@@ -196,13 +196,16 @@ const hasValidToken = ({ type, token }) => tokenValidators[type]?.(String(token)
  */
 const removeInvalidProperties = (properties) => {
   const { timezone_id: timezone, lat, long, ...rest } = properties;
-  const isWithin = (value, limit) => typeof value === 'number' && Math.abs(value) <= limit;
+  const toCoordinate = (value, limit) => {
+    const coordinate = parseFloat(value);
+    return Math.abs(coordinate) <= limit ? coordinate : undefined;
+  };
   return removeUndefinedAndNullValues({
     ...rest,
     // zone() ignores case but OneSignal does not
     timezone_id: moment.tz.zone(String(timezone))?.name === timezone ? timezone : undefined,
-    lat: isWithin(lat, 90) ? lat : undefined,
-    long: isWithin(long, 180) ? long : undefined,
+    lat: toCoordinate(lat, 90),
+    long: toCoordinate(long, 180),
   });
 };
 
@@ -227,14 +230,16 @@ const getSubscriptions = (message, Config) => {
   if (emailDeviceType) {
     const token = getFieldValueFromMessage(message, 'email');
     if (isDefinedAndNotNullAndNotEmpty(token)) {
-      subscriptions.push(constructSubscription(message, 'Email', token, 'email'));
+      subscriptions.push(constructSubscription(message, 'Email', String(token).trim(), 'email'));
     }
   }
   // Creating a device with phone as an identifier
   if (smsDeviceType) {
     const token = getFieldValueFromMessage(message, 'phone');
     if (isDefinedAndNotNullAndNotEmpty(token)) {
-      subscriptions.push(constructSubscription(message, 'SMS', token, 'phone'));
+      // OneSignal accepts E.164 only, without separators
+      const phone = String(token).replace(/[\s().-]/g, '');
+      subscriptions.push(constructSubscription(message, 'SMS', phone, 'phone'));
     }
   }
   const validSubscriptions = subscriptions.filter(hasValidToken);

@@ -136,7 +136,9 @@ export const groupTests = [
               type: 'group',
               userId: 'user@27',
               groupId: 'group@27',
-              traits: { brand: 'John Players', plan: 'not allowed' },
+              traits: { brand: 'John Players', price: 5, plan: 'not allowed' },
+              properties: { price: '15000' },
+              context: { traits: { price: '1', firstName: 'Test' } },
             },
           },
         ],
@@ -160,7 +162,14 @@ export const groupTests = [
                 FORM: {},
                 JSON: {
                   identity: { external_id: 'user@27' },
-                  properties: { tags: { groupId: 'group@27', brand: 'John Players' } },
+                  properties: {
+                    tags: {
+                      groupId: 'group@27',
+                      brand: 'John Players',
+                      price: '15000',
+                      firstName: 'Test',
+                    },
+                  },
                 },
                 JSON_ARRAY: {},
                 XML: {},

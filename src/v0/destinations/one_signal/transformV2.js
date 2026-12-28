@@ -18,6 +18,7 @@ const {
   getProductPurchasesDetails,
   getSubscriptions,
   getOneSignalAliases,
+  removeInvalidProperties,
 } = require('./util');
 const { JSON_MIME_TYPE } = require('../../util/constant');
 
@@ -58,10 +59,7 @@ const identifyResponseBuilder = (message, { Config }) => {
     }
     payload.identity = alias;
   }
-  // Following check is to intialise properties object in case we don't get properties object from construct payload
-  if (!payload.properties) {
-    payload.properties = {};
-  }
+  payload.properties = removeInvalidProperties(payload.properties || {});
   payload.subscriptions = getSubscriptions(message, Config);
   payload.properties.tags = tags;
   return responseBuilder(removeUndefinedAndNullValues(payload), Config);
@@ -115,7 +113,10 @@ const trackOrGroupResponseBuilder = (message, { Config }, msgtype) => {
   }
 
   // Populating tags using allowed properties(from dashboard)
-  const properties = get(message, 'properties');
+  const properties =
+    msgtype === EventType.GROUP
+      ? { ...message.properties, ...getFieldValueFromMessage(message, 'traits') }
+      : get(message, 'properties');
   if (properties && allowedProperties && Array.isArray(allowedProperties)) {
     allowedProperties.forEach((item) => {
       if (typeof properties[item.propertyName] === 'string') {

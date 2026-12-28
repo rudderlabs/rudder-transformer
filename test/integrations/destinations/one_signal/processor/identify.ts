@@ -200,7 +200,7 @@ export const identifyTests = [
                 traits: {
                   ...commonTraits,
                   email: 'example@abc.com',
-                  phone: '12345678',
+                  phone: '+12345678',
                   subscriptions: {
                     email: {
                       enabled: true,
@@ -244,7 +244,7 @@ export const identifyTests = [
                 FORM: {},
                 JSON: {
                   properties: {
-                    tags: { ...commonTags, email: 'example@abc.com', phone: '12345678' },
+                    tags: { ...commonTags, email: 'example@abc.com', phone: '+12345678' },
                     laguage: 'en-US',
                     created_at: 1609693373,
                     last_active: 1609693373,
@@ -271,7 +271,7 @@ export const identifyTests = [
                     {
                       device_model: 'dummy model',
                       device_os: '1.0.0',
-                      token: '12345678',
+                      token: '+12345678',
                       type: 'SMS',
                     },
                   ],
@@ -333,6 +333,71 @@ export const identifyTests = [
               module: 'destination',
             },
             statusCode: 400,
+          },
+        ],
+      },
+    },
+  },
+  {
+    name: 'one_signal',
+    id: 'One Signal V2-test-identify-success-4',
+    description:
+      'V2-> Mobile identify keeps the push and email subscriptions when the phone and timezone are invalid',
+    module: 'destination',
+    successCriteria: 'Request gets passed with 200 Status Code',
+    feature: 'processor',
+    scenario: 'Framework+Buisness',
+    version: 'v0',
+    input: {
+      request: {
+        body: [
+          {
+            destination,
+            message: {
+              type: 'identify',
+              userId: 'user@27',
+              channel: 'mobile',
+              context: {
+                device: { type: 'Android', token: 'fcm-token', id: 'device-id' },
+                timezone: 'GMT+0100',
+                traits: { email: 'test@example.com', phone: '(415) 555-0100' },
+              },
+            },
+          },
+        ],
+        method: 'POST',
+      },
+      pathSuffix: '',
+    },
+    output: {
+      response: {
+        status: 200,
+        body: [
+          {
+            output: {
+              version: '1',
+              type: 'REST',
+              method: 'POST',
+              endpoint,
+              headers,
+              params: {},
+              body: {
+                FORM: {},
+                JSON: {
+                  identity: { external_id: 'user@27' },
+                  properties: { tags: { email: 'test@example.com', phone: '(415) 555-0100' } },
+                  subscriptions: [
+                    { type: 'AndroidPush', token: 'fcm-token' },
+                    { type: 'Email', token: 'test@example.com' },
+                  ],
+                },
+                JSON_ARRAY: {},
+                XML: {},
+              },
+              files: {},
+              userId: '',
+            },
+            statusCode: 200,
           },
         ],
       },

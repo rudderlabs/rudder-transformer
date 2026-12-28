@@ -27,8 +27,8 @@ const mappingConfig = getMappingConfig(ConfigCategory, __dirname);
 // Used for User Model (V2)
 const deviceTypesV2Enums = [
   'iOSPush',
-  'email',
-  'sms',
+  'Email',
+  'SMS',
   'AndroidPush',
   'HuaweiPush',
   'FireOSPush',
@@ -40,6 +40,27 @@ const deviceTypesV2Enums = [
   'FirefoxPush',
   'SafariPush',
 ];
+
+// V1 device types (numbers) and SDK device types (names) to User Model subscription types
+const deviceTypeToV2Type = {
+  0: 'iOSPush',
+  1: 'AndroidPush',
+  2: 'FireOSPush',
+  4: 'ChromeExtensionPush',
+  5: 'ChromePush',
+  6: 'WindowsPush',
+  7: 'SafariLegacyPush',
+  8: 'FirefoxPush',
+  9: 'macOSPush',
+  11: 'Email',
+  13: 'HuaweiPush',
+  14: 'SMS',
+  ios: 'iOSPush',
+  android: 'AndroidPush',
+  email: 'Email',
+  sms: 'SMS',
+};
+
 module.exports = {
   BASE_URL,
   BASE_URL_V2,
@@ -47,5 +68,6 @@ module.exports = {
   ConfigCategory,
   mappingConfig,
   deviceTypesV2Enums,
+  deviceTypeToV2Type,
   PARTNER_NAME,
 };

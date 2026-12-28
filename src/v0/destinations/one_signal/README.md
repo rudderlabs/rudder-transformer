@@ -67,7 +67,7 @@ NEEDS REVIEW: The transformer sends **no `Authorization` header** in either vers
 ### Additional Functionalities
 
 - **Two data models** selected by `version`; see [business logic](docs/businesslogic.md).
-- **Device type detection** (V1/V2): from `integrations.one_signal.deviceType` + `identifier`, else from `context.device.type`/`token`/`id` for mobile, else from the browser parsed from `context.userAgent` for web.
+- **Device type detection** (V1/V2): from `integrations.one_signal.deviceType` + `identifier`, else from `context.device.type` and `token` for mobile (V1 falls back to `id`), else from the browser parsed from `context.userAgent` for web.
 - **Aliases** (V2): `integrations.one_signal.aliases` is used as `identity` when there is no `userId`.
 
 ### Validations

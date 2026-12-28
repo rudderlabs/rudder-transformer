@@ -6,6 +6,7 @@ import bodyParser from 'koa-bodyparser';
 import request from 'supertest';
 import { httpGET, httpPOST, proxyRequest } from '../adapters/network';
 import { EventTesterService } from '../services/eventTest/eventTester';
+import { publicOnlyAgents } from '../util/utils';
 import testEventRoutes from './testEvents';
 
 // 127.0.0.1 is allowed here and stands in for a public host; 0.0.0.0 stays blocked but reaches the same server.
@@ -30,6 +31,12 @@ describe('/test-router address restriction', () => {
     params: {},
     body: { JSON: { a: 1 } },
     files: {},
+  });
+
+  const refused = (endpoint: string) => ({
+    dest_transformed_payload: [payload(endpoint)],
+    destination_response: ['[EACCES] :: Permission denied'],
+    destination_response_status: [400],
   });
 
   const send = async (endpoint: string) => {
@@ -75,12 +82,10 @@ describe('/test-router address restriction', () => {
   beforeEach(() => {
     hits.length = 0;
     // public.test resolves to the allowed address, private.test to a blocked one
-    jest
-      .spyOn(dns, 'lookup')
-      .mockImplementation(((host: string, _options: any, cb: any) =>
-        cb(null, [
-          { address: host === 'public.test' ? '127.0.0.1' : '0.0.0.0', family: 4 },
-        ])) as any);
+    jest.spyOn(dns, 'lookup').mockImplementation(((host: string, options: any, cb: any) => {
+      const address = host === 'public.test' ? '127.0.0.1' : '0.0.0.0';
+      return options.all ? cb(null, [{ address, family: 4 }]) : cb(null, address, 4);
+    }) as any);
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -98,20 +103,29 @@ describe('/test-router address restriction', () => {
     ['an https IP literal', () => `https://0.0.0.0:${port}/internal`],
     ['a name that resolves to a private address', () => `http://private.test:${port}/internal`],
   ])('refuses %s', async (_name, endpoint) => {
-    expect(await send(endpoint())).toMatchObject({
-      destination_response: ['[EACCES] :: Permission denied'],
-      destination_response_status: [400],
-    });
+    expect(await send(endpoint())).toEqual(refused(endpoint()));
+    expect(hits).toEqual([]);
+  });
+
+  it('refuses a private name when the lookup returns a single address', async () => {
+    // Without family auto-selection, net.connect asks for one address instead of a list.
+    const agent = publicOnlyAgents.httpAgent as any;
+    jest.replaceProperty(agent, 'options', { ...agent.options, autoSelectFamily: false });
+    const endpoint = `http://private.test:${port}/internal`;
+    expect(await send(endpoint)).toEqual(refused(endpoint));
+    expect(dns.lookup).toHaveBeenCalledWith(
+      'private.test',
+      expect.not.objectContaining({ all: true }),
+      expect.any(Function),
+    );
     expect(hits).toEqual([]);
   });
 
   it.each(['/redirect-literal', '/redirect-name'])(
     'refuses a redirect to a private address (%s)',
     async (path) => {
-      expect(await send(`http://public.test:${port}${path}`)).toMatchObject({
-        destination_response: ['[EACCES] :: Permission denied'],
-        destination_response_status: [400],
-      });
+      const endpoint = `http://public.test:${port}${path}`;
+      expect(await send(endpoint)).toEqual(refused(endpoint));
       expect(hits).toEqual([path]);
     },
   );
@@ -121,15 +135,15 @@ describe('/test-router address restriction', () => {
       ...process.env,
       [`${scheme}_proxy`]: `http://127.0.0.1:${port}`,
     });
-    expect(await send(`${scheme}://0.0.0.0:${port}/internal`)).toMatchObject({
-      destination_response: ['[EACCES] :: Permission denied'],
-      destination_response_status: [400],
-    });
+    const endpoint = `${scheme}://0.0.0.0:${port}/internal`;
+    expect(await send(endpoint)).toEqual(refused(endpoint));
     expect(hits).toEqual([]);
   });
 
   it('delivers to a public address', async () => {
-    expect(await send(`http://public.test:${port}/ok`)).toMatchObject({
+    const endpoint = `http://public.test:${port}/ok`;
+    expect(await send(endpoint)).toEqual({
+      dest_transformed_payload: [payload(endpoint)],
       destination_response: ['internal body'],
       destination_response_status: [200],
     });

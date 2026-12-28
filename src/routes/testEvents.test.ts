@@ -6,13 +6,13 @@ import bodyParser from 'koa-bodyparser';
 import request from 'supertest';
 import { httpGET, httpPOST, proxyRequest } from '../adapters/network';
 import { EventTesterService } from '../services/eventTest/eventTester';
-import { publicOnlyAgents } from '../util/utils';
 import testEventRoutes from './testEvents';
 
 // 127.0.0.1 is allowed here and stands in for a public host; 0.0.0.0 stays blocked but reaches the same server.
-// utils reads the variable at load, so it is set just before that.
+// utils reads these variables at load, so they are set just before that.
 jest.mock('../util/utils', () => {
   process.env.ALLOW_IP_RANGES = '127.0.0.1/32';
+  process.env.BLOCK_HOST_NAMES = 'denied.test';
   return jest.requireActual('../util/utils');
 });
 
@@ -21,11 +21,10 @@ const eventTester = EventTesterService as unknown as {
   runDestTransform: () => Promise<{ payload: unknown }[]>;
 };
 
-type LookupCallback = (
-  err: Error | null,
-  address: string | dns.LookupAddress[],
-  family?: number,
-) => void;
+// Narrowed to the overload utils calls, because spyOn cannot pick one.
+const resolver = dns.promises.Resolver.prototype as unknown as {
+  resolve4: (host: string) => Promise<dns.RecordWithTtl[]>;
+};
 
 describe('/test-router address restriction', () => {
   let target: http.Server;
@@ -74,6 +73,8 @@ describe('/test-router address restriction', () => {
         res.writeHead(307, { Location: `http://0.0.0.0:${port}/internal` });
       } else if (req.url === '/redirect-name') {
         res.writeHead(307, { Location: `http://private.test:${port}/internal` });
+      } else if (req.url === '/redirect-denied') {
+        res.writeHead(307, { Location: `http://denied.test:${port}/internal` });
       }
       res.end('internal body');
     });
@@ -90,15 +91,13 @@ describe('/test-router address restriction', () => {
 
   beforeEach(() => {
     hits.length = 0;
-    // public.test resolves to the allowed address, private.test to a blocked one
-    jest.spyOn(dns, 'lookup').mockImplementation(((
-      host: string,
-      options: dns.LookupOptions,
-      cb: LookupCallback,
-    ) => {
-      const address = host === 'public.test' ? '127.0.0.1' : '0.0.0.0';
-      return options.all ? cb(null, [{ address, family: 4 }]) : cb(null, address, 4);
-    }) as typeof dns.lookup);
+    // private.test resolves to a blocked address, unknown.test does not resolve, other names are allowed
+    jest.spyOn(resolver, 'resolve4').mockImplementation(async (host) => {
+      if (host === 'unknown.test') {
+        throw Object.assign(new Error('queryA ENOTFOUND'), { code: 'ENOTFOUND' });
+      }
+      return [{ address: host === 'private.test' ? '0.0.0.0' : '127.0.0.1', ttl: 60 }];
+    });
   });
 
   afterEach(() => jest.restoreAllMocks());
@@ -115,27 +114,15 @@ describe('/test-router address restriction', () => {
     ['an IPv6 literal', () => `http://[::1]:${port}/internal`],
     ['an https IP literal', () => `https://0.0.0.0:${port}/internal`],
     ['a name that resolves to a private address', () => `http://private.test:${port}/internal`],
+    ['a name that does not resolve', () => `http://unknown.test:${port}/internal`],
+    ['a name in BLOCK_HOST_NAMES', () => `http://denied.test:${port}/internal`],
   ])('refuses %s', async (_name, endpoint) => {
     expect(await send(endpoint())).toEqual(refused(endpoint()));
     expect(hits).toEqual([]);
   });
 
-  it('refuses a private name when the lookup returns a single address', async () => {
-    // Without family auto-selection, net.connect asks for one address instead of a list.
-    const agent = publicOnlyAgents.httpAgent as http.Agent & { options: http.AgentOptions };
-    jest.replaceProperty(agent, 'options', { ...agent.options, autoSelectFamily: false });
-    const endpoint = `http://private.test:${port}/internal`;
-    expect(await send(endpoint)).toEqual(refused(endpoint));
-    expect(dns.lookup).toHaveBeenCalledWith(
-      'private.test',
-      expect.not.objectContaining({ all: true }),
-      expect.any(Function),
-    );
-    expect(hits).toEqual([]);
-  });
-
-  it.each(['/redirect-literal', '/redirect-name'])(
-    'refuses a redirect to a private address (%s)',
+  it.each(['/redirect-literal', '/redirect-name', '/redirect-denied'])(
+    'refuses a redirect to a blocked host (%s)',
     async (path) => {
       const endpoint = `http://public.test:${port}${path}`;
       expect(await send(endpoint)).toEqual(refused(endpoint));

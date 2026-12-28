@@ -5,8 +5,8 @@ import { DestinationValidationMiddleware } from '../middlewares/destinationValid
 
 const router = new Router({ prefix: '/test-router' });
 
-// The caller picks the destination host and reads the response, so only public hosts are reachable.
-// ALLOW_IP_RANGES exempts a range, but for fetch() in user transformations as well.
+// The caller picks the destination host and reads the response, so requests get the same checks as
+// fetch() in user transformations, including ALLOW_IP_RANGES, BLOCK_IP_RANGES and BLOCK_HOST_NAMES.
 router.use((_ctx, next) => withPublicAddressesOnly(next));
 
 router.post('/custom_audience/parse-template', EventTestController.parseCustomAudienceTemplate);

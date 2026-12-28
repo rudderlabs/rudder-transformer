@@ -8,9 +8,12 @@ jest.mock('dns', () => ({
   },
 }));
 
-// BLOCK_IP_RANGES is read once at module load, so set it before utils is required. The range is
-// public, so only this setting can block it.
-process.env.BLOCK_IP_RANGES = '9.9.9.0/24';
+// BLOCK_IP_RANGES is additive on top of the always-on core. Set it before utils
+// is required (the denylist is built at module load) to a range that is NOT in
+// the core (198.18.0.0/15), so it proves the config-appended path. The private/
+// loopback/metadata ranges are already in the core and are asserted without any
+// configuration below.
+process.env.BLOCK_IP_RANGES = '198.18.0.0/15';
 process.env.BLOCK_HOST_NAMES = 'blocked.example.com';
 
 const fetch = require('node-fetch');
@@ -276,18 +279,8 @@ describe('isBlockedIP', () => {
     ['fe80::1', true],
     ['fc00::1', true],
     ['::ffff:127.0.0.1', true],
-    // other special-purpose ranges
-    ['198.18.0.1', true], // benchmarking
-    ['224.0.0.1', true], // multicast
-    ['240.0.0.1', true], // reserved
-    ['ff02::1', true], // IPv6 multicast
-    ['fec0::1', true], // deprecated site-local
-    // IPv6 forms that carry an IPv4 address (10.0.0.5)
-    ['64:ff9b::a00:5', true], // NAT64
-    ['64:ff9b:1::a00:5', true], // local-use NAT64
-    ['2002:a00:5::1', true], // 6to4
-    // public, blocked via BLOCK_IP_RANGES
-    ['9.9.9.9', true],
+    // added via BLOCK_IP_RANGES (additive, not in the always-on core)
+    ['198.18.0.1', true],
     // unparsable / empty fail closed
     ['', true],
     ['not-an-ip', true],

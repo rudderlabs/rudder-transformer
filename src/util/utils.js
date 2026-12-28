@@ -17,28 +17,6 @@ const dnsCallbackStorage = new AsyncLocalStorage();
 const BLOCK_HOST_NAMES = process.env.BLOCK_HOST_NAMES || '';
 const BLOCK_HOST_NAMES_LIST = BLOCK_HOST_NAMES.split(',');
 
-// Always-on SSRF denylist: loopback, private, and other non-public ranges a
-// sandboxed transformation must not reach. Secure-by-default — self-hosted
-// installs without a network-layer egress policy rely solely on this list.
-// Legitimate internal fetches must be allow-listed via ALLOW_IP_RANGES;
-// BLOCK_IP_RANGES appends further ranges.
-const BLOCKED_CIDRS = [
-  // IPv4
-  '0.0.0.0/8', // unspecified / this-host
-  '10.0.0.0/8', // RFC1918 private
-  '100.64.0.0/10', // RFC6598 carrier-grade NAT (e.g. EKS VPC-CNI pod CIDRs)
-  '127.0.0.0/8', // loopback
-  '169.254.0.0/16', // link-local (incl. 169.254.169.254 cloud metadata)
-  '172.16.0.0/12', // RFC1918 private
-  '192.168.0.0/16', // RFC1918 private
-  '255.255.255.255/32', // broadcast
-  // IPv6
-  '::1/128', // loopback
-  '::/128', // unspecified
-  'fc00::/7', // unique-local (incl. AWS IPv6 IMDS fd00:ec2::254)
-  'fe80::/10', // link-local
-];
-
 // Parse a comma-separated env var of CIDRs into ipaddr [addr, prefix] pairs.
 // Invalid entries are logged and skipped rather than crashing startup.
 const parseCidrConfig = (raw) =>
@@ -55,22 +33,27 @@ const parseCidrConfig = (raw) =>
       return acc;
     }, []);
 
-// Always-on core plus any operator-configured ranges; BLOCK_IP_RANGES is additive.
-const BLOCKED_IP_RANGES = [
-  ...parseCidrConfig(BLOCKED_CIDRS.join(',')),
-  ...parseCidrConfig(process.env.BLOCK_IP_RANGES),
-];
-// Exceptions: addresses here are allowed even if they match a blocked range
+// Public ranges to block as well; non-public addresses are always blocked (see isPublicIP).
+const BLOCKED_IP_RANGES = parseCidrConfig(process.env.BLOCK_IP_RANGES);
+// Exceptions: addresses here are allowed even if they are non-public or in a blocked range
 // (e.g. ALLOW_IP_RANGES=127.0.0.0/8 to permit loopback in a trusted deployment).
 const ALLOWED_IP_RANGES = parseCidrConfig(process.env.ALLOW_IP_RANGES);
 
 const matchesAnyCidr = (addr, cidrs) =>
   cidrs.some((cidr) => addr.kind() === cidr[0].kind() && addr.match(cidr));
 
-// SSRF guard. Blocks any address matching the (configured or default) denylist,
-// unless it is explicitly permitted via ALLOWED_IP_RANGES. IPv4-mapped IPv6 is
-// unwrapped first (so ::ffff:127.0.0.1 is treated as 127.0.0.1) and input that
-// cannot be parsed fails closed.
+// The only IPv6 space IANA has assigned for global unicast. ipaddr.js reports every range it does
+// not know as 'unicast', including local-use NAT64 (64:ff9b:1::/48) and site-local (fec0::/10).
+const GLOBAL_UNICAST_IPV6 = ipaddr.parseCIDR('2000::/3');
+
+const isPublicIP = (addr) =>
+  addr.range() === 'unicast' && (addr.kind() === 'ipv4' || addr.match(GLOBAL_UNICAST_IPV6));
+
+// SSRF guard. Allows only public addresses, so special-purpose ranges are refused without being
+// listed here; self-hosted installs without a network-layer egress policy rely solely on it.
+// ALLOW_IP_RANGES exempts a range and BLOCK_IP_RANGES blocks further ones. IPv4-mapped IPv6 is
+// unwrapped first (so ::ffff:127.0.0.1 is treated as 127.0.0.1) and input that cannot be parsed
+// fails closed.
 const isBlockedIP = (address) => {
   if (!address) {
     return true;
@@ -87,7 +70,7 @@ const isBlockedIP = (address) => {
   if (matchesAnyCidr(addr, ALLOWED_IP_RANGES)) {
     return false;
   }
-  return matchesAnyCidr(addr, BLOCKED_IP_RANGES);
+  return !isPublicIP(addr) || matchesAnyCidr(addr, BLOCKED_IP_RANGES);
 };
 const RECORD_TYPE_A = 4; // ipv4
 const DNS_CACHE_ENABLED = process.env.DNS_CACHE_ENABLED === 'true';
@@ -254,8 +237,8 @@ const publicOnlyAgents = {
 };
 
 // Blocks operator-denylisted hostnames (BLOCK_HOST_NAMES). Localhost and other
-// internal addresses are handled by isBlockedIP (the BLOCKED_CIDRS core) at the
-// agent/lookup layer, so they are not special-cased here.
+// internal addresses are handled by isBlockedIP at the agent/lookup layer, so
+// they are not special-cased here.
 const blockLocalhostRequests = (url) => {
   try {
     const { hostname } = new URL(url);

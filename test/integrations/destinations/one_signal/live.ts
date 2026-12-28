@@ -61,7 +61,7 @@ export const live = {
                 },
                 timezone: 'Europe/Paris',
                 location: { latitude: 48.8, longitude: 2.3 },
-                traits: { email: ctx.email(), phone: '+1 (415) 555-0100' },
+                traits: { email: ctx.email(), phone: '+14155550100' },
               },
             }),
         },

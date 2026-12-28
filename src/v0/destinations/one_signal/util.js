@@ -7,7 +7,6 @@ const {
   getBrowserInfo,
   constructPayload,
   removeUndefinedAndNullValues,
-  getValidE164PhoneNumber,
 } = require('../../util');
 const {
   ConfigCategory,
@@ -97,16 +96,12 @@ const populateDeviceType = (message, payload) => {
 const getDeviceDetails = (message) => {
   const integrationsObj = getIntegrationsObj(message, 'one_signal');
   const devicePayload = {};
-  // 0 is iOS
-  if (
-    (integrationsObj?.deviceType || integrationsObj?.deviceType === 0) &&
-    integrationsObj?.identifier
-  ) {
+  if (integrationsObj?.deviceType && integrationsObj?.identifier) {
     devicePayload.type = integrationsObj.deviceType;
     devicePayload.token = integrationsObj.token || integrationsObj.identifier;
   }
   // Mapping device type when it is not present in the integrationsObject
-  if (!isDefinedAndNotNull(devicePayload.type)) {
+  if (!devicePayload.type) {
     // if channel is mobile, checking for type from `context.device.type`
     if (message.channel === 'mobile') {
       devicePayload.type = message.context?.device?.type;
@@ -128,20 +123,15 @@ const getDeviceDetails = (message) => {
 };
 // OneSignal rejects the whole request when these fields have the wrong type
 const toStringIfDefined = (value) => (isDefinedAndNotNull(value) ? String(value) : undefined);
-// Number() turns null, '' and booleans into 0 or 1
-const toNumber = (value) =>
-  typeof value === 'number' || (typeof value === 'string' && value.trim()) ? Number(value) : NaN;
-const toCount = (quantity) => {
-  const count = toNumber(quantity);
-  return Number.isInteger(count) ? count : undefined;
-};
-const buildPurchase = (product) =>
-  removeUndefinedAndNullValues({
+const buildPurchase = (product) => {
+  const count = Number(product?.quantity || NaN);
+  return removeUndefinedAndNullValues({
     sku: toStringIfDefined(product?.sku),
     iso: toStringIfDefined(product?.iso),
-    count: toCount(product?.quantity),
+    count: Number.isInteger(count) ? count : undefined,
     amount: toStringIfDefined(product?.amount),
   });
+};
 
 /**
  * This function maps and returns the product purchases details built from input message.properties.products
@@ -152,7 +142,7 @@ const getProductPurchasesDetails = (message) => {
   const { properties } = message;
   const purchases = properties?.products;
   if (purchases && Array.isArray(purchases)) {
-    return purchases.filter(isDefinedAndNotNull).map(buildPurchase);
+    return purchases.map(buildPurchase);
   }
   const purchaseObject = buildPurchase(properties);
   return Object.keys(purchaseObject).length > 0 ? [purchaseObject] : [];
@@ -189,40 +179,29 @@ const constructSubscription = (message, subscriptionType, token, subscriptionFie
   return deviceSubscriptionPayload;
 };
 
-// OneSignal rejects the whole user when any one subscription token is invalid.
-// Each returns the token to send, or null when it is not valid.
-const tokenCleaners = {
-  iOSPush: (token) => (/^[\da-f]+$/i.test(token) ? token : null),
-  Email: (token) => {
-    const email = String(token).trim();
-    return validator.isEmail(email) ? email : null;
-  },
-  SMS: getValidE164PhoneNumber,
+// OneSignal rejects the whole user when any one subscription token is invalid
+const tokenValidators = {
+  iOSPush: (token) => /^[\da-f]+$/i.test(token),
+  Email: (token) => validator.isEmail(token),
+  SMS: (token) => /^\+[1-9]\d{1,14}$/.test(token),
 };
-const cleanSubscription = (subscription) => {
-  const clean = tokenCleaners[subscription.type];
-  return clean ? { ...subscription, token: clean(subscription.token) } : subscription;
-};
+const hasValidToken = ({ type, token }) => tokenValidators[type]?.(String(token)) ?? true;
+
+const toCoordinate = (value, limit) => (Math.abs(value) <= limit ? Number(value) : undefined);
 
 /**
  * Removes the properties for which OneSignal would reject the whole user
  * @param {*} properties
  * @returns
  */
-const removeInvalidProperties = (properties) => {
-  const { timezone_id: timezone, lat, long, ...rest } = properties;
-  const latitude = toNumber(lat);
-  const longitude = toNumber(long);
-  // Half a location would be combined with the other half already stored
-  const isValidLocation = Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180;
-  return removeUndefinedAndNullValues({
+const removeInvalidProperties = ({ timezone_id: timezone, lat, long, ...rest }) =>
+  removeUndefinedAndNullValues({
     ...rest,
     // zone() ignores case but OneSignal does not
     timezone_id: moment.tz.zone(String(timezone))?.name === timezone ? timezone : undefined,
-    lat: isValidLocation ? latitude : undefined,
-    long: isValidLocation ? longitude : undefined,
+    lat: toCoordinate(lat, 90),
+    long: toCoordinate(long, 180),
   });
-};
 
 /**
  * This function constructs subscriptions list from message and returns subscriptions list
@@ -255,7 +234,7 @@ const getSubscriptions = (message, Config) => {
       subscriptions.push(constructSubscription(message, 'SMS', token, 'phone'));
     }
   }
-  const validSubscriptions = subscriptions.map(cleanSubscription).filter(({ token }) => token);
+  const validSubscriptions = subscriptions.filter(hasValidToken);
   return validSubscriptions.length > 0 ? validSubscriptions : undefined;
 };
 

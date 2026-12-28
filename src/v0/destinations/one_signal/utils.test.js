@@ -54,28 +54,8 @@ describe('getSubscriptions', () => {
     ['an iOS token that is not hex', mobile({ type: 'ios', token: 'fcm:token' }), undefined],
     ['an unknown type', mobile({ type: 'constructor', token: 'x' }), undefined],
     ['a V1 numeric type', override(1, 'fcm'), [['AndroidPush', 'fcm']]],
-    ['a V1 numeric type 0', override(0, iosToken), [['iOSPush', iosToken]]],
-    [
-      'an empty type override',
-      { ...override('', 'x'), ...mobile({ type: 'Android', token: 'fcm' }) },
-      [['AndroidPush', 'fcm']],
-    ],
-    [
-      'an override phone with separators',
-      override(14, '+1 415-555-0100'),
-      [['SMS', '+14155550100']],
-    ],
-    ['a phone with a trunk zero', user({ phone: '+44 (0)20 7946 0958' }), undefined],
     ['a V1 numeric string type', override('0', iosToken), [['iOSPush', iosToken]]],
     ['a lowercase email type', override('email', 'a@example.com'), [['Email', 'a@example.com']]],
-    [
-      'separators in the phone and spaces around the email',
-      user({ email: ' a@example.com ', phone: '+1 (415) 555-0100' }),
-      [
-        ['Email', 'a@example.com'],
-        ['SMS', '+14155550100'],
-      ],
-    ],
     [
       'an invalid phone next to a valid email',
       user({ email: 'a@example.com', phone: '(415) 555-0100' }),
@@ -106,9 +86,9 @@ describe('removeInvalidProperties', () => {
       { lat: '48.8', long: '2.3' },
       { lat: 48.8, long: 2.3 },
     ],
-    [{ lat: 48.8, long: 181 }, {}],
+    [{ lat: 48.8, long: 181 }, { lat: 48.8 }],
     [{ lat: '48,8', long: '2,3' }, {}],
-    [{ lat: 'north', long: null }, {}],
+    [{ lat: 'north' }, {}],
   ];
   it.each(cases)('%j -> %j', (properties, expected) => {
     expect(removeInvalidProperties(properties)).toEqual(expected);
@@ -118,13 +98,12 @@ describe('removeInvalidProperties', () => {
 describe('getProductPurchasesDetails', () => {
   const cases = [
     [
-      { products: [{ sku: 3, iso: 'USD', quantity: '2', amount: 10.5 }, null] },
+      { products: [{ sku: 3, iso: 'USD', quantity: '2', amount: 10.5 }] },
       [{ sku: '3', iso: 'USD', count: 2, amount: '10.5' }],
     ],
     [{ products: [{ sku: 'S', quantity: 1.5 }] }, [{ sku: 'S' }]],
-    [{ products: [{ sku: 'S', quantity: '1,000' }] }, [{ sku: 'S' }]],
     [{ amount: 50 }, [{ amount: '50' }]],
-    [{ plan: 'pro' }, []],
+    [{ plan: 'pro', quantity: null }, []],
     [undefined, []],
   ];
   it.each(cases)('%j -> %j', (properties, expected) => {

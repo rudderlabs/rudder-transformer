@@ -652,6 +652,10 @@ const mapperRowSharingEmail = (externalId: string, jobId: number) => {
     ...row,
     message: {
       ...row.message,
+      context: {
+        externalId: [{ id: externalId, type: 'INTERCOM-contact', identifierType: 'external_id' }],
+        mappedToDestination: 'true',
+      },
       integrations: { All: true },
       traits: { email: 'email-only@rudderlabs.com' },
     },

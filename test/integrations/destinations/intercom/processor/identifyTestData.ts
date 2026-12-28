@@ -1712,8 +1712,55 @@ export const identifyTestData = [
   {
     id: 'intercom-identify-test-26',
     name: 'intercom',
+    description: 'V2 version : external_id in rETL traits with email but no lookup override',
+    scenario: 'Business',
+    successCriteria:
+      'Without the lookup override, behaviour is unchanged: match by email and drop external_id',
+    feature: 'processor',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: [
+          {
+            destination: v2Destination,
+            message: {
+              ...rETLExternalIdMessage('user@2', 'test+2@rudderlabs.com'),
+              integrations: { All: true },
+            },
+            metadata: generateMetadata(1),
+          },
+        ],
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: [
+          {
+            output: transformResultBuilder({
+              userId: '',
+              endpoint: `${v2Endpoint}/7070129940741e45d040`,
+              headers: v2Headers,
+              method: 'PUT',
+              JSON: {
+                custom_attributes: { key1: 'value1', key2: 'value2' },
+                email: 'test+2@rudderlabs.com',
+                phone: '+91 9999999999',
+              },
+            }),
+            statusCode: 200,
+            metadata: generateMetadata(1),
+          },
+        ],
+      },
+    },
+  },
+  {
+    id: 'intercom-identify-test-28',
+    name: 'intercom',
     description:
-      'V2 version : external_id selected in the mapper along with email, without a lookup override',
+      'V2 version : external_id selected on the Contact object along with email, without a lookup override',
     scenario: 'Business',
     successCriteria:
       'Contact found by external_id: response should update it with both email and external_id',
@@ -1729,7 +1776,7 @@ export const identifyTestData = [
               ...rETLExternalIdMessage('user@2', 'test+2@rudderlabs.com'),
               context: {
                 externalId: [
-                  { id: 'user@2', type: 'INTERCOM-customer', identifierType: 'external_id' },
+                  { id: 'user@2', type: 'INTERCOM-contact', identifierType: 'external_id' },
                 ],
                 mappedToDestination: 'true',
               },

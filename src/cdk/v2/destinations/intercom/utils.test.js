@@ -1335,9 +1335,9 @@ describe('addOrUpdateTagsToCompany utility test', () => {
 });
 
 describe('isRetlIdentifyWithMappedExternalId utility test', () => {
-  const mapperContext = (identifierType) => ({
+  const mapperContext = (identifierType, type = 'INTERCOM-contact') => ({
     mappedToDestination: 'true',
-    externalId: [{ id: 'user-1', type: 'INTERCOM-customer', identifierType }],
+    externalId: [{ id: 'user-1', type, identifierType }],
   });
   const baseMessage = {
     type: 'identify',
@@ -1354,17 +1354,25 @@ describe('isRetlIdentifyWithMappedExternalId utility test', () => {
     ['no rETL mapping', { context: {} }, false],
     ['no lookup override', { integrations: { All: true } }, false],
     [
-      'external_id selected in the mapper',
+      'external_id selected on the Contact object',
       { integrations: { All: true }, context: mapperContext('external_id') },
       true,
     ],
     [
-      'user_id selected in the mapper',
-      { integrations: { All: true }, context: mapperContext('user_id') },
+      'external_id on the older User object',
+      {
+        integrations: { All: true },
+        context: mapperContext('external_id', 'INTERCOM-customer'),
+      },
       false,
     ],
     [
-      'the email lookup over external_id selected in the mapper',
+      'email selected on the Contact object',
+      { integrations: { All: true }, context: mapperContext('email') },
+      false,
+    ],
+    [
+      'the email lookup over external_id selected on the Contact object',
       { integrations: { INTERCOM: { lookup: 'email' } }, context: mapperContext('external_id') },
       false,
     ],

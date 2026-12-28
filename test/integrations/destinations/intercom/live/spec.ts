@@ -130,9 +130,15 @@ const retlIdentifyWithEmail = (ctx: RunContext, suffix: string) => ({
   traits: { ...retlProfileWithEmail(ctx), external_id: ctx.identity('user') },
 });
 
-// The same row as the mapper sends it when external_id is selected as the identifier.
+// The same row as the mapper sends it when external_id is selected on the Contact object.
 const mapperIdentifyWithEmail = (ctx: RunContext, suffix: string) => ({
   ...retlIdentify(ctx, 'external_id', suffix),
+  context: {
+    mappedToDestination: 'true',
+    externalId: [
+      { id: ctx.identity('user'), type: 'INTERCOM-contact', identifierType: 'external_id' },
+    ],
+  },
   traits: retlProfileWithEmail(ctx),
 });
 

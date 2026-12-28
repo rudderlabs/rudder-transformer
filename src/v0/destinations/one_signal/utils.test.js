@@ -56,6 +56,7 @@ describe('getSubscriptions', () => {
       [['AndroidPush', 'id']],
     ],
     ['an iOS device id that is not a token', mobile({ type: 'iOS', id: '6D92-A1' }), undefined],
+    ['an iOS token that is not hex', mobile({ type: 'iOS', token: 'xyz9' }), [['iOSPush', 'xyz9']]],
     ['an iOS token with a symbol', mobile({ type: 'ios', token: 'fcm:token' }), undefined],
     ['an unknown type', mobile({ type: 'constructor', token: 'x' }), undefined],
     ['a V1 numeric type', override(1, 'fcm'), [['AndroidPush', 'fcm']]],
@@ -92,7 +93,8 @@ describe('removeInvalidProperties', () => {
       { lat: '48.8', long: '2.3' },
       { lat: 48.8, long: 2.3 },
     ],
-    [{ lat: 48.8, long: 181 }, { lat: 48.8 }],
+    [{ lat: 48.8, long: 181 }, {}],
+    [{ lat: 'north', long: 2.3 }, {}],
     [{ lat: '48,8', long: '2,3' }, {}],
     [{ lat: 'north' }, {}],
   ];

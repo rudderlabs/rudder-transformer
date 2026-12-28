@@ -189,24 +189,26 @@ const tokenValidators = {
 };
 const hasValidToken = ({ type, token }) => tokenValidators[type]?.(String(token)) ?? true;
 
+const intlTimezones = new Set(Intl.supportedValuesOf('timeZone'));
 // moment ignores case but OneSignal does not; Intl adds zones newer than moment's data
 const isValidTimezone = (timezone) =>
-  moment.tz.zone(String(timezone))?.name === timezone ||
-  Intl.supportedValuesOf('timeZone').includes(timezone);
-const toCoordinate = (value, limit) => (Math.abs(value) <= limit ? Number(value) : undefined);
+  moment.tz.zone(String(timezone))?.name === timezone || intlTimezones.has(timezone);
 
 /**
  * Removes the properties for which OneSignal would reject the whole user
  * @param {*} properties
  * @returns
  */
-const removeInvalidProperties = ({ timezone_id: timezone, lat, long, ...rest }) =>
-  removeUndefinedAndNullValues({
+const removeInvalidProperties = ({ timezone_id: timezone, lat, long, ...rest }) => {
+  // OneSignal would combine a single coordinate with the other one already stored
+  const hasValidLocation = Math.abs(lat) <= 90 && Math.abs(long) <= 180;
+  return removeUndefinedAndNullValues({
     ...rest,
     timezone_id: isValidTimezone(timezone) ? timezone : undefined,
-    lat: toCoordinate(lat, 90),
-    long: toCoordinate(long, 180),
+    lat: hasValidLocation ? Number(lat) : undefined,
+    long: hasValidLocation ? Number(long) : undefined,
   });
+};
 
 /**
  * This function constructs subscriptions list from message and returns subscriptions list

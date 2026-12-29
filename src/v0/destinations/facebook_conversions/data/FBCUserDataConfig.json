@@ -58,7 +58,7 @@
     ],
     "required": false,
     "metadata": {
-      "type": ["trim", "toLower", "hashToSha256"]
+      "type": ["trim", "toLower", "hashToSha256Utf8"]
     }
   },
   {
@@ -73,7 +73,7 @@
     ],
     "required": false,
     "metadata": {
-      "type": ["trim", "toLower", "hashToSha256"]
+      "type": ["trim", "toLower", "hashToSha256Utf8"]
     }
   },
   {

@@ -826,6 +826,13 @@ function formatValues(formattedVal, formattingType, typeFormat, integrationsObj)
           ? String(formattedVal)
           : hashToSha256(String(formattedVal));
     },
+    // Use UTF-8 for Meta names while preserving legacy identifier and cache hashes.
+    hashToSha256Utf8: () => {
+      curFormattedVal =
+        integrationsObj && integrationsObj.hashed
+          ? String(formattedVal)
+          : crypto.createHash('sha256').update(String(formattedVal), 'utf8').digest('hex');
+    },
     getFbGenderVal: () => {
       curFormattedVal = getFbGenderVal(formattedVal);
     },

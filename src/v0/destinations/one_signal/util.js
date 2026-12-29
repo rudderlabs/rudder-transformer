@@ -96,12 +96,13 @@ const populateDeviceType = (message, payload) => {
 const getDeviceDetails = (message) => {
   const integrationsObj = getIntegrationsObj(message, 'one_signal');
   const devicePayload = {};
-  if (integrationsObj?.deviceType && integrationsObj?.identifier) {
-    devicePayload.type = integrationsObj.deviceType;
+  const deviceType = integrationsObj?.deviceType;
+  // 0 is the V1 device type for iOS
+  if ((deviceType || deviceType === 0) && integrationsObj.identifier) {
+    devicePayload.type = deviceType;
     devicePayload.token = integrationsObj.token || integrationsObj.identifier;
-  }
-  // Mapping device type when it is not present in the integrationsObject
-  if (!devicePayload.type) {
+  } else {
+    // Mapping device type when it is not present in the integrationsObject
     // if channel is mobile, checking for type from `context.device.type`
     if (message.channel === 'mobile') {
       devicePayload.type = message.context?.device?.type;

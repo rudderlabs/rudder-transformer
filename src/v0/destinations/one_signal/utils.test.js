@@ -60,6 +60,12 @@ describe('getSubscriptions', () => {
     ['an iOS token with a symbol', mobile({ type: 'ios', token: 'fcm:token' }), undefined],
     ['an unknown type', mobile({ type: 'constructor', token: 'x' }), undefined],
     ['a V1 numeric type', override(1, 'fcm'), [['AndroidPush', 'fcm']]],
+    ['the V1 numeric type 0', override(0, iosToken), [['iOSPush', iosToken]]],
+    [
+      'the V1 numeric type 0 ahead of the device context',
+      { ...mobile({ type: 'Android', token: 'fcm' }), ...override(0, iosToken) },
+      [['iOSPush', iosToken]],
+    ],
     ['a V1 numeric string type', override('0', iosToken), [['iOSPush', iosToken]]],
     ['a lowercase email type', override('email', 'a@example.com'), [['Email', 'a@example.com']]],
     [

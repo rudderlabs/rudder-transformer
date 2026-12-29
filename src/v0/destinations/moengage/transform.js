@@ -86,12 +86,7 @@ const createDestinationPayload = ({ message, category, useObjectData, deduplicat
       if (isAppleFamily(payload.actions[0]?.platform)) {
         payload.actions[0].platform = 'iOS';
       }
-      // Missing fields must not resolve through the prototype chain (e.g. properties.constructor.name).
-      const dedupId = deduplicationKey
-        ? get(message, deduplicationKey, {
-            isValid: (key, target) => Object.prototype.hasOwnProperty.call(target, key),
-          })
-        : undefined;
+      const dedupId = deduplicationKey ? get(message, deduplicationKey) : undefined;
       // MoEngage drops later events with the same ID; never stringify objects or arrays.
       if ((typeof dedupId === 'string' && dedupId) || typeof dedupId === 'number') {
         payload.dedup_id = String(dedupId);

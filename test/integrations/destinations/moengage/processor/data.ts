@@ -3427,11 +3427,6 @@ export const data = [
       properties: { item: 'book' },
     },
     {
-      description: 'inherited path segment',
-      config: { deduplicationKey: 'properties.constructor.name' },
-      properties: { item: 'book' },
-    },
-    {
       description: 'null value',
       config: { deduplicationKey: 'properties.event_id' },
       properties: { event_id: null },

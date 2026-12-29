@@ -15,7 +15,7 @@ Precedence:
 5. Nothing found and `createIfNotExist` on: `POST /rest/v1/leads.json` with `{ action: "createOrUpdate", input: [{ userId }|{ anonymousId }], lookupField: "userId"|"anonymousId" }`.
 6. Nothing found and `createIfNotExist` off: `ConfigurationError("Lead creation is turned off on the dashboard")`.
 
-Steps 3 to 5 use the first `result[].id`. Results are cached for 1 day (email cache and userId/anonymousId cache).
+Steps 3 to 5 use the first `result[].id`. Results are cached per destination for 1 day (email cache and userId/anonymousId cache).
 
 ## Identify
 

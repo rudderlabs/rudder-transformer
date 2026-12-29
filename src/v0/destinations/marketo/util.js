@@ -1,6 +1,7 @@
 const {
   NetworkError,
   AbortedError,
+  ConfigurationError,
   ThrottledError,
   RetryableError,
   UnhandledStatusCodeError,
@@ -300,8 +301,12 @@ const getResponseHandlerData = (clientResponse, lookupMessage, formattedDestinat
 // fails the transformer if auth fails
 // ------------------------
 // Ref: https://developers.marketo.com/rest-api/authentication/#creating_an_access_token
-const getAuthToken = async (authCache, formattedDestination, metadata) =>
-  authCache.get(formattedDestination.ID, async () => {
+const getAuthToken = async (authCache, formattedDestination, metadata) => {
+  // accountId becomes the API host, so it must stay a single DNS label under mktorest.com
+  if (!/^[\w-]+$/.test(formattedDestination.accountId ?? '')) {
+    throw new ConfigurationError('Invalid Marketo Munchkin Account ID');
+  }
+  return authCache.get(formattedDestination.ID, async () => {
     const { accountId, clientId, clientSecret } = formattedDestination;
     const clientResponse = await sendGetRequest(
       `https://${accountId}.mktorest.com/identity/oauth/token`,
@@ -318,6 +323,7 @@ const getAuthToken = async (authCache, formattedDestination, metadata) =>
     stats.increment(FETCH_TOKEN_METRIC, { status: 'success' });
     return { value: data.access_token, age: data.expires_in };
   });
+};
 
 module.exports = {
   getAuthToken,

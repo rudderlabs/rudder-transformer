@@ -12,8 +12,8 @@ const MAPPING_CONFIG = getMappingConfig(CONFIG_CATEGORIES, __dirname);
 const DESTINATION = 'marketo';
 
 const formatConfig = (destination) => ({
-  ID: destination.ID,
   ...destination.Config,
+  ID: destination.ID, // cache key: must not be overridden by Config
   customActivityEventMap: destination.Config?.rudderEventsMapping
     ? getHashFromArray(destination.Config.rudderEventsMapping, 'event', 'marketoActivityId', false)
     : getHashFromArray(destination.Config.customActivityEventMap, 'from', 'to', false),

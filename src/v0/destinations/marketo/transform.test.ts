@@ -82,6 +82,14 @@ describe('marketo router transform', () => {
     expect(await leadIdFor(identify('dest-b', 'acct-b', message, { ID: 'dest-a' }))).toBe(222);
   });
 
+  it('never creates or caches a lead for an event without userId and anonymousId', async () => {
+    leadExists = false;
+    const event = identify('dest-a', 'acct-a', { traits: { email: 'd@example.com' } });
+    const [output] = await processRouterDest([event], {});
+    expect(output.error).toMatch(/key argument has to be of type/);
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
   it.each([
     'other.example/x?y=',
     'other.example#',

@@ -274,7 +274,7 @@ class MarketoAudienceIntegration extends DestinationIntegration<
     }
     this.tokenRequest ??= getAuthToken(
       authCache,
-      { ID, ...Config },
+      { ...Config, ID }, // ID is the cache key: must not be overridden by Config
       { destinationId: ID, workspaceId: WorkspaceID },
     );
     try {

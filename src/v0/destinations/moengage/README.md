@@ -27,9 +27,14 @@ Implementation in **Javascript**
 ### Optional Settings
 
 - **Use Object Data**: Enable to support object data types in user attributes
+
   - When enabled, custom attributes are merged instead of flattened
   - Supports MoEngage's object data type feature
   - Default: `false`
+
+- **Deduplication Key** (`deduplicationKey`): Optional event field path, for example `properties.event_id`. Cloud-mode Track requests (event stream and Reverse ETL) include a top-level `dedup_id` when the path resolves to a non-empty string or number (including `0`); numbers are converted to strings. The source property remains in event attributes.
+  - When the setting is empty or the path is missing, null, an empty string, a boolean, an object, or an array, the event is sent without `dedup_id`. There is no `messageId` fallback. Identify, Alias, device calls, and device-mode delivery are unchanged.
+  - Ask MoEngage to enable deduplication for your workspace before using this setting. Choose an ID unique to each event: MoEngage keeps the first event for a repeated ID and may drop subsequent events even when their timestamps or attributes have changed.
 
 ## Integration Functionalities
 
@@ -187,6 +192,7 @@ if (message?.context?.device?.type && message?.context?.device?.token) {
 
 - `action` ← `event` (required)
 - `attributes` ← `properties` (flattened or merged based on `useObjectData`)
+- Top-level `dedup_id` ← value at the configured `deduplicationKey` path (when usable)
 - `platform` ← `context.device.type`, `channel`
 - `app_version` ← `context.app.version`
 - `current_time` ← `timestamp`, `originalTimestamp`
@@ -365,7 +371,7 @@ The destination performs automatic data type conversions:
 
 #### Already Delivered Data Replay
 
-- **Not Feasible**: MoEngage treats each event as unique based on timestamp and does not provide deduplication mechanisms. Replaying already delivered data will create duplicate events and potentially corrupt user profiles.
+- **Conditional**: Cloud-mode Track events can be deduplicated when the workspace has deduplication enabled and `deduplicationKey` resolves to a stable, unique event ID. Otherwise replaying already delivered data may create duplicates. Reusing an ID for an updated event can also lose the update: MoEngage keeps the first event and drops subsequent ones with the same ID.
 
 ### Multiplexing
 

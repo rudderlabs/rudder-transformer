@@ -1,4 +1,5 @@
 import { authHeader1, secret1, secret2 } from '../maskedSecrets';
+import { routerInput, routerOutput, trackMessage } from '../common';
 const mockFns = (_) => {
   jest.spyOn(Date, 'now').mockReturnValue(new Date('2023-10-14T00:00:00.000Z').valueOf());
 };
@@ -441,4 +442,58 @@ export const data = [
     },
     mockFns,
   },
+  ...[
+    {
+      description: 'event stream',
+      sourceType: 'web',
+      useObjectData: false,
+      properties: { event_id: 'evt-123', item: 'book' },
+      dedupId: 'evt-123',
+    },
+    {
+      description: 'event stream with object data',
+      sourceType: 'web',
+      useObjectData: true,
+      properties: { event_id: 'evt-123', item: { name: 'book' } },
+      dedupId: 'evt-123',
+    },
+    {
+      description: 'warehouse with usable ID',
+      sourceType: 'warehouse',
+      useObjectData: false,
+      properties: { event_id: 'retl-123', item: 'book' },
+      dedupId: 'retl-123',
+    },
+    {
+      description: 'warehouse with missing ID',
+      sourceType: 'warehouse',
+      useObjectData: false,
+      properties: { item: 'book' },
+    },
+  ].map(({ description, sourceType, useObjectData, properties, dedupId }) => {
+    const config = { deduplicationKey: 'properties.event_id', useObjectData };
+    return {
+      name: 'moengage',
+      description: `Track deduplication: ${description}`,
+      feature: 'router',
+      module: 'destination',
+      version: 'v0',
+      input: routerInput(trackMessage(properties), config, sourceType),
+      output: routerOutput(
+        {
+          customer_id: 'user-1',
+          type: 'event',
+          ...(dedupId === undefined ? {} : { dedup_id: dedupId }),
+          actions: [
+            {
+              action: 'Order Completed',
+              attributes: properties,
+            },
+          ],
+        },
+        config,
+        sourceType,
+      ),
+    };
+  }),
 ];

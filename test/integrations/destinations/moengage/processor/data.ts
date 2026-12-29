@@ -1,4 +1,5 @@
 import { authHeader1, secret1, secret2 } from '../maskedSecrets';
+import { processorInput, processorOutput, trackMessage } from '../common';
 const mockFns = (_) => {
   jest.spyOn(Date, 'now').mockReturnValue(new Date('2023-10-14T00:00:00.000Z').valueOf());
 };
@@ -3395,4 +3396,144 @@ export const data = [
       },
     },
   },
+  ...[
+    { description: 'missing setting', config: {}, properties: { event_id: 'evt-123' } },
+    {
+      description: 'empty setting',
+      config: { deduplicationKey: '' },
+      properties: { event_id: 'evt-123' },
+    },
+    {
+      description: 'string value',
+      config: { deduplicationKey: 'properties.event_id' },
+      properties: { event_id: 'evt-123' },
+      dedupId: 'evt-123',
+    },
+    {
+      description: 'numeric value',
+      config: { deduplicationKey: 'properties.event_id' },
+      properties: { event_id: 42 },
+      dedupId: '42',
+    },
+    {
+      description: 'zero value',
+      config: { deduplicationKey: 'properties.event_id' },
+      properties: { event_id: 0 },
+      dedupId: '0',
+    },
+    {
+      description: 'missing path',
+      config: { deduplicationKey: 'properties.event_id' },
+      properties: { item: 'book' },
+    },
+    {
+      description: 'inherited path segment',
+      config: { deduplicationKey: 'properties.constructor.name' },
+      properties: { item: 'book' },
+    },
+    {
+      description: 'null value',
+      config: { deduplicationKey: 'properties.event_id' },
+      properties: { event_id: null },
+    },
+    {
+      description: 'empty string value',
+      config: { deduplicationKey: 'properties.event_id' },
+      properties: { event_id: '' },
+    },
+    {
+      description: 'boolean value',
+      config: { deduplicationKey: 'properties.event_id' },
+      properties: { event_id: false },
+    },
+    {
+      description: 'object value',
+      config: { deduplicationKey: 'properties.event_id' },
+      properties: { event_id: { id: 'evt-123' } },
+    },
+    {
+      description: 'array value',
+      config: { deduplicationKey: 'properties.event_id' },
+      properties: { event_id: ['evt-123'] },
+    },
+  ].map(({ description, config, properties, dedupId }) => ({
+    name: 'moengage',
+    description: `Track deduplication: ${description}`,
+    feature: 'processor',
+    module: 'destination',
+    version: 'v0',
+    input: processorInput(trackMessage(properties), config),
+    output: processorOutput({
+      customer_id: 'user-1',
+      type: 'event',
+      ...(dedupId === undefined ? {} : { dedup_id: dedupId }),
+      actions: [
+        {
+          action: 'Order Completed',
+          attributes:
+            description === 'object value'
+              ? { 'event_id.id': 'evt-123' }
+              : description === 'array value'
+                ? { 'event_id[0]': 'evt-123' }
+                : properties,
+        },
+      ],
+    }),
+  })),
+  ...[
+    {
+      description: 'Identify with device',
+      message: {
+        type: 'identify',
+        userId: 'user-1',
+        messageId: 'not-a-deduplication-fallback',
+        traits: { plan: 'premium' },
+        context: { device: { type: 'android', token: 'device-token' } },
+      },
+      output: [
+        processorOutput(
+          { customer_id: 'user-1', type: 'customer', attributes: { plan: 'premium' } },
+          'customer',
+        ).response.body[0],
+        processorOutput(
+          {
+            customer_id: 'user-1',
+            type: 'device',
+            attributes: { platform: 'android', push_id: 'device-token' },
+          },
+          'device',
+        ).response.body[0],
+      ],
+    },
+    {
+      description: 'Alias',
+      message: {
+        type: 'alias',
+        userId: 'user-1',
+        previousId: 'old-user',
+        messageId: 'not-a-deduplication-fallback',
+      },
+      output: [
+        {
+          output: {
+            ...processorOutput({
+              merge_data: [{ retained_user: 'user-1', merged_user: 'old-user' }],
+            }).response.body[0].output,
+            endpoint: `https://api-01.moengage.com/v1/customer/merge?app_id=${secret1}`,
+            endpointPath: 'customer/merge',
+            headers: { 'Content-Type': 'application/json', Authorization: authHeader1 },
+          },
+          statusCode: 200,
+        },
+      ],
+    },
+  ].map(({ description, message, output }) => ({
+    name: 'moengage',
+    description: `Configured deduplication does not change ${description}`,
+    feature: 'processor',
+    module: 'destination',
+    version: 'v0',
+    input: processorInput(message, { deduplicationKey: 'userId' }),
+    output: { response: { status: 200, body: output } },
+  })),
 ];

@@ -1,4 +1,5 @@
 const btoa = require('btoa');
+const get = require('get-value');
 const {
   ConfigurationError,
   TransformationError,
@@ -40,7 +41,7 @@ const getCommonDestinationEndpoint = ({ apiId, region, category }) => {
   throw new ConfigurationError('The region is not valid');
 };
 
-const createDestinationPayload = ({ message, category, useObjectData }) => {
+const createDestinationPayload = ({ message, category, useObjectData, deduplicationKey }) => {
   const payload = {};
   const setPayloadAttributes = (configCategory) => {
     payload.attributes = constructPayload(message, MAPPING_CONFIG[configCategory]);
@@ -70,7 +71,7 @@ const createDestinationPayload = ({ message, category, useObjectData }) => {
         payload.attributes.platform = 'iOS';
       }
       return payload;
-    case 'track':
+    case 'track': {
       // Create Event
       payload.type = 'event';
       payload.actions = [
@@ -85,7 +86,18 @@ const createDestinationPayload = ({ message, category, useObjectData }) => {
       if (isAppleFamily(payload.actions[0]?.platform)) {
         payload.actions[0].platform = 'iOS';
       }
+      // Missing fields must not resolve through the prototype chain (e.g. properties.constructor.name).
+      const dedupId = deduplicationKey
+        ? get(message, deduplicationKey, {
+            isValid: (key, target) => Object.prototype.hasOwnProperty.call(target, key),
+          })
+        : undefined;
+      // MoEngage drops later events with the same ID; never stringify objects or arrays.
+      if ((typeof dedupId === 'string' && dedupId) || typeof dedupId === 'number') {
+        payload.dedup_id = String(dedupId);
+      }
       return payload;
+    }
     default:
       throw new InstrumentationError(`Event type ${category.type} is not supported`);
   }
@@ -99,7 +111,7 @@ function responseBuilderSimple(message, category, destination) {
     throw new TransformationError('Base payload could not be constructed');
   }
 
-  const { apiId, region, apiKey, useObjectData } = destination.Config;
+  const { apiId, region, apiKey, useObjectData, deduplicationKey } = destination.Config;
   const response = defaultRequestConfig();
   const { endpoint, path } = getCommonDestinationEndpoint({ apiId, region, category });
   response.endpoint = endpoint;
@@ -120,7 +132,7 @@ function responseBuilderSimple(message, category, destination) {
     return response;
   }
 
-  const payload = createDestinationPayload({ message, category, useObjectData });
+  const payload = createDestinationPayload({ message, category, useObjectData, deduplicationKey });
   if (isEmptyObject(payload)) {
     throw new TransformationError('Payload could not be constructed');
   }

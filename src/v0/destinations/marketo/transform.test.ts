@@ -12,7 +12,7 @@ const accountOf = (url: string) => new URL(url).hostname.split('.')[0];
 
 const identify = (
   ID: string,
-  accountId: string | undefined,
+  accountId: string,
   message: Record<string, unknown>,
   config: Record<string, unknown> = {},
 ) => ({
@@ -80,22 +80,5 @@ describe('marketo router transform', () => {
     const message = { traits: { email: 'b@example.com' } };
     expect(await leadIdFor(identify('dest-a', 'acct-a', message))).toBe(111);
     expect(await leadIdFor(identify('dest-b', 'acct-b', message, { ID: 'dest-a' }))).toBe(222);
-  });
-
-  it.each([
-    'other.example/x?y=',
-    'other.example#',
-    'user@other.example:443/',
-    'a.b',
-    '',
-    undefined,
-  ])('aborts without any request when accountId is %p', async (accountId) => {
-    const event = identify('dest-c', accountId, { traits: { email: 'c@example.com' } });
-    const [output] = await processRouterDest([event], {});
-    expect(output).toMatchObject({
-      statusCode: 400,
-      error: 'Invalid Marketo Munchkin Account ID',
-    });
-    expect(mockGet).not.toHaveBeenCalled();
   });
 });

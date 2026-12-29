@@ -123,6 +123,27 @@ export const live = {
       ],
     },
     {
+      id: 'one-signal-identify-anonymous-web',
+      description: 'A web identify without a user ID or alias stores its browser subscription',
+      steps: [
+        {
+          stepType: 'pipeline',
+          name: 'deliver identify',
+          expectedRequests: storedSubscriptions('ChromePush'),
+          seed: (ctx) =>
+            identify(ctx, {
+              userId: undefined,
+              anonymousId: ctx.identity('anonymous-web'),
+              channel: 'web',
+              context: {
+                userAgent:
+                  'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+              },
+            }),
+        },
+      ],
+    },
+    {
       id: 'one-signal-track-purchase',
       description: 'A track with numeric purchase fields stores the event tag and the purchase',
       steps: [

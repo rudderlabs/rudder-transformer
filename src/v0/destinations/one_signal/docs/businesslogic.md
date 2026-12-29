@@ -78,7 +78,7 @@ Mapping `OneSignalIdentifyConfigV2.json`:
 - No `userId`: `identity` = `integrations.one_signal.aliases`; if empty, only the subscriptions are sent and OneSignal creates an anonymous user. This moves a subscription away from the user who already owns it. With no subscription either, error.
 - `subscriptions`: device subscription plus `Email` / `SMS` subscriptions when toggles are on. Each has `token`, `device_model`, `device_os`; extra fields (`enabled`, `notification_types`, `session_time`, `session_count`, `app_version`, `test_type`) come from `traits.subscriptions.email|phone`.
   - Device type comes from the integrations object, mobile `context.device.type`, or `<Browser>Push` for web. V1 numeric types and SDK names (`ios`, `Android`) are mapped to User Model types; unknown types are skipped.
-  - On mobile, the token is `context.device.token`, else `context.device.id`.
+  - On mobile, the token is `context.device.token`. Without it there is no device subscription, because `context.device.id` is not a push token.
 - OneSignal rejects the whole request when one field is invalid, so these are left out and the rest is sent: an email that is not valid, a phone that is not E.164, an iOS token with anything but letters and digits, a timezone that is not an IANA name, and the location unless both latitude and longitude are numbers in range.
 
 ### Track

@@ -106,9 +106,7 @@ const getDeviceDetails = (message) => {
     // if channel is mobile, checking for type from `context.device.type`
     if (message.channel === 'mobile') {
       devicePayload.type = message.context?.device?.type;
-      devicePayload.token = message.context?.device?.token
-        ? message.context.device.token
-        : message.context?.device?.id;
+      devicePayload.token = message.context?.device?.token;
     }
     // Parsing the UA to get the browser info to map the device_type
     if (message.channel === 'web' && message.context?.userAgent) {

@@ -1,5 +1,6 @@
 /* eslint-disable max-classes-per-file, @typescript-eslint/return-await */
 const http = require('http');
+const net = require('net');
 const https = require('https');
 const { Resolver } = require('dns').promises;
 const fetch = require('node-fetch');
@@ -131,10 +132,18 @@ const staticLookup =
         }
 
         // Validates the resolved IP of a hostname hop. IP-literal hosts never
-        // reach here (net.connect skips lookup for them); those are checked up
-        // front in ssrfSafeAgentFactory.
+        // reach here (net.connect skips lookup for them); those are checked in
+        // ssrfSafeAgentFactory and createPublicOnlyAgent.
         if (isBlockedIP(address)) {
-          cb(new Error(`cannot use ${address || 'empty'} as IP address for ${hostname}`), null);
+          // A name with no IPv4 address was not resolved, so it gets a cause like a DNS failure below.
+          const errorOptions = address ? undefined : { cause: new Error('no IPv4 address') };
+          cb(
+            new Error(
+              `cannot use ${address || 'empty'} as IP address for ${hostname}`,
+              errorOptions,
+            ),
+            null,
+          );
         } else if (options?.all) {
           cb(null, [{ address, family: RECORD_TYPE_A }]);
         } else {
@@ -221,9 +230,13 @@ const ssrfSafeAgentFactory = (parsedURL) => {
   return parsedURL.protocol === 'https:' ? sharedHttpsAgentWithLookup : sharedHttpAgentWithLookup;
 };
 
-// nodeSysErrorToStatus maps EACCES to "Permission denied" and ENOTFOUND to "DNS lookup failed", both aborted.
-const refusedRequestError = (message, code = 'EACCES') =>
-  Object.assign(new Error(message), { code });
+// The error can reach the caller, so the reason, which may name a resolved address, is only logged.
+const refusedRequestError = (reason) => {
+  logger.warn(`Refused outbound request: ${reason}`);
+  return Object.assign(new Error('access to private or blocked addresses is not allowed'), {
+    code: 'EBLOCKED',
+  });
+};
 
 const lookupPublicAddress = staticLookup();
 
@@ -231,18 +244,31 @@ const lookupPublicAddress = staticLookup();
 // same checks as fetch() in user transformations, at connect time so every redirect hop is covered.
 const createPublicOnlyAgent = (protocol) => {
   const agent = new protocol.Agent({
-    keepAlive: true,
-    // staticLookup errors carry no code, and callers of the network client need one.
+    ...sharedAgentOptions,
+    // staticLookup errors carry no code, and nodeSysErrorToStatus needs one.
     // Only a failed resolution has a cause; a blocked address does not.
     lookup: (hostname, options, cb) =>
-      lookupPublicAddress(hostname, options, (err, ...result) =>
-        cb(err && refusedRequestError(err.message, err.cause && 'ENOTFOUND'), ...result),
-      ),
+      lookupPublicAddress(hostname, options, (err, ...result) => {
+        if (!err) {
+          cb(null, ...result);
+        } else if (err.cause) {
+          cb(Object.assign(err, { code: 'ENOTFOUND' }));
+        } else {
+          cb(refusedRequestError(err.message));
+        }
+      }),
   });
   const createConnection = agent.createConnection.bind(agent);
   agent.createConnection = (options, cb) => {
     const { host } = options;
-    if (BLOCK_HOST_NAMES_LIST.includes(host) || (ipaddr.isValid(host) && isBlockedIP(host))) {
+    // net.isIP is what net.connect uses to decide whether to skip lookup.
+    if (BLOCK_HOST_NAMES_LIST.includes(host) || (net.isIP(host) && isBlockedIP(host))) {
+      // Node adds this entry before calling createConnection and removes it only when a socket
+      // closes. No socket is created here, so it would stay for the life of the process.
+      const name = agent.getName(options);
+      if (agent.sockets[name]?.length === 0) {
+        delete agent.sockets[name];
+      }
       cb(refusedRequestError(`blocked request to host: ${host}`));
       return undefined;
     }

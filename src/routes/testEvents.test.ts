@@ -4,8 +4,10 @@ import dns from 'dns';
 import Koa from 'koa';
 import bodyParser from 'koa-bodyparser';
 import request from 'supertest';
-import { httpGET, httpPOST, proxyRequest } from '../adapters/network';
+import { httpGET, httpPOST } from '../adapters/network';
 import { EventTesterService } from '../services/eventTest/eventTester';
+import { publicOnlyAgents } from '../util/utils';
+import deliveryRoutes from './delivery';
 import testEventRoutes from './testEvents';
 
 // 127.0.0.1 is allowed here and stands in for a public host; 0.0.0.0 stays blocked but reaches the same server.
@@ -45,7 +47,7 @@ describe('/test-router address restriction', () => {
 
   const refused = (endpoint: string) => ({
     dest_transformed_payload: [payload(endpoint)],
-    destination_response: ['[EACCES] :: Permission denied'],
+    destination_response: ['[EBLOCKED] :: Access to private or blocked addresses is not allowed'],
     destination_response_status: [400],
   });
 
@@ -66,6 +68,11 @@ describe('/test-router address restriction', () => {
   };
 
   beforeAll(async () => {
+    // A proxy set on the machine running the tests would take the live delivery request.
+    ['http_proxy', 'https_proxy', 'all_proxy'].forEach((name) => {
+      delete process.env[name];
+      delete process.env[name.toUpperCase()];
+    });
     target = http.createServer((req, res) => {
       hits.push(req.url!);
       res.setHeader('Content-Type', 'text/plain');
@@ -86,15 +93,21 @@ describe('/test-router address restriction', () => {
       target.listen(0, '0.0.0.0', resolve);
     });
     port = (target.address() as AddressInfo).port;
-    app = http.createServer(new Koa().use(bodyParser()).use(testEventRoutes).callback());
+    app = http.createServer(
+      new Koa().use(bodyParser()).use(testEventRoutes).use(deliveryRoutes).callback(),
+    );
   });
 
   beforeEach(() => {
     hits.length = 0;
-    // private.test resolves to a blocked address, unknown.test does not resolve, other names are allowed
+    // private.test resolves to a blocked address, unknown.test does not resolve,
+    // ipv6only.test has no IPv4 address, other names are allowed
     jest.spyOn(resolver, 'resolve4').mockImplementation(async (host) => {
       if (host === 'unknown.test') {
         throw Object.assign(new Error('queryA ENOTFOUND'), { code: 'ENOTFOUND' });
+      }
+      if (host === 'ipv6only.test') {
+        return [];
       }
       return [{ address: host === 'private.test' ? '0.0.0.0' : '127.0.0.1', ttl: 60 }];
     });
@@ -120,8 +133,23 @@ describe('/test-router address restriction', () => {
     expect(hits).toEqual([]);
   });
 
-  it('reports a name that does not resolve as a DNS failure', async () => {
-    const endpoint = `http://unknown.test:${port}/internal`;
+  it.each([
+    ['httpAgent', 'http', '0.0.0.0'],
+    ['httpsAgent', 'https', '0.0.0.0'],
+    ['httpAgent', 'http', 'denied.test'],
+    ['httpsAgent', 'https', 'denied.test'],
+  ] as const)('leaves no entry on %s after refusing %s://%s', async (agent, scheme, host) => {
+    const endpoint = `${scheme}://${host}:${port}/internal`;
+    expect(await send(endpoint)).toEqual(refused(endpoint));
+    const names = Object.keys(publicOnlyAgents[agent].sockets);
+    expect(names.filter((name) => name.startsWith(`${host}:`))).toEqual([]);
+  });
+
+  it.each([
+    ['does not resolve', 'unknown.test'],
+    ['has no IPv4 address', 'ipv6only.test'],
+  ])('reports a name that %s as a DNS failure', async (_name, host) => {
+    const endpoint = `http://${host}:${port}/internal`;
     expect(await send(endpoint)).toEqual({
       dest_transformed_payload: [payload(endpoint)],
       destination_response: ['[ENOTFOUND] :: DNS lookup failed'],
@@ -159,7 +187,7 @@ describe('/test-router address restriction', () => {
   });
 
   it('refuses requests a destination makes while transforming, on the batch route', async () => {
-    const results: { success: boolean; response: { code?: string } }[] = [];
+    const results: { success: boolean; response: { code?: string; message?: string } }[] = [];
     jest.spyOn(eventTester, 'runDestTransform').mockImplementation(async () => {
       results.push(await httpGET(`http://0.0.0.0:${port}/internal`, {}));
       results.push(await httpPOST(`http://0.0.0.0:${port}/internal`, {}, {}));
@@ -172,15 +200,18 @@ describe('/test-router address restriction', () => {
         destination: { workspaceId: 'ws-1', destinationDefinition: {} },
         stage: { user_transform: false, dest_transform: true, send_to_destination: false },
       });
-    expect(results.map((r) => [r.success, r.response.code])).toEqual([
-      [false, 'EACCES'],
-      [false, 'EACCES'],
+    expect(results.map((r) => [r.success, r.response.code, r.response.message])).toEqual([
+      [false, 'EBLOCKED', 'access to private or blocked addresses is not allowed'],
+      [false, 'EBLOCKED', 'access to private or blocked addresses is not allowed'],
     ]);
     expect(hits).toEqual([]);
   });
 
   it('leaves live delivery unrestricted', async () => {
-    await proxyRequest(payload(`http://0.0.0.0:${port}/internal`), 'WEBHOOK');
+    const response = await request(app)
+      .post('/v0/destinations/webhook/proxy')
+      .send(payload(`http://0.0.0.0:${port}/internal`));
+    expect(response.status).toBe(200);
     expect(hits).toEqual(['/internal']);
   });
 });

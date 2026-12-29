@@ -106,7 +106,7 @@ const fireHTTPStats = (clientResponse, startTime, statTags = {}) => {
 const publicOnlyStorage = new AsyncLocalStorage();
 
 /**
- * Runs fn with every request made through this client limited to public addresses.
+ * Runs fn with blocked hosts and addresses refused for every request made through this client (see isBlockedIP).
  * Live delivery is not limited: self-hosted installs may deliver to private hosts.
  */
 const withPublicAddressesOnly = (fn) => publicOnlyStorage.run(true, fn);

@@ -118,12 +118,17 @@ const trackOrGroupResponseBuilder = (message, { Config }, msgtype) => {
 
   // Populating tags using allowed properties(from dashboard)
   const properties = get(message, 'properties');
-  if (properties && allowedProperties && Array.isArray(allowedProperties)) {
-    allowedProperties.forEach((item) => {
-      if (typeof properties[item.propertyName] === 'string') {
-        const tagName =
-          event && eventAsTags ? `${event}_${[item.propertyName]}` : item.propertyName;
-        tags[tagName] = properties[item.propertyName];
+  // Group fields are sent in traits; properties come first to keep the tags V2 already sends
+  const traits =
+    msgtype === EventType.GROUP ? getFieldValueFromMessage(message, 'traits') : undefined;
+  if (Array.isArray(allowedProperties)) {
+    allowedProperties.forEach(({ propertyName }) => {
+      const value = [properties?.[propertyName], traits?.[propertyName]].find(
+        (candidate) => typeof candidate === 'string',
+      );
+      if (value !== undefined) {
+        const tagName = event && eventAsTags ? `${event}_${propertyName}` : propertyName;
+        tags[tagName] = value;
       }
     });
   }

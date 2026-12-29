@@ -91,7 +91,7 @@ Body: `identity` (`external_id` or aliases), `properties.tags` (`<event>: true` 
 
 ### Group
 
-Body: `identity`, `properties.tags` with `groupId` and allowed properties.
+Body: `identity`, `properties.tags` with `groupId` and allowed properties. Each allowed property is read from `properties`, else from `traits` / `context.traits`.
 
 ## Example (V1 Track)
 

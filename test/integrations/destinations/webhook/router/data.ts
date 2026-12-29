@@ -806,4 +806,62 @@ export const data = [
       },
     },
   },
+  {
+    name: 'webhook',
+    description: 'Raw event with a top-level statusCode is still transformed',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        body: {
+          input: [
+            {
+              message: { type: 'track', userId: 'user-1', statusCode: 200 },
+              metadata: { jobId: 1, userId: 'u1' },
+              destination: {
+                Config: { webhookUrl: 'https://example.com/configured' },
+                DestinationDefinition: { Name: 'WEBHOOK', Config: {} },
+              },
+            },
+          ],
+          destType: 'webhook',
+        },
+        method: 'POST',
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              batchedRequest: {
+                version: '1',
+                type: 'REST',
+                method: 'POST',
+                endpoint: 'https://example.com/configured',
+                headers: { 'content-type': 'application/json' },
+                params: {},
+                body: {
+                  JSON: { type: 'track', userId: 'user-1', statusCode: 200 },
+                  JSON_ARRAY: {},
+                  XML: {},
+                  FORM: {},
+                },
+                files: {},
+              },
+              metadata: [{ jobId: 1, userId: 'u1' }],
+              batched: false,
+              statusCode: 200,
+              destination: {
+                Config: { webhookUrl: 'https://example.com/configured' },
+                DestinationDefinition: { Name: 'WEBHOOK', Config: {} },
+              },
+            },
+          ],
+        },
+      },
+    },
+  },
 ];

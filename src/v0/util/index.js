@@ -1898,12 +1898,7 @@ const simpleProcessRouterDest = async (inputs, singleTfFunc, reqMetadata, proces
     inputs,
     async (input) => {
       try {
-        let resp = input.message;
-        // transform if not already done
-        if (!input.message.statusCode) {
-          resp = await singleTfFunc(input, processParams, reqMetadata);
-        }
-
+        const resp = await singleTfFunc(input, processParams, reqMetadata);
         return getSuccessRespEvents(resp, [input.metadata], input.destination);
       } catch (error) {
         return handleRtTfSingleEventError(input, error, reqMetadata);
@@ -1926,12 +1921,8 @@ const simpleProcessRouterDestSync = async (inputs, singleTfFunc, reqMetadata, pr
   const respList = [];
   for (const input of inputs) {
     try {
-      let resp = input.message;
-      // transform if not already done
-      if (!input.message.statusCode) {
-        // eslint-disable-next-line no-await-in-loop
-        resp = await singleTfFunc(input, processParams, reqMetadata);
-      }
+      // eslint-disable-next-line no-await-in-loop
+      const resp = await singleTfFunc(input, processParams, reqMetadata);
       respList.push(getSuccessRespEvents(resp, [input.metadata], input.destination));
     } catch (error) {
       respList.push(handleRtTfSingleEventError(input, error, reqMetadata));

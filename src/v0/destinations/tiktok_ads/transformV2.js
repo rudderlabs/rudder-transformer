@@ -423,7 +423,7 @@ const buildBatchResponseForEvent = (batch) => {
 };
 
 const separateTestEvents = (event, processedTestEvents, processedEvents) => {
-  // only for already transformed payload
+  // the batching below reads message as an array
   // eslint-disable-next-line no-param-reassign
   event.message = Array.isArray(event.message) ? event.message : [event.message];
 
@@ -774,21 +774,15 @@ const processRouterDest = async (inputs, reqMetadata) => {
   await Promise.all(
     inputs.map(async (event) => {
       try {
-        if (event.message.statusCode) {
-          // already transformed event
-          separateTestEvents(event, processedTestEvents, processedEvents);
-        } else {
-          // if not transformed
-          separateTestEvents(
-            {
-              message: await process(event),
-              metadata: event.metadata,
-              destination: event.destination,
-            },
-            processedTestEvents,
-            processedEvents,
-          );
-        }
+        separateTestEvents(
+          {
+            message: await process(event),
+            metadata: event.metadata,
+            destination: event.destination,
+          },
+          processedTestEvents,
+          processedEvents,
+        );
       } catch (error) {
         const errRespEvent = handleRtTfSingleEventError(event, error, reqMetadata);
         errorRespList.push(errRespEvent);

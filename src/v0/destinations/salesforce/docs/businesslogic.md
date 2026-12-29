@@ -174,7 +174,6 @@ The `processRouterDest` function handles batch processing of events:
 1. **Shared authentication**: a single auth call is made for the entire batch (all events in a router batch share the same destination)
 2. **Shared SDK instance**: if SOQL is enabled for the workspace, a single `SalesforceSDK.Salesforce` instance is created and reused across all events
 3. **Per-event processing**: each event is processed individually via `processSingleMessage()` — there is no payload-level batching
-4. **Already-transformed passthrough**: events with `statusCode` already set are passed through without reprocessing
 
 ### Metadata Handling for Router
 

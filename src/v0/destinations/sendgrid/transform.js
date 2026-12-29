@@ -243,15 +243,6 @@ const processRouterDest = async (inputs, reqMetadata) => {
   await Promise.all(
     inputs.map(async (event) => {
       try {
-        if (event.message.statusCode) {
-          // already transformed event
-          successRespList.push({
-            message: event.message,
-            metadata: event.metadata,
-            destination,
-          });
-        }
-        // if not transformed
         const transformedPayload = {
           message: await process(event),
           metadata: event.metadata,

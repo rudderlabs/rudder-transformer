@@ -300,11 +300,7 @@ const processRouterDest = async (inputs, reqMetadata) => {
   const errorRespList = [];
   inputs.forEach((event) => {
     try {
-      let resp = event.message;
-      if (!event.message.statusCode) {
-        // already transformed event
-        resp = process(event);
-      }
+      const resp = process(event);
       eventsChunk.push({
         message: Array.isArray(resp) ? resp : [resp],
         metadata: event.metadata,

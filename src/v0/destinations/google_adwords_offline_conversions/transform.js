@@ -356,21 +356,15 @@ const processRouterDest = async (inputs, reqMetadata) => {
 
   await forEachInBatches(inputs, async (event) => {
     try {
-      if (event.message.statusCode) {
-        // already transformed event
-        getEventChunks(event, storeSalesEvents, clickCallEvents);
-      } else {
-        // if not transformed
-        getEventChunks(
-          {
-            message: await process(event),
-            metadata: event.metadata,
-            destination: event.destination,
-          },
-          storeSalesEvents,
-          clickCallEvents,
-        );
-      }
+      getEventChunks(
+        {
+          message: await process(event),
+          metadata: event.metadata,
+          destination: event.destination,
+        },
+        storeSalesEvents,
+        clickCallEvents,
+      );
     } catch (error) {
       const errRespEvent = handleRtTfSingleEventError(event, error, reqMetadata);
       errorRespList.push(errRespEvent);

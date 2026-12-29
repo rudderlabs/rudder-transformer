@@ -6,10 +6,9 @@
 
 ## Flow
 
-1. `checkIfProcessed`: events that already have a `statusCode` are returned as-is.
-2. `validateInput`: type must be `track`; `accountID`, `instanceID`, `apiKey` required.
-3. `buildAccountPayload` and `buildPayload` (below).
-4. Output: `{ payload: JSON.stringify(payload) }`.
+1. `validateInput`: type must be `track`; `accountID`, `instanceID`, `apiKey` required.
+2. `buildAccountPayload` and `buildPayload` (below).
+3. Output: `{ payload: JSON.stringify(payload) }`.
 
 ## Field Mappings
 

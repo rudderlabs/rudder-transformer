@@ -12,9 +12,6 @@ steps:
   - name: transform
     externalWorkflow:
       path: ./procWorkflow.yaml
-      bindings:
-        - name: batchMode
-          value: true
     loopOverInput: true
   - name: successfulEvents
     template: |

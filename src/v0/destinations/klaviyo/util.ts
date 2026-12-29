@@ -637,20 +637,6 @@ const getTrackRequests = (eventRespList, destination) => {
   return respList;
 };
 
-/**
- * This function checks for the transformed event structure and accordingly send back the batched responses
- * @param {*} event
- */
-const fetchTransformedEvents = (event) => {
-  const { message, destination, metadata } = event;
-  // checking if we have any output field if yes then we return message.output
-  return getSuccessRespEvents(
-    message.output || message,
-    Array.isArray(metadata) ? metadata : [metadata],
-    destination,
-  );
-};
-
 const addSubscribeFlagToTraits = (traitsInfo) => {
   let traits = traitsInfo;
   if (!isDefinedAndNotNull(traits)) {
@@ -687,7 +673,6 @@ export {
   buildRequest,
   buildSubscriptionOrUnsubscriptionPayload,
   getTrackRequests,
-  fetchTransformedEvents,
   addSubscribeFlagToTraits,
   getSubscriptionPayload,
 };

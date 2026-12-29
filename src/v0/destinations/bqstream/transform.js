@@ -105,22 +105,16 @@ const processEachTypedEventList = (
 ) => {
   typedEventList.forEach((event) => {
     try {
-      if (event.message.statusCode) {
-        // already transformed event
-        eachTypeSuccessEventList.push(event);
-      } else {
-        // if not transformed
-        const response = process(event);
-        const transformedEvents = Array.isArray(response) ? response : [response];
+      const response = process(event);
+      const transformedEvents = Array.isArray(response) ? response : [response];
 
-        transformedEvents.forEach((res) => {
-          eachTypeSuccessEventList.push({
-            message: res,
-            metadata: event.metadata,
-            destination: event.destination,
-          });
+      transformedEvents.forEach((res) => {
+        eachTypeSuccessEventList.push({
+          message: res,
+          metadata: event.metadata,
+          destination: event.destination,
         });
-      }
+      });
     } catch (error) {
       const eachUserErrorEvent = handleRtTfSingleEventError(event, error, DESTINATION);
       eachTypeErrorEventsList.push(eachUserErrorEvent);

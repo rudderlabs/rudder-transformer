@@ -226,7 +226,7 @@ function batchEvents(eventsChunk) {
 }
 
 function getEventChunks(event, trackResponseList, eventsChunk) {
-  // only for already transformed payload
+  // the batching below reads message as an array
   // eslint-disable-next-line no-param-reassign
   event.message = Array.isArray(event.message) ? event.message : [event.message];
 
@@ -255,21 +255,15 @@ const processRouterDest = async (inputs, reqMetadata) => {
   await Promise.all(
     inputs.map(async (event) => {
       try {
-        if (event.message.statusCode) {
-          // already transformed event
-          getEventChunks(event, trackResponseList, eventsChunk);
-        } else {
-          // if not transformed
-          getEventChunks(
-            {
-              message: await process(event),
-              metadata: event.metadata,
-              destination: event.destination,
-            },
-            trackResponseList,
-            eventsChunk,
-          );
-        }
+        getEventChunks(
+          {
+            message: await process(event),
+            metadata: event.metadata,
+            destination: event.destination,
+          },
+          trackResponseList,
+          eventsChunk,
+        );
       } catch (error) {
         const errRespEvent = handleRtTfSingleEventError(event, error, reqMetadata);
         errorRespList.push(errRespEvent);

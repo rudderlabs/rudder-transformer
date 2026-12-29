@@ -108,8 +108,7 @@ SendGrid sets per-endpoint limits returned in `X-RateLimit-*` headers and respon
 NEEDS REVIEW for each.
 
 1. **Deletion URL inconsistency** (`deleteUsers.js`): full chunks use `.replace('[IDS]', ids)` giving `?ids=a,b`, but the last chunk uses `.replace('IDS', ids)`, leaving brackets: `?ids=[a,b]`. SendGrid documents `ids` as a comma-separated list. The test fixtures in `test/integrations/destinations/sendgrid/network.ts` mock the bracketed URL, so tests pass either way.
-2. **Router double-processing**: in `processRouterDest`, an event with `message.statusCode` is pushed to the success list but is not skipped, so it is also transformed again.
-3. `traits.customFields` maps to `custom_fields`, but the value is then overwritten by the `customFieldsMapping` lookup, so `traits.customFields` has no effect.
+2. `traits.customFields` maps to `custom_fields`, but the value is then overwritten by the `customFieldsMapping` lookup, so `traits.customFields` has no effect.
 
 ## Version Information
 

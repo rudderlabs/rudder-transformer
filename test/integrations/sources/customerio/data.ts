@@ -1607,6 +1607,79 @@ export const data = [
       },
     },
   },
+  {
+    name: 'customerio',
+    description: 'test-24: email clicked by a machine',
+    module: 'source',
+    version: 'v2',
+    input: {
+      request: {
+        body: [
+          {
+            request: {
+              body: JSON.stringify({
+                data: {
+                  action_id: 36,
+                  broadcast_id: 9,
+                  customer_id: '0200102',
+                  identifiers: { id: '0200102' },
+                  delivery_id: 'RPILAgABcRhIBqSp7kiPekGBIeVh',
+                  href: 'http://google.com',
+                  link_id: 1,
+                  machine: true,
+                  recipient: 'test@example.com',
+                  subject: 'hello',
+                },
+                event_id: '01E4C8BES5XT87ZWRJFTB35YJ3',
+                object_type: 'email',
+                metric: 'clicked',
+                timestamp: 1585254348,
+              }),
+            },
+            source: {},
+          },
+        ],
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      },
+      pathSuffix: '',
+    },
+    output: {
+      response: {
+        status: 200,
+        body: [
+          {
+            output: {
+              batch: [
+                {
+                  context: {
+                    library: { name: 'unknown', version: 'unknown' },
+                    integration: { name: 'Customer.io' },
+                    traits: { email: 'test@example.com' },
+                  },
+                  integrations: { 'Customer.io': false },
+                  type: 'track',
+                  event: 'Email Link Clicked',
+                  properties: {
+                    eventId: '01E4C8BES5XT87ZWRJFTB35YJ3',
+                    deliveryId: 'RPILAgABcRhIBqSp7kiPekGBIeVh',
+                    actionId: 36,
+                    broadcastId: 9,
+                    emailSubject: 'hello',
+                    link: { url: 'http://google.com', id: 1 },
+                    machine: true,
+                  },
+                  userId: '0200102',
+                  originalTimestamp: '2020-03-26T20:25:48.000Z',
+                  sentAt: '2020-03-26T20:25:48.000Z',
+                },
+              ],
+            },
+          },
+        ],
+      },
+    },
+  },
 ].map((tc) => ({
   ...tc,
   mockFns: () => {

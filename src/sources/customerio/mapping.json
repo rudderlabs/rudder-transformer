@@ -20,6 +20,7 @@
   "data.failure_message": "properties.reason",
   "data.recipients.failure_message": "properties.reason",
   "data.link_id": "properties.link.id",
+  "data.machine": "properties.machine",
   "data.campaign_id": "properties.campaignId",
   "data.device_id": "properties.deviceId",
   "data.device_platform": "properties.devicePlatform",

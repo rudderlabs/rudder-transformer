@@ -41,6 +41,15 @@ const getCommonDestinationEndpoint = ({ apiId, region, category }) => {
   throw new ConfigurationError('The region is not valid');
 };
 
+const getDedupId = (message, deduplicationKey) => {
+  const dedupId = deduplicationKey ? get(message, deduplicationKey) : undefined;
+  // MoEngage drops later events with the same ID; never stringify objects or arrays.
+  if ((typeof dedupId === 'string' && dedupId) || typeof dedupId === 'number') {
+    return String(dedupId);
+  }
+  return undefined;
+};
+
 const createDestinationPayload = ({ message, category, useObjectData, deduplicationKey }) => {
   const payload = {};
   const setPayloadAttributes = (configCategory) => {
@@ -71,7 +80,7 @@ const createDestinationPayload = ({ message, category, useObjectData, deduplicat
         payload.attributes.platform = 'iOS';
       }
       return payload;
-    case 'track': {
+    case 'track':
       // Create Event
       payload.type = 'event';
       payload.actions = [
@@ -86,13 +95,8 @@ const createDestinationPayload = ({ message, category, useObjectData, deduplicat
       if (isAppleFamily(payload.actions[0]?.platform)) {
         payload.actions[0].platform = 'iOS';
       }
-      const dedupId = deduplicationKey ? get(message, deduplicationKey) : undefined;
-      // MoEngage drops later events with the same ID; never stringify objects or arrays.
-      if ((typeof dedupId === 'string' && dedupId) || typeof dedupId === 'number') {
-        payload.dedup_id = String(dedupId);
-      }
+      payload.dedup_id = getDedupId(message, deduplicationKey);
       return payload;
-    }
     default:
       throw new InstrumentationError(`Event type ${category.type} is not supported`);
   }

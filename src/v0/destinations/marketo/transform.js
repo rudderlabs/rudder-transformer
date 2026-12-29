@@ -32,17 +32,10 @@ const { USER_LEAD_CACHE_TTL, AUTH_CACHE_TTL, JSON_MIME_TYPE } = require('../../u
 const { sendGetRequest, sendPostRequest, getResponseHandlerData, getAuthToken } = require('./util');
 const logger = require('../../../logger');
 
+// lead ids belong to one Marketo account, so cache keys include the destination ID
 const userIdLeadCache = new Cache('MARKETO_USER_ID_LEAD', USER_LEAD_CACHE_TTL); // 1 day
 const emailLeadCache = new Cache('MARKETO_EMAIL_LEAD', USER_LEAD_CACHE_TTL); // 1 day
 const authCache = new Cache('MARKETO_AUTH', AUTH_CACHE_TTL); // 1 hr
-
-// Lead ids belong to one Marketo account, so keys include the destination ID.
-const getLeadCacheKey = ({ ID }, identifier) => {
-  if (!['string', 'number'].includes(typeof identifier)) {
-    throw new InstrumentationError('email, userId or anonymousId must be a string or a number');
-  }
-  return `${ID}:${identifier}`;
-};
 
 // lookup Marketo with userId or anonymousId
 // Marketo will create the lead
@@ -60,7 +53,7 @@ const getLeadCacheKey = ({ ID }, identifier) => {
 // ------------------------
 // Thus we'll always be using createOrUpdate
 const createOrUpdateLead = async (formattedDestination, token, userId, anonymousId, metadata) =>
-  userIdLeadCache.get(getLeadCacheKey(formattedDestination, userId || anonymousId), async () => {
+  userIdLeadCache.get(`${formattedDestination.ID}:${userId || anonymousId}`, async () => {
     const attribute = userId ? { userId } : { anonymousId };
     stats.increment(LEAD_LOOKUP_METRIC, {
       type: 'userid',
@@ -104,7 +97,7 @@ const createOrUpdateLead = async (formattedDestination, token, userId, anonymous
 // Ref: https://developers.marketo.com/rest-api/lead-database/leads/#create_and_update
 // ------------------------
 const lookupLeadUsingEmail = async (formattedDestination, token, email, metadata) =>
-  emailLeadCache.get(getLeadCacheKey(formattedDestination, email), async () => {
+  emailLeadCache.get(`${formattedDestination.ID}:${email}`, async () => {
     stats.increment(LEAD_LOOKUP_METRIC, { type: 'email', action: 'fetch' });
     const clientResponse = await sendGetRequest(
       `https://${formattedDestination.accountId}.mktorest.com/rest/v1/leads.json`,
@@ -137,7 +130,7 @@ const lookupLeadUsingEmail = async (formattedDestination, token, email, metadata
 // Ref: https://developers.marketo.com/rest-api/lead-database/leads/#create_and_update
 // ------------------------
 const lookupLeadUsingId = async (formattedDestination, token, userId, anonymousId, metadata) =>
-  userIdLeadCache.get(getLeadCacheKey(formattedDestination, userId || anonymousId), async () => {
+  userIdLeadCache.get(`${formattedDestination.ID}:${userId || anonymousId}`, async () => {
     stats.increment(LEAD_LOOKUP_METRIC, { type: 'userId', action: 'fetch' });
     const clientResponse = await sendGetRequest(
       `https://${formattedDestination.accountId}.mktorest.com/rest/v1/leads.json`,

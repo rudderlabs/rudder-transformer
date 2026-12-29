@@ -37,6 +37,11 @@ const nodeSysErrorToStatus = (code) => {
       status: 500,
       message: '[ECONNRESET] :: Connection reset by peer',
     },
+    // Not a Node code: set by the agents in util/utils.js that refuse blocked hosts and addresses.
+    EBLOCKED: {
+      status: 400,
+      message: '[EBLOCKED] :: Access to private or blocked addresses is not allowed',
+    },
     EEXIST: {
       status: 400,
       message: '[EEXIST] :: File exists',

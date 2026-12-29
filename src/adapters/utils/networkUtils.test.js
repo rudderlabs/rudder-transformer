@@ -11,6 +11,7 @@ describe('processAxiosResponse with no HTTP response', () => {
     ['ECONNRESET', 500, '[ECONNRESET] :: Connection reset by peer'],
     ['ENOTFOUND', 400, '[ENOTFOUND] :: DNS lookup failed'],
     ['EACCES', 400, '[EACCES] :: Permission denied'],
+    ['EBLOCKED', 400, '[EBLOCKED] :: Access to private or blocked addresses is not allowed'],
     ['EPERM', 400, '[EPERM] :: Operation not permitted'],
     ['ENOENT', 400, '[ENOENT] :: No such file or directory'],
     ['EFOO', 400, '[EFOO]'],

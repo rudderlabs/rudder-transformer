@@ -1,5 +1,6 @@
 /* eslint-disable max-classes-per-file, @typescript-eslint/return-await */
 const http = require('http');
+const net = require('net');
 const https = require('https');
 const { Resolver } = require('dns').promises;
 const fetch = require('node-fetch');
@@ -131,10 +132,18 @@ const staticLookup =
         }
 
         // Validates the resolved IP of a hostname hop. IP-literal hosts never
-        // reach here (net.connect skips lookup for them); those are checked up
-        // front in ssrfSafeAgentFactory.
+        // reach here (net.connect skips lookup for them); those are checked in
+        // ssrfSafeAgentFactory and createPublicOnlyAgent.
         if (isBlockedIP(address)) {
-          cb(new Error(`cannot use ${address || 'empty'} as IP address for ${hostname}`), null);
+          // A name with no IPv4 address was not resolved, so it gets a cause like a DNS failure below.
+          const errorOptions = address ? undefined : { cause: new Error('no IPv4 address') };
+          cb(
+            new Error(
+              `cannot use ${address || 'empty'} as IP address for ${hostname}`,
+              errorOptions,
+            ),
+            null,
+          );
         } else if (options?.all) {
           cb(null, [{ address, family: RECORD_TYPE_A }]);
         } else {
@@ -146,7 +155,7 @@ const staticLookup =
         if (onDnsResolved) {
           onDnsResolved({ resolveStartTime, cacheHit: false, error: true });
         }
-        cb(new Error(`unable to resolve IP address for ${hostname}`), null);
+        cb(new Error(`unable to resolve IP address for ${hostname}`, { cause: error }), null);
       });
   };
 
@@ -219,6 +228,58 @@ const ssrfSafeAgentFactory = (parsedURL) => {
     throw new Error(`blocked request to non-public address: ${host}`);
   }
   return parsedURL.protocol === 'https:' ? sharedHttpsAgentWithLookup : sharedHttpAgentWithLookup;
+};
+
+// The error can reach the caller, so the reason, which may name a resolved address, is only logged.
+const refusedRequestError = (reason) => {
+  logger.warn(`Refused outbound request: ${reason}`);
+  return Object.assign(new Error('access to private or blocked addresses is not allowed'), {
+    code: 'EBLOCKED',
+  });
+};
+
+const lookupPublicAddress = staticLookup();
+
+// Agent for clients other than node-fetch, which cannot take ssrfSafeAgentFactory. It applies the
+// same checks as fetch() in user transformations, at connect time so every redirect hop is covered.
+const createPublicOnlyAgent = (protocol) => {
+  const agent = new protocol.Agent({
+    ...sharedAgentOptions,
+    // staticLookup errors carry no code, and nodeSysErrorToStatus needs one.
+    // Only a failed resolution has a cause; a blocked address does not.
+    lookup: (hostname, options, cb) =>
+      lookupPublicAddress(hostname, options, (err, ...result) => {
+        if (!err) {
+          cb(null, ...result);
+        } else if (err.cause) {
+          cb(Object.assign(err, { code: 'ENOTFOUND' }));
+        } else {
+          cb(refusedRequestError(err.message));
+        }
+      }),
+  });
+  const createConnection = agent.createConnection.bind(agent);
+  agent.createConnection = (options, cb) => {
+    const { host } = options;
+    // net.isIP is what net.connect uses to decide whether to skip lookup.
+    if (BLOCK_HOST_NAMES_LIST.includes(host) || (net.isIP(host) && isBlockedIP(host))) {
+      // Node adds this entry before calling createConnection and removes it only when a socket
+      // closes. No socket is created here, so it would stay for the life of the process.
+      const name = agent.getName(options);
+      if (agent.sockets[name]?.length === 0) {
+        delete agent.sockets[name];
+      }
+      cb(refusedRequestError(`blocked request to host: ${host}`));
+      return undefined;
+    }
+    return createConnection(options, cb);
+  };
+  return agent;
+};
+
+const publicOnlyAgents = {
+  httpAgent: createPublicOnlyAgent(http),
+  httpsAgent: createPublicOnlyAgent(https),
 };
 
 // Blocks operator-denylisted hostnames (BLOCK_HOST_NAMES). Localhost and other
@@ -443,6 +504,7 @@ module.exports = {
   extractStackTraceUptoLastSubstringMatch,
   fetchWithDnsWrapper,
   ssrfSafeAgentFactory,
+  publicOnlyAgents,
   isBlockedIP,
   staticLookup,
   dnsCallbackStorage,

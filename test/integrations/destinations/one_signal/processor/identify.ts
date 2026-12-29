@@ -292,7 +292,7 @@ export const identifyTests = [
   {
     name: 'one_signal',
     id: 'One Signal V2-test-identify-failure-1',
-    description: 'V2-> Identify call without any aliases',
+    description: 'V2-> Identify call without any aliases or subscriptions',
     module: 'destination',
     successCriteria:
       'Request gets passed with 200 Status Code and failure happened due no aliases present',
@@ -323,7 +323,7 @@ export const identifyTests = [
         status: 200,
         body: [
           {
-            error: 'userId or any other alias is required for identify',
+            error: 'userId, any other alias or a valid subscription is required for identify',
             statTags: {
               destType: 'ONE_SIGNAL',
               errorCategory: 'dataValidation',
@@ -390,6 +390,62 @@ export const identifyTests = [
                     { type: 'AndroidPush', token: 'fcm-token' },
                     { type: 'Email', token: 'test@example.com' },
                   ],
+                },
+                JSON_ARRAY: {},
+                XML: {},
+              },
+              files: {},
+              userId: '',
+            },
+            statusCode: 200,
+          },
+        ],
+      },
+    },
+  },
+  {
+    name: 'one_signal',
+    id: 'One Signal V2-test-identify-success-5',
+    description: 'V2-> Identify without userId or aliases creates an anonymous user',
+    module: 'destination',
+    successCriteria: 'Request gets passed with 200 Status Code with subscriptions and no identity',
+    feature: 'processor',
+    scenario: 'Framework+Buisness',
+    version: 'v0',
+    input: {
+      request: {
+        body: [
+          {
+            destination,
+            message: {
+              type: 'identify',
+              anonymousId: 'anonymous-id',
+              channel: 'mobile',
+              context: { device: { type: 'Android', token: 'fcm-token' }, traits: { plan: 'pro' } },
+            },
+          },
+        ],
+        method: 'POST',
+      },
+      pathSuffix: '',
+    },
+    output: {
+      response: {
+        status: 200,
+        body: [
+          {
+            output: {
+              version: '1',
+              type: 'REST',
+              method: 'POST',
+              endpoint,
+              headers,
+              params: {},
+              body: {
+                FORM: {},
+                JSON: {
+                  properties: { tags: { plan: 'pro', anonymousId: 'anonymous-id' } },
+                  subscriptions: [{ type: 'AndroidPush', token: 'fcm-token' }],
                 },
                 JSON_ARRAY: {},
                 XML: {},

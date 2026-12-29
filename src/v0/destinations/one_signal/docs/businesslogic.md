@@ -75,7 +75,7 @@ Mapping `OneSignalIdentifyConfigV2.json`:
 | `properties.tags`                      | `populateTags`                                  |
 | `subscriptions`                        | `getSubscriptions`                              |
 
-- No `userId`: `identity` = `integrations.one_signal.aliases`; if empty, error. Sending only a subscription would move it away from the user who already owns it.
+- No `userId`: `identity` = `integrations.one_signal.aliases`; if empty, only the subscriptions are sent and OneSignal creates an anonymous user. This moves a subscription away from the user who already owns it. With no subscription either, error.
 - `subscriptions`: device subscription plus `Email` / `SMS` subscriptions when toggles are on. Each has `token`, `device_model`, `device_os`; extra fields (`enabled`, `notification_types`, `session_time`, `session_count`, `app_version`, `test_type`) come from `traits.subscriptions.email|phone`.
   - Device type comes from the integrations object, mobile `context.device.type`, or `<Browser>Push` for web. V1 numeric types and SDK names (`ios`, `Android`) are mapped to User Model types; unknown types are skipped.
   - On mobile, the token is `context.device.token`, else `context.device.id`.

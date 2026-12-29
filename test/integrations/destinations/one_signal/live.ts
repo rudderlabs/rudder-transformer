@@ -105,6 +105,24 @@ export const live = {
       ],
     },
     {
+      id: 'one-signal-identify-anonymous',
+      description: 'An identify without a user ID or alias stores its push subscription',
+      steps: [
+        {
+          stepType: 'pipeline',
+          name: 'deliver identify',
+          expectedRequests: storedSubscriptions('AndroidPush'),
+          seed: (ctx) =>
+            identify(ctx, {
+              userId: undefined,
+              anonymousId: ctx.identity('anonymous'),
+              channel: 'mobile',
+              context: { device: { type: 'Android', token: ctx.identity('anonymous-token') } },
+            }),
+        },
+      ],
+    },
+    {
       id: 'one-signal-track-purchase',
       description: 'A track with numeric purchase fields stores the event tag and the purchase',
       steps: [

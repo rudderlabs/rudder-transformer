@@ -82,11 +82,17 @@ describe('marketo router transform', () => {
     expect(await leadIdFor(identify('dest-b', 'acct-b', message, { ID: 'dest-a' }))).toBe(222);
   });
 
-  it('never creates or caches a lead for an event without userId and anonymousId', async () => {
+  it.each([
+    { name: 'no userId and anonymousId', message: { traits: { email: 'd@example.com' } } },
+    { name: 'an object as email', message: { traits: { email: { value: 'd@example.com' } } } },
+    { name: 'an object as userId', message: { userId: { id: 1 }, traits: { plan: 'x' } } },
+  ])('aborts without creating a lead for an event with $name', async ({ message }) => {
     leadExists = false;
-    const event = identify('dest-a', 'acct-a', { traits: { email: 'd@example.com' } });
-    const [output] = await processRouterDest([event], {});
-    expect(output.error).toMatch(/key argument has to be of type/);
+    const [output] = await processRouterDest([identify('dest-a', 'acct-a', message)], {});
+    expect(output).toMatchObject({
+      statusCode: 400,
+      error: 'email, userId or anonymousId must be a string or a number',
+    });
     expect(mockPost).not.toHaveBeenCalled();
   });
 

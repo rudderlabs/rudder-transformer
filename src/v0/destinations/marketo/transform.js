@@ -37,9 +37,12 @@ const emailLeadCache = new Cache('MARKETO_EMAIL_LEAD', USER_LEAD_CACHE_TTL); // 
 const authCache = new Cache('MARKETO_AUTH', AUTH_CACHE_TTL); // 1 hr
 
 // Lead ids belong to one Marketo account, so keys include the destination ID.
-// Other types (e.g. a missing id) are passed as is, so the cache rejects them and the event fails.
-const getLeadCacheKey = ({ ID }, identifier) =>
-  ['string', 'number'].includes(typeof identifier) ? `${ID}:${identifier}` : identifier;
+const getLeadCacheKey = ({ ID }, identifier) => {
+  if (!['string', 'number'].includes(typeof identifier)) {
+    throw new InstrumentationError('email, userId or anonymousId must be a string or a number');
+  }
+  return `${ID}:${identifier}`;
+};
 
 // lookup Marketo with userId or anonymousId
 // Marketo will create the lead

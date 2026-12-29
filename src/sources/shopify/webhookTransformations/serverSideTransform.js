@@ -22,7 +22,7 @@ const {
   addCartTokenHashToTraits,
   ensureAnonymousId,
 } = require('./serverSideUtlis');
-const { updateAnonymousIdToUserIdInRedis } = require('../utils');
+const { getPixelRedisKey, updateAnonymousIdToUserIdInRedis } = require('../utils');
 const { RedisDB } = require('../../../util/redis/redisConnector');
 
 const NO_OPERATION_SUCCESS = {
@@ -119,7 +119,7 @@ const createIdentifyEvent = (message) => {
   return identifyEvent;
 };
 
-const processEvent = async (inputEvent, metricMetadata) => {
+const processEvent = async (inputEvent, metricMetadata, sourceId) => {
   let message;
   const event = lodash.cloneDeep(inputEvent);
   const { customer } = event;
@@ -146,18 +146,19 @@ const processEvent = async (inputEvent, metricMetadata) => {
       break;
   }
   // attach anonymousId using note_attributes
-  await setAnonymousId(message, event, metricMetadata);
+  await setAnonymousId(message, event, metricMetadata, sourceId);
 
   // Ensure message has an anonymousId always by using uuid as fallback
   message = ensureAnonymousId(message, metricMetadata);
 
-  await updateAnonymousIdToUserIdInRedis(message.anonymousId, message.userId);
+  await updateAnonymousIdToUserIdInRedis(message.anonymousId, message.userId, sourceId);
 
   // attach email and other contextual properties
   message = handleCommonProperties(message, event, shopifyTopic);
   // add cart_token_hash to traits if cart_token is present
   message = addCartTokenHashToTraits(message, event);
-  const redisData = await RedisDB.getVal(`pixel:${message.anonymousId}`);
+  const anonymousIdKey = getPixelRedisKey(sourceId, message.anonymousId);
+  const redisData = anonymousIdKey ? await RedisDB.getVal(anonymousIdKey) : null;
   if (isDefinedNotNullNotEmpty(redisData)) {
     message.userId = redisData.userId;
     stats.increment('shopify_pixel_userid_mapping', {
@@ -182,12 +183,12 @@ const processEvent = async (inputEvent, metricMetadata) => {
   }
   return message;
 };
-const processWebhookEvents = async (event) => {
+const processWebhookEvents = async (event, sourceId) => {
   const metricMetadata = {
     writeKey: event.query_parameters?.writeKey?.[0],
     source: 'SHOPIFY',
   };
-  const response = await processEvent(event, metricMetadata);
+  const response = await processEvent(event, metricMetadata, sourceId);
   return response;
 };
 

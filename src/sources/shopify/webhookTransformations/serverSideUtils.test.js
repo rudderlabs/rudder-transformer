@@ -234,6 +234,7 @@ describe('serverSideUtils.js', () => {
 });
 
 describe('Redis cart token tests', () => {
+  const sourceId = 'shopify-webhook-source';
   it('should get anonymousId property from redis', async () => {
     const getValSpy = jest
       .spyOn(RedisDB, 'getVal')
@@ -324,9 +325,10 @@ describe('Redis cart token tests', () => {
         writeKey: ['2mw9SN679HngnXXXHT4oSVVBVmb'],
       },
     };
-    const message = await processEvent(event);
+    const message = await processEvent(event, {}, sourceId);
     expect(getValSpy).toHaveBeenCalledTimes(2);
-    expect(getValSpy).toHaveBeenCalledWith('pixel:anonymousIdTest1');
+    expect(getValSpy).toHaveBeenCalledWith(`${sourceId}:pixel:${event.cart_token}`);
+    expect(getValSpy).toHaveBeenCalledWith(`${sourceId}:pixel:anonymousIdTest1`);
     expect(message.anonymousId).toEqual('anonymousIdTest1');
   });
 
@@ -344,8 +346,9 @@ describe('Redis cart token tests', () => {
       DNS: 'dns-namespace',
     }));
     RedisDB.getVal = jest.spyOn(RedisDB, 'getVal').mockResolvedValue(mockRedisData);
-    await setAnonymousId(message, { ...event, cart_token: cartToken }, metricMetadata);
+    await setAnonymousId(message, { ...event, cart_token: cartToken }, metricMetadata, sourceId);
     expect(message.anonymousId).toBe(expectedAnonymousId);
+    expect(RedisDB.getVal).toHaveBeenCalledWith(`${sourceId}:pixel:${cartToken}`);
   });
 
   it('should handle undefined event parameter without error', async () => {

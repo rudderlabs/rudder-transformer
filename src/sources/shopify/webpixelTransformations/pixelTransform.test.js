@@ -7,6 +7,7 @@ jest.mock('../../../util/stats');
 jest.mock('../../../logger');
 
 describe('pixelTransform', () => {
+  const sourceId = 'shopify-pixel-source';
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -93,7 +94,7 @@ describe('pixelTransform', () => {
 
     test.each(testCases)('$name', async ({ input, expected }) => {
       RedisDB.getVal.mockResolvedValue(null);
-      const result = await processPixelWebEvents(input);
+      const result = await processPixelWebEvents(input, sourceId);
       expect(result).toMatchObject(expected);
     });
 
@@ -125,7 +126,7 @@ describe('pixelTransform', () => {
         query_parameters: { writeKey: 'test' },
       };
 
-      const result = await processPixelWebEvents(input);
+      const result = await processPixelWebEvents(input, sourceId);
       expect(result.context.traits.email).toBe('user@example.com');
     });
 
@@ -157,7 +158,7 @@ describe('pixelTransform', () => {
         query_parameters: { writeKey: 'test' },
       };
 
-      const result = await processPixelWebEvents(input);
+      const result = await processPixelWebEvents(input, sourceId);
       expect(result.context.traits?.email).toBeUndefined();
     });
 
@@ -173,7 +174,7 @@ describe('pixelTransform', () => {
         query_parameters: { writeKey: 'test' },
       };
 
-      const result = await processPixelWebEvents(input);
+      const result = await processPixelWebEvents(input, sourceId);
       expect(result.context.traits?.email).toBeUndefined();
     });
 
@@ -189,8 +190,30 @@ describe('pixelTransform', () => {
         query_parameters: { writeKey: 'test' },
       };
 
-      const result = await processPixelWebEvents(input);
+      const result = await processPixelWebEvents(input, sourceId);
       expect(result.userId).toBe('test-user');
+      expect(RedisDB.getVal).toHaveBeenCalledWith(`${sourceId}:pixel:test-client`);
+    });
+
+    it('writes the cart mapping under the source ID', async () => {
+      RedisDB.getVal.mockResolvedValue(null);
+      RedisDB.setVal.mockResolvedValue(null);
+      const input = {
+        name: PIXEL_EVENT_TOPICS.CHECKOUT_STARTED,
+        clientId: 'shared-client',
+        id: 'test-id',
+        context: { document: { location: { pathname: '/checkout/cn/shared-cart' } } },
+        data: { checkout: { token: 'shared-cart', lineItems: [] } },
+        query_parameters: { writeKey: 'test' },
+      };
+
+      await processPixelWebEvents(input, sourceId);
+
+      expect(RedisDB.setVal).toHaveBeenCalledWith(
+        `${sourceId}:pixel:shared-cart`,
+        ['anonymousId', 'shared-client'],
+        43200,
+      );
     });
   });
 });

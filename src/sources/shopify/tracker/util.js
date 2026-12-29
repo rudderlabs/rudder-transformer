@@ -11,6 +11,7 @@ const { isPlainObject } = require('lodash');
 const stats = require('../../../util/stats');
 const utils = require('../../../v0/util');
 const { RedisDB } = require('../../../util/redis/redisConnector');
+const { getTrackerRedisKey } = require('../utils');
 const {
   lineItemsMappingJSON,
   productMappingJSON,
@@ -22,7 +23,11 @@ const {
 } = require('./config');
 const logger = require('../../../logger');
 
-const getDataFromRedis = async (key, metricMetadata, event) => {
+const getDataFromRedis = async (cartToken, metricMetadata, event, sourceId) => {
+  const key = getTrackerRedisKey(sourceId, cartToken);
+  if (!key) {
+    return null;
+  }
   try {
     stats.increment('shopify_redis_calls', {
       type: 'get',
@@ -165,7 +170,7 @@ const getRudderIdFromNoteAtrributes = (noteAttributes, field) => {
  * @param {*} metricMetadata
  * @returns
  */
-const getAnonymousIdAndSessionId = async (message, metricMetadata, redisData = null) => {
+const getAnonymousIdAndSessionId = async (message, metricMetadata, redisData, sourceId) => {
   let anonymousId;
   let sessionId;
   const noteAttributes = message.properties?.note_attributes;
@@ -197,7 +202,7 @@ const getAnonymousIdAndSessionId = async (message, metricMetadata, redisData = n
   if (!isDefinedAndNotNull(redisData)) {
     const { event } = message;
     // eslint-disable-next-line no-param-reassign
-    redisData = await getDataFromRedis(cartToken, metricMetadata, event);
+    redisData = await getDataFromRedis(cartToken, metricMetadata, event, sourceId);
   }
   anonymousId = redisData?.anonymousId;
   sessionId = redisData?.sessionId;
@@ -224,7 +229,11 @@ const getAnonymousIdAndSessionId = async (message, metricMetadata, redisData = n
  * @returns true if event is valid else false
  */
 const isValidCartEvent = (newCartItems, prevCartItems) => prevCartItems !== newCartItems;
-const updateCartItemsInRedis = async (cartToken, newCartItemsHash, metricMetadata) => {
+const updateCartItemsInRedis = async (cartToken, newCartItemsHash, metricMetadata, sourceId) => {
+  const key = getTrackerRedisKey(sourceId, cartToken);
+  if (!key) {
+    return;
+  }
   const value = ['itemsHash', newCartItemsHash];
   try {
     stats.increment('shopify_redis_calls', {
@@ -233,7 +242,7 @@ const updateCartItemsInRedis = async (cartToken, newCartItemsHash, metricMetadat
       writeKey: metricMetadata.writeKey,
       source: metricMetadata.source,
     });
-    await RedisDB.setVal(`${cartToken}`, value);
+    await RedisDB.setVal(key, value);
   } catch (e) {
     logger.debug(`{{SHOPIFY::}} itemsHash set call Failed due redis error ${e}`);
     stats.increment('shopify_redis_failures', {
@@ -251,11 +260,22 @@ const updateCartItemsInRedis = async (cartToken, newCartItemsHash, metricMetadat
  * @param {*} metricMetadata
  * @returns boolean
  */
-const checkAndUpdateCartItems = async (inputEvent, redisData, metricMetadata, shopifyTopic) => {
+const checkAndUpdateCartItems = async (
+  inputEvent,
+  redisData,
+  metricMetadata,
+  shopifyTopic,
+  sourceId,
+) => {
   const cartToken = inputEvent.token || inputEvent.id;
   if (!isDefinedAndNotNull(redisData)) {
     // eslint-disable-next-line no-param-reassign
-    redisData = await getDataFromRedis(cartToken, metricMetadata, SHOPIFY_TRACK_MAP[shopifyTopic]);
+    redisData = await getDataFromRedis(
+      cartToken,
+      metricMetadata,
+      SHOPIFY_TRACK_MAP[shopifyTopic],
+      sourceId,
+    );
   }
   const itemsHash = redisData?.itemsHash;
   if (isDefinedAndNotNull(itemsHash)) {
@@ -264,7 +284,7 @@ const checkAndUpdateCartItems = async (inputEvent, redisData, metricMetadata, sh
     if (!isCartValid) {
       return false;
     }
-    await updateCartItemsInRedis(cartToken, newCartItemsHash, metricMetadata);
+    await updateCartItemsInRedis(cartToken, newCartItemsHash, metricMetadata, sourceId);
   } else {
     const { created_at, updated_at, line_items } = inputEvent;
     const timeDifference = Date.parse(updated_at) - Date.parse(created_at);

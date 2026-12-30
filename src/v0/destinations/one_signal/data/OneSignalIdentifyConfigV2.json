@@ -1,5 +1,4 @@
 [
-  { "sourceKeys": "context.locale", "destKey": "properties.laguage", "required": false },
   { "sourceKeys": "context.ip", "destKey": "properties.ip", "required": false },
   { "sourceKeys": "context.timezone", "destKey": "properties.timezone_id", "required": false },
   { "sourceKeys": "context.location.latitude", "destKey": "properties.lat", "required": false },

@@ -64,7 +64,7 @@ Mapping `OneSignalIdentifyConfigV2.json`:
 
 | Destination                            | Source                                          |
 | -------------------------------------- | ----------------------------------------------- |
-| `properties.laguage`                   | `context.locale` (misspelled key)               |
+| `properties.language`                  | `context.locale` as a language code, e.g. `en`  |
 | `properties.ip`                        | `context.ip`                                    |
 | `properties.timezone_id`               | `context.timezone`                              |
 | `properties.lat` / `long`              | `context.location.latitude` / `longitude`       |

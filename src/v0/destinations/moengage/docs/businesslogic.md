@@ -82,6 +82,7 @@ The MoEngage destination transforms RudderStack events into MoEngage API calls u
 {
   "type": "event",
   "customer_id": "<user_identifier>",
+  "dedup_id": "<optional_event_id>",
   "actions": [
     {
       "action": "<event_name>",
@@ -106,6 +107,9 @@ The MoEngage destination transforms RudderStack events into MoEngage API calls u
 | `context.app.version`                                                                                         | `actions[0].app_version`          | No       | Application version                                             |
 | `timestamp` or `originalTimestamp`                                                                            | `actions[0].current_time`         | No       | Event timestamp                                                 |
 | `context.timezone`                                                                                            | `actions[0].user_timezone_offset` | No       | User timezone offset (converted to seconds)                     |
+| Field at the `deduplicationKey` path (e.g. `properties.event_id`)                                             | `dedup_id` (top level)            | No       | Non-empty string or number, including 0 (converted to string)   |
+
+**Deduplication Key** is an optional cloud-mode destination setting for both event-stream and Reverse ETL Track events, whether `useObjectData` is enabled or not. It does not remove the source field from `actions[0].attributes`. An empty or unset setting, missing path, null, empty string, boolean, object or array yields no `dedup_id`; the event still goes through, with no `messageId` fallback. Identify, Alias, device calls and device mode are unaffected. MoEngage must enable deduplication for the workspace. Use a value unique to each event: MoEngage can keep the first event and discard later events sharing its ID even if their attributes or timestamp changed.
 
 ### Alias Events
 

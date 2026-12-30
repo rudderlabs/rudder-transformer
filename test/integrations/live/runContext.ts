@@ -79,8 +79,9 @@ export class RunContextImpl implements RunContext {
         // eslint-disable-next-line no-await-in-loop
         await cleanup!();
       } catch (e) {
+        // Stack only: a raw Axios error also prints its request config, credentials included.
         // eslint-disable-next-line no-console
-        console.error('[live] cleanup failed', e);
+        console.error('[live] cleanup failed', e instanceof Error ? e.stack : 'unknown error');
       }
     }
   }

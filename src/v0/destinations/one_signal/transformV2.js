@@ -52,19 +52,15 @@ const identifyResponseBuilder = (message, { Config }) => {
   const tags = populateTags(message);
 
   const payload = constructPayload(message, mappingConfig[ConfigCategory.IDENTIFY_V2.name]);
-  payload.subscriptions = getSubscriptions(message, Config);
-  if (!payload.identity?.external_id) {
+  if (!payload?.identity?.external_id) {
     const alias = getOneSignalAliases(message);
-    if (Object.keys(alias).length > 0) {
-      payload.identity = alias;
-    } else if (!payload.subscriptions) {
-      // OneSignal creates an anonymous user when there is a subscription but no identity
-      throw new InstrumentationError(
-        'userId, any other alias or a valid subscription is required for identify',
-      );
+    if (Object.keys(alias).length === 0) {
+      throw new InstrumentationError('userId or any other alias is required for identify');
     }
+    payload.identity = alias;
   }
   payload.properties = removeInvalidProperties(payload.properties || {});
+  payload.subscriptions = getSubscriptions(message, Config);
   payload.properties.tags = tags;
   return responseBuilder(removeUndefinedAndNullValues(payload), Config);
 };

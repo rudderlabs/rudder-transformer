@@ -51,7 +51,11 @@ describe('getSubscriptions', () => {
     ['SDK Android', mobile({ type: 'Android', token: 'fcm' }), [['AndroidPush', 'fcm']]],
     ['a V2 type', mobile({ type: 'AndroidPush', token: 'fcm' }), [['AndroidPush', 'fcm']]],
     ['SDK Android with only a device id', mobile({ type: 'Android', id: 'id' }), undefined],
-    ['a V2 type with only a device id', mobile({ type: 'AndroidPush', id: 'id' }), undefined],
+    [
+      'a V2 type with only a device id',
+      mobile({ type: 'AndroidPush', id: 'id' }),
+      [['AndroidPush', 'id']],
+    ],
     ['SDK iOS with only a device id', mobile({ type: 'iOS', id: 'a1' }), undefined],
     ['an iOS token that is not hex', mobile({ type: 'iOS', token: 'xyz9' }), [['iOSPush', 'xyz9']]],
     ['an iOS token with a symbol', mobile({ type: 'ios', token: 'fcm:token' }), undefined],

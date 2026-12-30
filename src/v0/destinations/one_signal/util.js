@@ -105,8 +105,10 @@ const getDeviceDetails = (message) => {
     // Mapping device type when it is not present in the integrationsObject
     // if channel is mobile, checking for type from `context.device.type`
     if (message.channel === 'mobile') {
-      devicePayload.type = message.context?.device?.type;
-      devicePayload.token = message.context?.device?.token;
+      const { type, token, id } = message.context?.device || {};
+      devicePayload.type = type;
+      // The id is not a push token, so only the types V2 has always accepted fall back to it
+      devicePayload.token = token || (deviceTypesV2Enums.includes(type) ? id : undefined);
     }
     // Parsing the UA to get the browser info to map the device_type
     if (message.channel === 'web' && message.context?.userAgent) {

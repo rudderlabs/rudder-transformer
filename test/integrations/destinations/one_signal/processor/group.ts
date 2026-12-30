@@ -72,6 +72,76 @@ export const groupTests = [
   },
   {
     name: 'one_signal',
+    id: 'One Signal V2-test-group-success-2',
+    description:
+      'V2-> Group call takes each allowed tag from properties, and from traits when properties has no text value',
+    module: 'destination',
+    successCriteria: 'Request gets passed with 200 Status Code with allowed traits sent as tags',
+    feature: 'processor',
+    scenario: 'Framework+Buisness',
+    version: 'v0',
+    input: {
+      request: {
+        body: [
+          {
+            destination,
+            message: {
+              type: 'group',
+              userId: 'user@27',
+              groupId: 'group@27',
+              properties: { brand: 'from-properties', price: 5 },
+              traits: {
+                brand: 'from-traits',
+                price: '10',
+                firstName: 'Test',
+                notAllowed: 'value',
+              },
+            },
+          },
+        ],
+        method: 'POST',
+      },
+      pathSuffix: '',
+    },
+    output: {
+      response: {
+        status: 200,
+        body: [
+          {
+            output: {
+              version: '1',
+              type: 'REST',
+              method: 'POST',
+              endpoint,
+              headers,
+              params: {},
+              body: {
+                FORM: {},
+                JSON: {
+                  properties: {
+                    tags: {
+                      groupId: 'group@27',
+                      brand: 'from-properties',
+                      price: '10',
+                      firstName: 'Test',
+                    },
+                  },
+                  identity: { external_id: 'user@27' },
+                },
+                JSON_ARRAY: {},
+                XML: {},
+              },
+              files: {},
+              userId: '',
+            },
+            statusCode: 200,
+          },
+        ],
+      },
+    },
+  },
+  {
+    name: 'one_signal',
     id: 'One Signal V2-test-group-failure-1',
     description: 'V2-> No Group Id Passes',
     module: 'destination',

@@ -75,8 +75,11 @@ Mapping `OneSignalIdentifyConfigV2.json`:
 | `properties.tags`                      | `populateTags`                                  |
 | `subscriptions`                        | `getSubscriptions`                              |
 
-- No `userId`: `identity` = `integrations.one_signal.aliases`; if empty, error.
-- `subscriptions`: device subscription (`type` from integrations object, mobile `context.device.type`, or `<Browser>Push` for web; only kept when type is a valid OneSignal subscription type), plus `Email` / `SMS` subscriptions when toggles are on. Each has `token`, `device_model`, `device_os`; extra fields (`enabled`, `notification_types`, `session_time`, `session_count`, `app_version`, `test_type`) come from `traits.subscriptions.email|phone`.
+- No `userId`: `identity` = `integrations.one_signal.aliases`; if empty, error. Sending only a subscription would move it away from the user who already owns it.
+- `subscriptions`: device subscription plus `Email` / `SMS` subscriptions when toggles are on. Each has `token`, `device_model`, `device_os`; extra fields (`enabled`, `notification_types`, `session_time`, `session_count`, `app_version`, `test_type`) come from `traits.subscriptions.email|phone`.
+  - Device type comes from the integrations object, mobile `context.device.type`, or `<Browser>Push` for web. V1 numeric types and SDK names (`ios`, `Android`) are mapped to User Model types; unknown types are skipped.
+  - On mobile, the token is `context.device.token`. Without it, User Model types such as `AndroidPush` use `context.device.id`; SDK names (`ios`, `Android`) get no device subscription, because the id is not a push token.
+- OneSignal rejects the whole request when one field is invalid, so these are left out and the rest is sent: an email that is not valid, a phone that is not E.164, an iOS token with anything but letters and digits, a timezone that is not an IANA name, and the location unless both latitude and longitude are numbers in range.
 
 ### Track
 
@@ -84,10 +87,11 @@ Body: `identity` (`external_id` or aliases), `properties.tags` (`<event>: true` 
 
 - From `properties.products[]`: `{ sku, iso, count: quantity, amount }`
 - Else from top-level `properties.sku/iso/quantity/amount` (omitted when all empty)
+- `sku`, `iso` and `amount` are sent as strings. `count` is sent only when it is a whole number.
 
 ### Group
 
-Body: `identity`, `properties.tags` with `groupId` and allowed properties.
+Body: `identity`, `properties.tags` with `groupId` and allowed properties. Each allowed property is read from `properties`, else from `traits` / `context.traits`.
 
 ## Example (V1 Track)
 

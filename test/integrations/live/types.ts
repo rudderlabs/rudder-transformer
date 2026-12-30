@@ -126,7 +126,8 @@ interface PipelineStep extends Step {
   // The response predicate must return a boolean; the runner reports only the endpoint and HTTP
   // status on failure, never the request or partner body (both may contain credentials).
   expectedRequests?: readonly {
-    endpoint: string;
+    // Exact path, or a pattern when the path contains an account id: failures print this value.
+    endpoint: string | RegExp;
     // Assert an exclusive non-empty GZIP body when this route is expected to compress.
     bodyFormat?: 'GZIP';
     accepts: (status: number, body: unknown) => boolean;

@@ -200,7 +200,7 @@ export const identifyTests = [
                 traits: {
                   ...commonTraits,
                   email: 'example@abc.com',
-                  phone: '12345678',
+                  phone: '+14155550100',
                   subscriptions: {
                     email: {
                       enabled: true,
@@ -244,7 +244,7 @@ export const identifyTests = [
                 FORM: {},
                 JSON: {
                   properties: {
-                    tags: { ...commonTags, email: 'example@abc.com', phone: '12345678' },
+                    tags: { ...commonTags, email: 'example@abc.com', phone: '+14155550100' },
                     laguage: 'en-US',
                     created_at: 1609693373,
                     last_active: 1609693373,
@@ -271,7 +271,7 @@ export const identifyTests = [
                     {
                       device_model: 'dummy model',
                       device_os: '1.0.0',
-                      token: '12345678',
+                      token: '+14155550100',
                       type: 'SMS',
                     },
                   ],
@@ -292,7 +292,7 @@ export const identifyTests = [
   {
     name: 'one_signal',
     id: 'One Signal V2-test-identify-failure-1',
-    description: 'V2-> Identify call without any aliases',
+    description: 'V2-> Identify call with a push token but without userId or aliases',
     module: 'destination',
     successCriteria:
       'Request gets passed with 200 Status Code and failure happened due no aliases present',
@@ -306,7 +306,8 @@ export const identifyTests = [
             destination,
             message: {
               type: 'identify',
-              channel: 'server',
+              channel: 'mobile',
+              context: { device: { type: 'Android', token: 'fcm-token' } },
               rudderId: '8f8fa6b5-8e24-489c-8e22-61f23f2e364f',
               messageId: '2116ef8c-efc3-4ca4-851b-02ee60dad6ff',
               anonymousId: '97c46c81-3140-456d-b2a9-690d70aaca35',
@@ -333,6 +334,71 @@ export const identifyTests = [
               module: 'destination',
             },
             statusCode: 400,
+          },
+        ],
+      },
+    },
+  },
+  {
+    name: 'one_signal',
+    id: 'One Signal V2-test-identify-success-4',
+    description:
+      'V2-> Mobile identify keeps the push and email subscriptions when the phone and timezone are invalid',
+    module: 'destination',
+    successCriteria: 'Request gets passed with 200 Status Code',
+    feature: 'processor',
+    scenario: 'Framework+Buisness',
+    version: 'v0',
+    input: {
+      request: {
+        body: [
+          {
+            destination,
+            message: {
+              type: 'identify',
+              userId: 'user@27',
+              channel: 'mobile',
+              context: {
+                device: { type: 'Android', token: 'fcm-token', id: 'device-id' },
+                timezone: 'GMT+0100',
+                traits: { email: 'test@example.com', phone: '(415) 555-0100' },
+              },
+            },
+          },
+        ],
+        method: 'POST',
+      },
+      pathSuffix: '',
+    },
+    output: {
+      response: {
+        status: 200,
+        body: [
+          {
+            output: {
+              version: '1',
+              type: 'REST',
+              method: 'POST',
+              endpoint,
+              headers,
+              params: {},
+              body: {
+                FORM: {},
+                JSON: {
+                  identity: { external_id: 'user@27' },
+                  properties: { tags: { email: 'test@example.com', phone: '(415) 555-0100' } },
+                  subscriptions: [
+                    { type: 'AndroidPush', token: 'fcm-token' },
+                    { type: 'Email', token: 'test@example.com' },
+                  ],
+                },
+                JSON_ARRAY: {},
+                XML: {},
+              },
+              files: {},
+              userId: '',
+            },
+            statusCode: 200,
           },
         ],
       },

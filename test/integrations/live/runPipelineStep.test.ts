@@ -317,6 +317,18 @@ describe('runPipelineStep — gzip vendor assertions', () => {
     expect(error).not.toContain('plain text');
   });
 
+  it('matches an endpoint pattern, and prints only the pattern when it does not match', async () => {
+    const http = liveHttp({ JSON: { key: secret } });
+    const accepts = expected.accepts;
+    await expect(run(step({ endpoint: /^\/coll[a-z]+$/, accepts }), http)).resolves.toBeUndefined();
+    const error = await run(step({ endpoint: /^\/apps\/[^/]+$/, accepts }), http).then(
+      () => '',
+      (e: Error) => e.message,
+    );
+    expect(error).toContain('expected endpoint /^\\/apps\\/[^/]+$/, got another path');
+    expect(error).not.toContain('/collect');
+  });
+
   it('rejects a mismatched endpoint without leaking the request', async () => {
     const error = await run(
       step({ ...expected, endpoint: '/different' }),

@@ -1,3 +1,5 @@
+const moment = require('moment-timezone');
+const validator = require('validator');
 const { InstrumentationError } = require('@rudderstack/integrations-lib');
 const {
   getIntegrationsObj,
@@ -6,8 +8,13 @@ const {
   constructPayload,
   removeUndefinedAndNullValues,
 } = require('../../util');
-const { ConfigCategory, mappingConfig, deviceTypesV2Enums } = require('./config');
-const { isDefinedAndNotNullAndNotEmpty } = require('../../util');
+const {
+  ConfigCategory,
+  mappingConfig,
+  deviceTypesV2Enums,
+  deviceTypeToV2Type,
+} = require('./config');
+const { isDefinedAndNotNull, isDefinedAndNotNullAndNotEmpty } = require('../../util');
 // For mapping device_type value
 const deviceTypeMapping = {
   android: 1,
@@ -89,18 +96,19 @@ const populateDeviceType = (message, payload) => {
 const getDeviceDetails = (message) => {
   const integrationsObj = getIntegrationsObj(message, 'one_signal');
   const devicePayload = {};
-  if (integrationsObj?.deviceType && integrationsObj?.identifier) {
-    devicePayload.type = integrationsObj.deviceType;
+  const deviceType = integrationsObj?.deviceType;
+  // 0 is the V1 device type for iOS
+  if ((deviceType || deviceType === 0) && integrationsObj.identifier) {
+    devicePayload.type = deviceType;
     devicePayload.token = integrationsObj.token || integrationsObj.identifier;
-  }
-  // Mapping device type when it is not present in the integrationsObject
-  if (!devicePayload.type) {
+  } else {
+    // Mapping device type when it is not present in the integrationsObject
     // if channel is mobile, checking for type from `context.device.type`
     if (message.channel === 'mobile') {
-      devicePayload.type = message.context?.device?.type;
-      devicePayload.token = message.context?.device?.token
-        ? message.context.device.token
-        : message.context?.device?.id;
+      const { type, token, id } = message.context?.device || {};
+      devicePayload.type = type;
+      // The id is not a push token, so only the types V2 has always accepted fall back to it
+      devicePayload.token = token || (deviceTypesV2Enums.includes(type) ? id : undefined);
     }
     // Parsing the UA to get the browser info to map the device_type
     if (message.channel === 'web' && message.context?.userAgent) {
@@ -109,11 +117,25 @@ const getDeviceDetails = (message) => {
       devicePayload.token = message.anonymousId;
     }
   }
+  devicePayload.type =
+    deviceTypeToV2Type[String(devicePayload.type).toLowerCase()] || devicePayload.type;
   if (!deviceTypesV2Enums.includes(devicePayload.type)) {
     return {}; // No device related information available
   }
   return devicePayload;
 };
+// OneSignal rejects the whole request when these fields have the wrong type
+const toStringIfDefined = (value) => (isDefinedAndNotNull(value) ? String(value) : undefined);
+const buildPurchase = (product) => {
+  const count = Number(product?.quantity || NaN);
+  return removeUndefinedAndNullValues({
+    sku: toStringIfDefined(product?.sku),
+    iso: toStringIfDefined(product?.iso),
+    count: Number.isInteger(count) ? count : undefined,
+    amount: toStringIfDefined(product?.amount),
+  });
+};
+
 /**
  * This function maps and returns the product purchases details built from input message.properties.products
  * @param {*} message
@@ -123,19 +145,9 @@ const getProductPurchasesDetails = (message) => {
   const { properties } = message;
   const purchases = properties?.products;
   if (purchases && Array.isArray(purchases)) {
-    return purchases.map((product) => ({
-      sku: product.sku,
-      iso: product.iso,
-      count: product.quantity,
-      amount: product.amount,
-    }));
+    return purchases.map(buildPurchase);
   }
-  const purchaseObject = removeUndefinedAndNullValues({
-    sku: properties?.sku,
-    iso: properties?.iso,
-    count: properties?.quantity,
-    amount: properties?.amount,
-  });
+  const purchaseObject = buildPurchase(properties);
   return Object.keys(purchaseObject).length > 0 ? [purchaseObject] : [];
 };
 
@@ -170,6 +182,35 @@ const constructSubscription = (message, subscriptionType, token, subscriptionFie
   return deviceSubscriptionPayload;
 };
 
+// OneSignal rejects the whole user when any one subscription token is invalid
+const tokenValidators = {
+  iOSPush: (token) => /^[\da-z]+$/i.test(token),
+  Email: (token) => validator.isEmail(token),
+  SMS: (token) => /^\+[1-9]\d{1,14}$/.test(token),
+};
+const hasValidToken = ({ type, token }) => tokenValidators[type]?.(String(token)) ?? true;
+
+const intlTimezones = new Set(Intl.supportedValuesOf('timeZone'));
+// moment ignores case but OneSignal does not; Intl adds zones newer than moment's data
+const isValidTimezone = (timezone) =>
+  moment.tz.zone(String(timezone))?.name === timezone || intlTimezones.has(timezone);
+
+/**
+ * Removes the properties for which OneSignal would reject the whole user
+ * @param {*} properties
+ * @returns
+ */
+const removeInvalidProperties = ({ timezone_id: timezone, lat, long, ...rest }) => {
+  // OneSignal would combine a single coordinate with the other one already stored
+  const hasValidLocation = Math.abs(lat) <= 90 && Math.abs(long) <= 180;
+  return removeUndefinedAndNullValues({
+    ...rest,
+    timezone_id: isValidTimezone(timezone) ? timezone : undefined,
+    lat: hasValidLocation ? Number(lat) : undefined,
+    long: hasValidLocation ? Number(long) : undefined,
+  });
+};
+
 /**
  * This function constructs subscriptions list from message and returns subscriptions list
  * @param {*} message
@@ -201,7 +242,8 @@ const getSubscriptions = (message, Config) => {
       subscriptions.push(constructSubscription(message, 'SMS', token, 'phone'));
     }
   }
-  return subscriptions.length > 0 ? subscriptions : undefined;
+  const validSubscriptions = subscriptions.filter(hasValidToken);
+  return validSubscriptions.length > 0 ? validSubscriptions : undefined;
 };
 
 /**
@@ -222,4 +264,5 @@ module.exports = {
   getProductPurchasesDetails,
   getSubscriptions,
   getOneSignalAliases,
+  removeInvalidProperties,
 };

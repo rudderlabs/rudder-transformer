@@ -110,7 +110,11 @@ const assertRequest = (
   expected: NonNullable<PipelineStep['expectedRequests']>[number],
 ): void => {
   const endpoint = new URL(request.endpoint).pathname;
-  if (endpoint !== expected.endpoint) {
+  const matches =
+    expected.endpoint instanceof RegExp
+      ? expected.endpoint.test(endpoint)
+      : endpoint === expected.endpoint;
+  if (!matches) {
     throw new Error(
       `[live:${destination}] expected endpoint ${expected.endpoint}, got another path`,
     );
@@ -123,7 +127,9 @@ const assertRequest = (
         (format) => format !== 'GZIP' && Object.keys(request.body?.[format] ?? {}).length > 0,
       ))
   ) {
-    throw new Error(`[live:${destination}:${endpoint}] expected exclusive non-empty GZIP payload`);
+    throw new Error(
+      `[live:${destination}:${expected.endpoint}] expected exclusive non-empty GZIP payload`,
+    );
   }
 };
 

@@ -8,10 +8,10 @@ const commonTrackTags = {
 
 const purchases = [
   {
-    sku: 3,
+    sku: '3',
     iso: 'iso',
     count: 2,
-    amount: 100,
+    amount: '100',
   },
 ];
 

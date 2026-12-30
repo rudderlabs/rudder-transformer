@@ -1,4 +1,9 @@
-const { getOneSignalAliases } = require('./util');
+const {
+  getOneSignalAliases,
+  getProductPurchasesDetails,
+  getSubscriptions,
+  removeInvalidProperties,
+} = require('./util');
 
 describe('getOneSignalAliases', () => {
   // returns aliases when integrationsObj contains aliases
@@ -31,5 +36,92 @@ describe('getOneSignalAliases', () => {
     const message = null;
     const result = getOneSignalAliases(message);
     expect(result).toEqual({});
+  });
+});
+
+describe('getSubscriptions', () => {
+  const iosToken = 'a1'.repeat(32);
+  const mobile = (device) => ({ channel: 'mobile', context: { device } });
+  const override = (deviceType, identifier) => ({
+    integrations: { one_signal: { deviceType, identifier } },
+  });
+  const user = (traits) => ({ context: { traits } });
+  const cases = [
+    ['SDK iOS', mobile({ type: 'iOS', token: iosToken }), [['iOSPush', iosToken]]],
+    ['SDK Android', mobile({ type: 'Android', token: 'fcm' }), [['AndroidPush', 'fcm']]],
+    ['a V2 type', mobile({ type: 'AndroidPush', token: 'fcm' }), [['AndroidPush', 'fcm']]],
+    ['SDK Android with only a device id', mobile({ type: 'Android', id: 'id' }), undefined],
+    [
+      'a V2 type with only a device id',
+      mobile({ type: 'AndroidPush', id: 'id' }),
+      [['AndroidPush', 'id']],
+    ],
+    ['SDK iOS with only a device id', mobile({ type: 'iOS', id: 'a1' }), undefined],
+    ['an iOS token that is not hex', mobile({ type: 'iOS', token: 'xyz9' }), [['iOSPush', 'xyz9']]],
+    ['an iOS token with a symbol', mobile({ type: 'ios', token: 'fcm:token' }), undefined],
+    ['an unknown type', mobile({ type: 'constructor', token: 'x' }), undefined],
+    ['a V1 numeric type', override(1, 'fcm'), [['AndroidPush', 'fcm']]],
+    ['the V1 numeric type 0', override(0, iosToken), [['iOSPush', iosToken]]],
+    [
+      'the V1 numeric type 0 ahead of the device context',
+      { ...mobile({ type: 'Android', token: 'fcm' }), ...override(0, iosToken) },
+      [['iOSPush', iosToken]],
+    ],
+    ['a V1 numeric string type', override('0', iosToken), [['iOSPush', iosToken]]],
+    ['a lowercase email type', override('email', 'a@example.com'), [['Email', 'a@example.com']]],
+    [
+      'an invalid phone next to a valid email',
+      user({ email: 'a@example.com', phone: '(415) 555-0100' }),
+      [['Email', 'a@example.com']],
+    ],
+    [
+      'an invalid email next to a valid phone',
+      user({ email: 'not-an-email', phone: '+14155550100' }),
+      [['SMS', '+14155550100']],
+    ],
+  ];
+  it.each(cases)('handles %s', (_, message, expected) => {
+    const result = getSubscriptions(message, { emailDeviceType: true, smsDeviceType: true });
+    expect(result?.map(({ type, token }) => [type, token])).toEqual(expected);
+  });
+});
+
+describe('removeInvalidProperties', () => {
+  const cases = [
+    [
+      { timezone_id: 'Europe/Paris', lat: 0, long: -180 },
+      { timezone_id: 'Europe/Paris', lat: 0, long: -180 },
+    ],
+    [{ timezone_id: 'GMT+0100', country: 'US' }, { country: 'US' }],
+    [{ timezone_id: 'America/Coyhaique' }, { timezone_id: 'America/Coyhaique' }],
+    [{ timezone_id: 'europe/paris' }, {}],
+    [{ timezone_id: 5 }, {}],
+    [
+      { lat: '48.8', long: '2.3' },
+      { lat: 48.8, long: 2.3 },
+    ],
+    [{ lat: 48.8, long: 181 }, {}],
+    [{ lat: 'north', long: 2.3 }, {}],
+    [{ lat: '48,8', long: '2,3' }, {}],
+    [{ lat: 'north' }, {}],
+  ];
+  it.each(cases)('%j -> %j', (properties, expected) => {
+    expect(removeInvalidProperties(properties)).toEqual(expected);
+  });
+});
+
+describe('getProductPurchasesDetails', () => {
+  const cases = [
+    [
+      { products: [{ sku: 3, iso: 'USD', quantity: '2', amount: 10.5 }] },
+      [{ sku: '3', iso: 'USD', count: 2, amount: '10.5' }],
+    ],
+    [{ products: [{ sku: 'S', quantity: 1.5 }] }, [{ sku: 'S' }]],
+    [{ amount: 50 }, [{ amount: '50' }]],
+    [{ plan: 'pro', quantity: null }, []],
+    [undefined, []],
+  ];
+  it.each(cases)('%j -> %j', (properties, expected) => {
+    expect(getProductPurchasesDetails({ properties })).toEqual(expected);
   });
 });

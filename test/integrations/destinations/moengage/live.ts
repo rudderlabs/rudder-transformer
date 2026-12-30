@@ -12,18 +12,12 @@ const agent = new Agent({ keepAlive: false });
 const postToMoEngage = async (ctx: RunContext, path: string, body: Record<string, unknown>) => {
   const { apiId, apiKey, region } = ctx.liveSecret.config as Record<string, string>;
   const { origin } = new URL(endpoints[region].track);
-  try {
-    const { data } = await axios.post(`${origin}/v1/${path}?app_id=${apiId}`, body, {
-      auth: { username: apiId, password: apiKey },
-      httpsAgent: agent,
-      timeout: 15000,
-    });
-    return data;
-  } catch (err) {
-    // The raw Axios error carries the API key, and the live runner logs cleanup errors in full.
-    const reason = axios.isAxiosError(err) ? (err.response?.status ?? err.code) : 'unknown error';
-    throw new Error(`MoEngage ${path} request failed: ${reason}`);
-  }
+  const { data } = await axios.post(`${origin}/v1/${path}?app_id=${apiId}`, body, {
+    auth: { username: apiId, password: apiKey },
+    httpsAgent: agent,
+    timeout: 15000,
+  });
+  return data;
 };
 
 const verifyUser = async (ctx: RunContext, userId: string, expected: Record<string, unknown>) => {

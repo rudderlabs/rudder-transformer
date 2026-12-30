@@ -6,24 +6,24 @@
 
 Facebook Custom Audience supports the following user identifier fields:
 
-| Field             | Description                     | Format Requirements              | Hashing |
-| ----------------- | ------------------------------- | -------------------------------- | ------- |
-| `EMAIL`           | Email address                   | Lowercase, trimmed               | Yes     |
-| `PHONE`           | Phone number                    | Numeric only, no leading zeros   | Yes     |
-| `GEN`             | Gender                          | 'f' or 'm'                       | Yes     |
-| `MADID`           | Mobile Advertising ID           | Lowercase                        | No      |
-| `EXTERN_ID`       | External ID                     | As provided                      | No      |
-| `DOBY`            | Date of Birth Year              | YYYY format, no dots             | Yes     |
-| `DOBM`            | Date of Birth Month             | MM format, zero-padded           | Yes     |
-| `DOBD`            | Date of Birth Day               | DD format, zero-padded           | Yes     |
-| `LN`              | Last Name                       | Lowercase, special chars removed | Yes     |
-| `FN`              | First Name                      | Lowercase, special chars removed | Yes     |
-| `FI`              | First Initial                   | Lowercase, limited special chars | Yes     |
-| `CT`              | City                            | Lowercase, alphanumeric only     | Yes     |
-| `ST`              | State                           | Lowercase, alphanumeric only     | Yes     |
-| `ZIP`             | Zip Code                        | Lowercase, no spaces             | Yes     |
-| `COUNTRY`         | Country                         | Lowercase                        | Yes     |
-| `LOOKALIKE_VALUE` | Value for value-based audiences | Numeric, ≥ 0                     | No      |
+| Field             | Description                     | Format Requirements                                         | Hashing                 |
+| ----------------- | ------------------------------- | ----------------------------------------------------------- | ----------------------- |
+| `EMAIL`           | Email address                   | Lowercase, trimmed                                          | Yes                     |
+| `PHONE`           | Phone number                    | Numeric only, no leading zeros                              | Yes                     |
+| `GEN`             | Gender                          | 'f' or 'female' → 'f'; 'm' or 'male' → 'm'; otherwise blank | Yes (recognised values) |
+| `MADID`           | Mobile Advertising ID           | Lowercase                                                   | No                      |
+| `EXTERN_ID`       | External ID                     | As provided                                                 | No                      |
+| `DOBY`            | Date of Birth Year              | YYYY format, no dots                                        | Yes                     |
+| `DOBM`            | Date of Birth Month             | MM format, zero-padded                                      | Yes                     |
+| `DOBD`            | Date of Birth Day               | DD format, zero-padded                                      | Yes                     |
+| `LN`              | Last Name                       | Lowercase, special chars removed                            | Yes                     |
+| `FN`              | First Name                      | Lowercase, special chars removed                            | Yes                     |
+| `FI`              | First Initial                   | Lowercase, limited special chars                            | Yes                     |
+| `CT`              | City                            | Lowercase, alphanumeric only                                | Yes                     |
+| `ST`              | State                           | Lowercase, alphanumeric only                                | Yes                     |
+| `ZIP`             | Zip Code                        | Lowercase, no spaces                                        | Yes                     |
+| `COUNTRY`         | Country                         | Lowercase                                                   | Yes                     |
+| `LOOKALIKE_VALUE` | Value for value-based audiences | Numeric, ≥ 0                                                | No                      |
 
 ### Field Validation Rules
 
@@ -43,10 +43,10 @@ Facebook Custom Audience supports the following user identifier fields:
 
 #### GEN (Gender)
 
-- **Input**: Various gender representations
-- **Processing**: Normalize to 'f' or 'm'
-- **Logic**: 'f' or 'female' (case-insensitive) → 'f', everything else → 'm'
-- **Hashing**: SHA-256 applied
+- **Input**: Gender value
+- **Processing**: Trim and lowercase before mapping; `f`/`female` → `f`, `m`/`male` → `m` (case-insensitive)
+- **Unrecognised or empty values**: Leave the `GEN` position blank in the data row; do not hash it or substitute `m`. Other valid identifiers in the row are still sent; a row with no valid fields is rejected.
+- **Hashing**: SHA-256 applies only to a recognised normalized value when hashing is enabled. With `disableFormat=true`, normalization is skipped; pre-hashed values pass through when hashing is disabled.
 
 #### Date Fields (DOBY, DOBM, DOBD)
 

@@ -1,5 +1,10 @@
 import sha256 from 'sha256';
-import { getDataSource, responseBuilderSimple, processAndAppendDataElement } from './util';
+import {
+  getDataSource,
+  responseBuilderSimple,
+  processAndAppendDataElement,
+  prepareDataField,
+} from './util';
 import { getEndPoint, ENDPOINT_PATH } from './config';
 jest.mock('../../../util/stats', () => ({
   increment: jest.fn(),
@@ -246,6 +251,71 @@ describe('FB_custom_audience utils test', () => {
     });
 
     describe('normalization', () => {
+      describe('GEN', () => {
+        const recognizedCases = [
+          { input: 'f', normalized: 'f' },
+          { input: 'female', normalized: 'f' },
+          { input: ' FEmALe ', normalized: 'f' },
+          { input: 'm', normalized: 'm' },
+          { input: 'male', normalized: 'm' },
+          { input: ' MAle ', normalized: 'm' },
+        ];
+        const unrecognizedCases = ['unknown', 'other', 'femle', 'mal', '', '   '];
+
+        it.each(recognizedCases)('hashes "$input" as "$normalized"', ({ input, normalized }) => {
+          expect(normalize('GEN', input)).toBe(sha256(normalized));
+        });
+
+        it.each(unrecognizedCases)('leaves "$input" blank instead of hashing it', (input) => {
+          expect(normalize('GEN', input)).toBe('');
+        });
+
+        it('keeps the GEN slot blank while sending a row with a valid EMAIL', () => {
+          expect(
+            prepareDataField(
+              ['GEN', 'EMAIL'],
+              [{ GEN: 'unknown', EMAIL: 'USER@example.com' }],
+              true,
+              false,
+              TEST_DESTINATION_ID,
+              TEST_WORKSPACE_ID,
+            ),
+          ).toEqual([['', sha256('user@example.com')]]);
+        });
+
+        it.each(['unknown', '', '   '])(
+          'rejects a row with no other valid identifier (GEN: "%s")',
+          (gender) => {
+            expect(() =>
+              prepareDataField(
+                ['GEN', 'EMAIL'],
+                [{ GEN: gender, EMAIL: '' }],
+                true,
+                false,
+                TEST_DESTINATION_ID,
+                TEST_WORKSPACE_ID,
+              ),
+            ).toThrow(
+              'All user properties [GEN, EMAIL] are invalid or null. At least one valid field is required.',
+            );
+          },
+        );
+
+        it('does not format GEN when disableFormat is true', () => {
+          expect(
+            processAndAppendDataElement(
+              [],
+              true,
+              true,
+              'GEN',
+              'unknown',
+              TEST_WORKSPACE_ID,
+              TEST_DESTINATION_ID,
+            ),
+          ).toEqual([sha256('unknown')]);
+        });
+      });
+
       describe('PHONE', () => {
         const cases = [
           { input: '+1 (650) 555-1212', normalized: '16505551212' },

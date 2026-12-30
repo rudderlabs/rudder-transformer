@@ -7,7 +7,8 @@ import { executeCommonValidations } from '../../util/regulation-api';
 import { DEL_MAX_BATCH_SIZE } from './config';
 import { getUserIdBatches } from '../../util/deleteUserUtils';
 import { JSON_MIME_TYPE } from '../../util/constant';
-import type { BrazeDeleteUserEvent, BrazeDestinationConfig } from './types';
+import type { BrazeDeleteUserEvent, BrazeDestination, BrazeDestinationConfig } from './types';
+import { getEndpointFromConfig } from './util';
 
 const userDeletionHandler = async (
   userAttributes: BrazeDeleteUserEvent['userAttributes'],
@@ -20,17 +21,8 @@ const userDeletionHandler = async (
   if (!dataCenter || !restApiKey) {
     throw new ConfigurationError('data center / api key for deletion not present');
   }
-  // Endpoints different for different data centers.
-  // DOC: https://www.braze.com/docs/user_guide/administrative/access_braze/braze_instances/
-  // Example Data Center: "EU-01", "US-01"
-  let endPoint;
   const endpointPath = '/users/delete';
-  const dataCenterArr = dataCenter.trim().split('-');
-  if (dataCenterArr[0].toLowerCase() === 'eu') {
-    endPoint = `https://rest.fra-${dataCenterArr[1]}.braze.eu/users/delete`;
-  } else {
-    endPoint = `https://rest.iad-${dataCenterArr[1]}.braze.com/users/delete`;
-  }
+  const endPoint = `${getEndpointFromConfig({ Config: config } as BrazeDestination)}${endpointPath}`;
 
   // https://www.braze.com/docs/api/endpoints/user_data/post_user_delete/
   const batchEvents = getUserIdBatches(userAttributes, DEL_MAX_BATCH_SIZE);

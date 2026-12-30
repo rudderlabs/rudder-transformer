@@ -1,4 +1,26 @@
-const { getOneSignalAliases } = require('./util');
+const { getLanguage, getOneSignalAliases } = require('./util');
+
+describe('getLanguage', () => {
+  const cases = [
+    ['en-US', 'en'],
+    ['pt_BR', 'pt'],
+    ['FR', 'fr'],
+    ['iw-IL', 'he'],
+    ['zh-CN', 'zh-Hans'],
+    ['zh-TW', 'zh-Hant'],
+    ['ta-IN', undefined],
+    ['fil-PH', undefined],
+    ['und', undefined],
+    ['not a locale', undefined],
+    ['', undefined],
+    [null, undefined],
+    [undefined, undefined],
+    [5, undefined],
+  ];
+  it.each(cases)('%j -> %j', (locale, expected) => {
+    expect(getLanguage(locale)).toBe(expected);
+  });
+});
 
 describe('getOneSignalAliases', () => {
   // returns aliases when integrationsObj contains aliases

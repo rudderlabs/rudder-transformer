@@ -15,6 +15,7 @@ const {
 } = require('../../util');
 const {
   populateTags,
+  getLanguage,
   getProductPurchasesDetails,
   getSubscriptions,
   getOneSignalAliases,
@@ -64,6 +65,7 @@ const identifyResponseBuilder = (message, { Config }) => {
   }
   payload.subscriptions = getSubscriptions(message, Config);
   payload.properties.tags = tags;
+  payload.properties.language = getLanguage(message.context?.locale);
   return responseBuilder(removeUndefinedAndNullValues(payload), Config);
 };
 

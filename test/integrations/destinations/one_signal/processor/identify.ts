@@ -58,7 +58,7 @@ export const identifyTests = [
                 JSON: {
                   properties: {
                     tags: commonTags,
-                    laguage: 'en-US',
+                    language: 'en',
                     created_at: 1609693373,
                     last_active: 1609693373,
                   },
@@ -139,7 +139,7 @@ export const identifyTests = [
                 JSON: {
                   properties: {
                     tags: commonTags,
-                    laguage: 'en-US',
+                    language: 'en',
                     created_at: 1609693373,
                     last_active: 1609693373,
                   },
@@ -245,7 +245,7 @@ export const identifyTests = [
                 JSON: {
                   properties: {
                     tags: { ...commonTags, email: 'example@abc.com', phone: '12345678' },
-                    laguage: 'en-US',
+                    language: 'en',
                     created_at: 1609693373,
                     last_active: 1609693373,
                   },

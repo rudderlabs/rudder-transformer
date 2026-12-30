@@ -44,6 +44,30 @@ const populateTags = (message) => {
   return undefined;
 };
 
+// https://documentation.onesignal.com/docs/en/multi-language-messaging#supported-languages
+const supportedLanguages = new Set(
+  (
+    'ar az bs bg ca zh-Hans zh-Hant hr cs da nl en et fi fr ka de el he hi hu id it ja ko lv lt ' +
+    'ms nb fa pl pt pa ro ru sr sk es sv th tr uk vi'
+  ).split(' '),
+);
+
+/**
+ * Converts a locale such as en-US to a language code that OneSignal supports
+ * @param {*} locale
+ * @returns string, or undefined when OneSignal does not support the language
+ */
+const getLanguage = (locale) => {
+  try {
+    const parsed = new Intl.Locale(String(locale).replaceAll('_', '-'));
+    // Chinese is the only language OneSignal identifies by script
+    const code = parsed.language === 'zh' ? `zh-${parsed.maximize().script}` : parsed.language;
+    return supportedLanguages.has(code) ? code : undefined;
+  } catch {
+    return undefined; // Not a valid locale
+  }
+};
+
 /**
  * This function is used to populate device_type required for creating a device
  * @param {*} message
@@ -219,6 +243,7 @@ const getOneSignalAliases = (message) => {
 module.exports = {
   populateDeviceType,
   populateTags,
+  getLanguage,
   getProductPurchasesDetails,
   getSubscriptions,
   getOneSignalAliases,

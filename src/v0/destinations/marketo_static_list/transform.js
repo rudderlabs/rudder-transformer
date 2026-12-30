@@ -11,7 +11,8 @@ const {
 const { JSON_MIME_TYPE } = require('../../util/constant');
 const { getIds, validateMessageType, authCache } = require('./util');
 const { getDestinationExternalID, defaultRequestConfig } = require('../../util');
-const { formatConfig, MAX_LEAD_IDS_SIZE } = require('./config');
+const { MAX_LEAD_IDS_SIZE } = require('./config');
+const { formatConfig } = require('../marketo/config');
 const { getAuthToken } = require('../marketo/util');
 const { processRecordInputs } = require('./transformV2');
 const { CommonUtils } = require('../../../util/common');

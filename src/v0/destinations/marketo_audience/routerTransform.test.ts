@@ -208,6 +208,12 @@ describe('MARKETO_AUDIENCE router transform', () => {
     );
   });
 
+  it('ignores an ID key inside the destination config when reading the cached token', async () => {
+    authCache.set('dest-2', 'token-of-dest-2');
+    const results = await run([row(1, { id: '101' }, { config: { ID: 'dest-2' } })]);
+    expect(requestOf(forJob(results, 1))?.headers).toEqual(HEADERS);
+  });
+
   it('retries every row when Marketo returns a token that expires now', async () => {
     mockHttpGet.mockResolvedValue(tokenResponse(0));
 

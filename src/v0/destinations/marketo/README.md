@@ -82,7 +82,7 @@ Made during transformation (before delivery) for both `identify` and `track`:
 | Lookup by ID    | `GET /rest/v1/leads.json?filterType=userId\|anonymousId&filterValues=...`                 | No external ID and no email. Requires `userId`/`anonymousId` custom lead fields in Marketo. |
 | Create lead     | `POST /rest/v1/leads.json` (`action: createOrUpdate`, `lookupField: userId\|anonymousId`) | Lookup found nothing and `createIfNotExist` is on.                                          |
 
-Lead IDs are cached for 1 day (`USER_LEAD_CACHE_TTL`) in `MARKETO_EMAIL_LEAD` and `MARKETO_USER_ID_LEAD`. Note that the "create lead" call writes to Marketo during transformation, outside the delivery retry path.
+Lead IDs are cached per destination ID for 1 day (`USER_LEAD_CACHE_TTL`) in `MARKETO_EMAIL_LEAD` and `MARKETO_USER_ID_LEAD`. Note that the "create lead" call writes to Marketo during transformation, outside the delivery retry path.
 
 ### Proxy Delivery
 

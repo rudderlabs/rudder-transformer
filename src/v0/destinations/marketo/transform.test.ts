@@ -81,4 +81,25 @@ describe('marketo router transform', () => {
     expect(await leadIdFor(identify('dest-a', 'acct-a', message))).toBe(111);
     expect(await leadIdFor(identify('dest-b', 'acct-b', message, { ID: 'dest-a' }))).toBe(222);
   });
+
+  it.each([
+    { name: 'no identifier', message: { traits: { plan: 'x' } } },
+    { name: 'an empty anonymousId', message: { anonymousId: '', traits: { plan: 'x' } } },
+    { name: 'an unknown email and no ids', message: { traits: { email: 'd@example.com' } } },
+    { name: 'an object as email', message: { traits: { email: { value: 'd@example.com' } } } },
+    { name: 'an object as userId', message: { userId: { id: 1 }, traits: { plan: 'x' } } },
+  ])('aborts without creating a lead for an event with $name', async ({ message }) => {
+    leadExists = false;
+    const event = identify('dest-a', 'acct-a', message);
+    const [output] = await processRouterDest([event], {});
+    expect(output).toEqual({
+      metadata: [event.metadata],
+      destination: event.destination,
+      batched: false,
+      statusCode: 400,
+      error: 'email, userId or anonymousId must be a non-empty string or a number',
+      statTags: { errorCategory: 'dataValidation', errorType: 'instrumentation' },
+    });
+    expect(mockPost).not.toHaveBeenCalled();
+  });
 });

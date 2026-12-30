@@ -146,7 +146,7 @@ The destination implements retry logic through the Facebook utilities network ha
 - **Automatic Data Normalization**: When `disableFormat` is false, applies Facebook-specific formatting rules:
   - **EMAIL**: Converted to lowercase and trimmed
   - **PHONE**: Removes non-numeric characters and leading zeros
-  - **GEN**: Normalizes to 'f' or 'm' format
+  - **GEN**: Trims and maps 'f'/'female' to 'f' and 'm'/'male' to 'm' (case-insensitive); unrecognised or empty values leave a blank slot
   - **Names (LN, FN, FI)**: Removes special characters and converts to lowercase
   - **Geographic fields (CT, ST, ZIP, COUNTRY)**: Standardized formatting
   - **Dates (DOBY, DOBM, DOBD)**: Proper date formatting with zero-padding

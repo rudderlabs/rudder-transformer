@@ -107,7 +107,9 @@ const FB_FIELD_CONFIG = {
   GEN: {
     normalize: (v: string) => {
       const lower = v.trim().toLowerCase();
-      return lower === 'f' || lower === 'female' ? 'f' : 'm';
+      if (lower === 'f' || lower === 'female') return 'f';
+      if (lower === 'm' || lower === 'male') return 'm';
+      return '';
     },
     hashingType: HashingType.SHA256,
   },

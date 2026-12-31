@@ -174,6 +174,9 @@ const processTrack = (message, destination) => {
   if (!eventName) {
     throw new InstrumentationError('Event name is required');
   }
+  if (typeof eventName !== 'string') {
+    throw new InstrumentationError('Event name must be a string');
+  }
   if (denyListOfEvents?.length > 0) {
     const denyListofEvents = denyListOfEvents.map((item) => item.eventName);
     if (denyListofEvents.includes(eventName)) {

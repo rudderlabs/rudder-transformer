@@ -2,6 +2,7 @@ import { RouterTestData } from '../../../../integrations/testTypes';
 import { overrideDestination } from '../../../testUtils';
 import {
   baseRouterDestination as baseDestination,
+  literalRouterDestination,
   generateCommonMessage,
   generateCommonMetadata,
 } from '../common';
@@ -12,6 +13,17 @@ const invalidModernChannelDestination = overrideDestination(baseDestination, {
     { eventName: 0, eventChannelWebhook: 'https://hooks.slack.com/services/alerts' },
   ],
 });
+
+const eventNameErrorStatTags = {
+  destType: 'SLACK',
+  destinationId: '1ZQVSU9SXNg6KYgZALaqjAO3PIL',
+  errorCategory: 'dataValidation',
+  errorType: 'instrumentation',
+  feature: 'router',
+  implementation: 'native',
+  module: 'destination',
+  workspaceId: 'default-workspaceId',
+};
 
 export const data: RouterTestData[] = [
   {
@@ -173,6 +185,202 @@ export const data: RouterTestData[] = [
     mockFns: (/* mockAdapter */) => {
       // No mocks needed for this test
       return {};
+    },
+  },
+  {
+    id: 'slack-router-invalid-event-name-number-regex',
+    name: 'slack',
+    description: 'Track rejects a numeric event name with regex matching enabled',
+    scenario: 'Sending a track event with a numeric event name and eventRegex enabled',
+    successCriteria: 'The event should fail with a 400 instrumentation error',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        method: 'POST',
+        body: {
+          input: [
+            {
+              destination: baseDestination,
+              message: generateCommonMessage(
+                'track',
+                '12345',
+                'anonymous-1',
+                'slack-number-regex',
+                {
+                  event: 123,
+                },
+              ),
+              metadata: generateCommonMetadata(993, 'u1', 'slack-number-regex'),
+            },
+          ],
+          destType: 'slack',
+        },
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              batched: false,
+              destination: baseDestination,
+              error: 'Event name must be a string',
+              metadata: [generateCommonMetadata(993, 'u1', 'slack-number-regex')],
+              statTags: eventNameErrorStatTags,
+              statusCode: 400,
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
+    id: 'slack-router-invalid-event-name-object-regex',
+    name: 'slack',
+    description: 'Track rejects an object event name with regex matching enabled',
+    scenario: 'Sending a track event with an object event name and eventRegex enabled',
+    successCriteria: 'The event should fail with a 400 instrumentation error',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        method: 'POST',
+        body: {
+          input: [
+            {
+              destination: baseDestination,
+              message: generateCommonMessage(
+                'track',
+                '12345',
+                'anonymous-1',
+                'slack-object-regex',
+                {
+                  event: { name: 'Signup' },
+                },
+              ),
+              metadata: generateCommonMetadata(994, 'u1', 'slack-object-regex'),
+            },
+          ],
+          destType: 'slack',
+        },
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              batched: false,
+              destination: baseDestination,
+              error: 'Event name must be a string',
+              metadata: [generateCommonMetadata(994, 'u1', 'slack-object-regex')],
+              statTags: eventNameErrorStatTags,
+              statusCode: 400,
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
+    id: 'slack-router-invalid-event-name-number-literal',
+    name: 'slack',
+    description: 'Track rejects a numeric event name with regex matching disabled',
+    scenario: 'Sending a track event with a numeric event name and eventRegex disabled',
+    successCriteria: 'The event should fail with a 400 instrumentation error',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        method: 'POST',
+        body: {
+          input: [
+            {
+              destination: literalRouterDestination,
+              message: generateCommonMessage(
+                'track',
+                '12345',
+                'anonymous-1',
+                'slack-number-literal',
+                { event: 123 },
+              ),
+              metadata: generateCommonMetadata(995, 'u1', 'slack-number-literal'),
+            },
+          ],
+          destType: 'slack',
+        },
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              batched: false,
+              destination: literalRouterDestination,
+              error: 'Event name must be a string',
+              metadata: [generateCommonMetadata(995, 'u1', 'slack-number-literal')],
+              statTags: eventNameErrorStatTags,
+              statusCode: 400,
+            },
+          ],
+        },
+      },
+    },
+  },
+  {
+    id: 'slack-router-invalid-event-name-object-literal',
+    name: 'slack',
+    description: 'Track rejects an object event name with regex matching disabled',
+    scenario: 'Sending a track event with an object event name and eventRegex disabled',
+    successCriteria: 'The event should fail with a 400 instrumentation error',
+    feature: 'router',
+    module: 'destination',
+    version: 'v0',
+    input: {
+      request: {
+        method: 'POST',
+        body: {
+          input: [
+            {
+              destination: literalRouterDestination,
+              message: generateCommonMessage(
+                'track',
+                '12345',
+                'anonymous-1',
+                'slack-object-literal',
+                { event: { name: 'Signup' } },
+              ),
+              metadata: generateCommonMetadata(996, 'u1', 'slack-object-literal'),
+            },
+          ],
+          destType: 'slack',
+        },
+      },
+    },
+    output: {
+      response: {
+        status: 200,
+        body: {
+          output: [
+            {
+              batched: false,
+              destination: literalRouterDestination,
+              error: 'Event name must be a string',
+              metadata: [generateCommonMetadata(996, 'u1', 'slack-object-literal')],
+              statTags: eventNameErrorStatTags,
+              statusCode: 400,
+            },
+          ],
+        },
+      },
     },
   },
   {

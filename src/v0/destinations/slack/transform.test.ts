@@ -1,9 +1,9 @@
-import { ConfigurationError } from '@rudderstack/integrations-lib';
+import { ConfigurationError, InstrumentationError } from '@rudderstack/integrations-lib';
 import { process } from './transform';
 
-const track = (config: Record<string, unknown>) =>
+const track = (config: Record<string, unknown>, event: unknown = 'Signup') =>
   process({
-    message: { type: 'track', event: 'Signup', userId: 'user-1', properties: {} },
+    message: { type: 'track', event, userId: 'user-1', properties: {} },
     destination: {
       Config: {
         webhookUrl: 'https://hooks.slack.com/services/default',
@@ -42,6 +42,34 @@ const invalidCases = invalidValues.flatMap((value) => [
     config: { eventChannelSettings: [{ eventName: 'Signup', eventChannel: value }] },
   },
 ]);
+
+describe('Slack track event name', () => {
+  const eventNameCases = [
+    { event: 123, eventRegex: true },
+    { event: { name: 'Signup' }, eventRegex: true },
+    { event: 123, eventRegex: false },
+    { event: { name: 'Signup' }, eventRegex: false },
+  ];
+
+  it.each(eventNameCases)(
+    'rejects non-string event $event with eventRegex $eventRegex',
+    ({ event, eventRegex }) => {
+      const config = {
+        eventChannelSettings: [{ eventName: 'Signup', eventChannel: '#alerts', eventRegex }],
+        eventTemplateSettings: [
+          { eventName: 'Signup', eventTemplate: 'Custom {{event}}', eventRegex },
+        ],
+      };
+      expect(() => track(config, event)).toThrow(
+        new InstrumentationError('Event name must be a string'),
+      );
+    },
+  );
+
+  it.each([null, '', 0, false])('preserves the missing event error for %s', (event) => {
+    expect(() => track({}, event)).toThrow(new InstrumentationError('Event name is required'));
+  });
+});
 
 describe('Slack track mapping config', () => {
   it.each(invalidCases)('rejects non-string $field: $config', ({ field, config }) => {

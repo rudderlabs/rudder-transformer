@@ -80,6 +80,15 @@ export const baseRouterDestination = {
   },
 };
 
+export const literalRouterDestination = overrideDestination(baseRouterDestination, {
+  eventChannelSettings: [
+    { eventChannel: '#slack_integration', eventName: 'Signup', eventRegex: false },
+  ],
+  eventTemplateSettings: [
+    { eventName: 'Signup', eventTemplate: '{{name}} did {{event}}', eventRegex: false },
+  ],
+});
+
 /**
  * Generate a common context object for test messages
  */
